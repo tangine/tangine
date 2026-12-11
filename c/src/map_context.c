@@ -7,38 +7,70 @@
 
 typedef struct toulmin__map_node {
     char *key;                 /* strdup 소유 */
-    void *value;               /* 차용 — Context는 value를 해제하지 않는다 */
+    void *value;               /* 기본 차용. value_dtor 등록 시 Context 소유 */
     struct toulmin__map_node *next;
 } toulmin__map_node;
 
+typedef struct toulmin__map_impl {
+    toulmin__map_node *head;
+    void (*value_dtor)(void *); /* NULL이면 값 차용(기본) */
+} toulmin__map_impl;
+
 static void *toulmin__map_get(toulmin_context *self, const char *key) {
-    for (toulmin__map_node *n = self->impl; n; n = n->next)
+    toulmin__map_impl *m = self->impl;
+    for (toulmin__map_node *n = m->head; n; n = n->next)
         if (strcmp(n->key, key) == 0) return n->value;
     return NULL;
 }
 
 static void toulmin__map_set(toulmin_context *self, const char *key, void *value) {
-    for (toulmin__map_node *n = self->impl; n; n = n->next)
-        if (strcmp(n->key, key) == 0) { n->value = value; return; }
+    toulmin__map_impl *m = self->impl;
+    for (toulmin__map_node *n = m->head; n; n = n->next) {
+        if (strcmp(n->key, key) == 0) {
+            if (m->value_dtor && n->value && n->value != value) m->value_dtor(n->value);
+            n->value = value;
+            return;
+        }
+    }
     toulmin__map_node *n = malloc(sizeof *n);
-    if (!n) return;                     /* set은 void — 실패 시 무시(문서화) */
-    n->key = strdup(key);
+    char *k = n ? strdup(key) : NULL;
+    if (!n || !k) {                     /* set은 void — 실패 시 무시(문서화). 소유 모드면 값을 놓는다 */
+        free(n);
+        if (m->value_dtor && value) m->value_dtor(value);
+        return;
+    }
+    n->key = k;
     n->value = value;
-    n->next = self->impl;
-    self->impl = n;
+    n->next = m->head;
+    m->head = n;
 }
 
 toulmin_context *toulmin_map_context_create(void) {
     toulmin_context *ctx = calloc(1, sizeof *ctx);
-    if (!ctx) return NULL;
+    toulmin__map_impl *m = calloc(1, sizeof *m);
+    if (!ctx || !m) { free(ctx); free(m); return NULL; }
     ctx->get = toulmin__map_get;
     ctx->set = toulmin__map_set;
+    ctx->impl = m;
     return ctx;
+}
+
+void toulmin_map_context_set_value_destructor(toulmin_context *ctx, void (*dtor)(void *)) {
+    if (!ctx || ctx->get != toulmin__map_get) return;   /* map_context에만 적용 */
+    ((toulmin__map_impl *)ctx->impl)->value_dtor = dtor;
 }
 
 void toulmin_map_context_destroy(toulmin_context *ctx) {
     if (!ctx) return;
-    toulmin__map_node *n = ctx->impl;
-    while (n) { toulmin__map_node *next = n->next; free(n->key); free(n); n = next; }
+    toulmin__map_impl *m = ctx->impl;
+    toulmin__map_node *n = m ? m->head : NULL;
+    while (n) {
+        toulmin__map_node *next = n->next;
+        if (m->value_dtor && n->value) m->value_dtor(n->value);
+        free(n->key);
+        free(n);
+        n = next;
+    }
+    free(m);
     free(ctx);
 }

@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* 라이브러리 버전 (SemVer 문자열) */
 #define TOULMIN_VERSION "0.10.0"
@@ -245,6 +246,196 @@ typedef struct toulmin_test_case {
    반환 코드 + errbuf에 "[케이스명] 사유"(errbuf NULL 허용). */
 toulmin_status toulmin_run_cases(toulmin_graph *g, const toulmin_test_case *cases, size_t n,
                        char *errbuf, size_t errlen);
+
+/* ===================================================================== */
+/* --- 함수 계약 API (Go InSpec/OutSpec/CtxRef/Arg/OptArg/Specs.Get·Set,  */
+/*     Registry/FuncEntry/Usage/ParseUsage, StringListSpec, Fact)        */
+/* ===================================================================== */
+
+/* --- 오류: Go error 대응 ---
+   일반 오류는 type == NULL. 다른 오류 형은 이 구조체를 첫 멤버로 품고 type에 정적 형 태그를,
+   destroy에 추가 필드 해제 함수를 둔다(errors.As는 toulmin_error_as로 type 태그를 비교한다).
+   소유: 만든 쪽이 돌려주면 받은 쪽(호출자)이 toulmin_error_free로 해제한다. */
+typedef struct toulmin_error toulmin_error;
+struct toulmin_error {
+    const char    *type;                     /* 형 태그(정적 문자열). 일반 오류는 NULL */
+    char          *message;                  /* Error() — 소유 */
+    toulmin_error *cause;                    /* Unwrap() — 소유, NULL 가능 */
+    void         (*destroy)(toulmin_error *self); /* 추가 필드 해제(구조체 자체는 free하지 않음). NULL 가능 */
+};
+
+/* fmt.Errorf 대응(%w 없음). 할당 실패 시 NULL. */
+toulmin_error *toulmin_errorf(const char *fmt, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 1, 2)))
+#endif
+    ;
+/* fmt.Errorf("…: %w", cause) 대응: message = 포맷 결과 + ": " + cause 메시지, cause는 가져간다. */
+toulmin_error *toulmin_error_wrap(toulmin_error *cause, const char *fmt, ...)
+#if defined(__GNUC__)
+    __attribute__((format(printf, 2, 3)))
+#endif
+    ;
+/* err.Error(). e == NULL이면 "". */
+const char    *toulmin_error_message(const toulmin_error *e);
+/* errors.As: e부터 cause 사슬을 따라 type 태그가 같은 첫 오류(차용). 없으면 NULL. */
+toulmin_error *toulmin_error_as(toulmin_error *e, const char *type);
+/* errors.Is: e부터 cause 사슬에 target(포인터 동일)이 있으면 true. */
+bool           toulmin_error_is(const toulmin_error *e, const toulmin_error *target);
+/* 오류와 cause 사슬 전체를 해제한다. NULL 안전. */
+void           toulmin_error_free(toulmin_error *e);
+
+/* --- 값: Go any 대응 (참조 계수, 만든 뒤 불변) ---
+   NULL 포인터와 TOULMIN_VALUE_NIL 값은 모두 Go nil이다. Context에 nil을 넣을 때는
+   toulmin_value_nil()을 쓴다(Context get의 NULL은 "키 없음"이다).
+   소유: 생성·조회 함수가 돌려주는 값은 호출자가 한 참조를 갖고 toulmin_value_release로 놓는다.
+   "가져간다(steal)"고 적힌 인자는 호출자의 참조를 넘겨받는다. _at/_get으로 끝나는 접근자는 차용이다. */
+typedef enum toulmin_value_kind {
+    TOULMIN_VALUE_NIL = 0,
+    TOULMIN_VALUE_BOOL,
+    TOULMIN_VALUE_INT,      /* int64 */
+    TOULMIN_VALUE_FLOAT,    /* float64 */
+    TOULMIN_VALUE_STRING,   /* UTF-8, 길이 보존(NUL 포함 가능) */
+    TOULMIN_VALUE_BYTES,    /* []byte */
+    TOULMIN_VALUE_TIME,     /* time.Time — 유닉스 나노초(UTC) */
+    TOULMIN_VALUE_LIST,     /* []any, []string 등 슬라이스 */
+    TOULMIN_VALUE_MAP,      /* map[string]any (삽입 순서 보존, 키 유일) */
+    TOULMIN_VALUE_REF,      /* toulmin.CtxRef{Path} */
+    TOULMIN_VALUE_ERROR,    /* error 값(근거 등) */
+    TOULMIN_VALUE_PTR,      /* 그 밖의 Go 형(구조체 포인터, 인터페이스 구현): 형 태그 + 데이터 */
+    TOULMIN_VALUE_ANY       /* toulmin_arg의 want 전용: 형 검사 없음(Arg[any]) */
+} toulmin_value_kind;
+
+typedef struct toulmin_value toulmin_value; /* opaque */
+
+toulmin_value *toulmin_value_nil(void);                       /* 정적 싱글턴(release해도 무해) */
+toulmin_value *toulmin_value_bool(bool b);
+toulmin_value *toulmin_value_int(int64_t i);
+toulmin_value *toulmin_value_float(double f);
+toulmin_value *toulmin_value_string(const char *s);           /* s == NULL이면 "" */
+toulmin_value *toulmin_value_string_n(const char *s, size_t n);
+toulmin_value *toulmin_value_bytes(const void *p, size_t n);
+toulmin_value *toulmin_value_time(int64_t unix_nano);
+toulmin_value *toulmin_value_list(void);                      /* 빈 목록 */
+toulmin_value *toulmin_value_map(void);                       /* 빈 맵 */
+toulmin_value *toulmin_value_ref(const char *const *path, size_t n);  /* CtxRef */
+toulmin_value *toulmin_value_error(toulmin_error *e);         /* e를 가져간다 */
+/* 형 태그 type(정적 문자열, 예 "approve.Budget")과 데이터. 마지막 참조가 놓일 때 dtor(data)(NULL 가능). */
+toulmin_value *toulmin_value_ptr(const char *type, void *data, void (*dtor)(void *));
+
+/* 조립: 막 만든(참조 1개) 목록·맵에만 쓴다. item/v는 가져간다(NULL = nil). 실패 시 TOULMIN_ERR_NOMEM. */
+toulmin_status toulmin_value_list_append(toulmin_value *list, toulmin_value *item);
+toulmin_status toulmin_value_map_set(toulmin_value *map, const char *key, toulmin_value *v);
+
+toulmin_value *toulmin_value_retain(toulmin_value *v);        /* NULL 안전, v를 돌려준다 */
+void           toulmin_value_release(void *v);                /* NULL 안전. evidence·Context 값 소멸자로 그대로 쓴다 */
+
+toulmin_value_kind toulmin_value_kind_of(const toulmin_value *v); /* NULL은 NIL */
+bool           toulmin_value_is_nil(const toulmin_value *v);
+bool           toulmin_value_as_bool(const toulmin_value *v);
+int64_t        toulmin_value_as_int(const toulmin_value *v);
+double         toulmin_value_as_float(const toulmin_value *v);
+const char    *toulmin_value_as_string(const toulmin_value *v, size_t *out_len); /* 차용, NUL 종료. 문자열이 아니면 NULL */
+const void    *toulmin_value_as_bytes(const toulmin_value *v, size_t *out_len);  /* 차용 */
+int64_t        toulmin_value_as_time(const toulmin_value *v);
+size_t         toulmin_value_len(const toulmin_value *v);     /* 목록·맵 길이, 문자열·바이트 길이, 그 밖 0 */
+toulmin_value *toulmin_value_list_at(const toulmin_value *list, size_t i);        /* 차용 */
+const char    *toulmin_value_map_key_at(const toulmin_value *map, size_t i);      /* 차용 */
+toulmin_value *toulmin_value_map_value_at(const toulmin_value *map, size_t i);    /* 차용 */
+/* 맵 조회(차용). 키가 없으면 false. *out은 NULL 가능 */
+bool           toulmin_value_map_get(const toulmin_value *map, const char *key, toulmin_value **out);
+const char *const *toulmin_value_ref_path(const toulmin_value *ref, size_t *out_n); /* 차용 */
+toulmin_error *toulmin_value_as_error(const toulmin_value *v);                    /* 차용 */
+const char    *toulmin_value_ptr_type(const toulmin_value *v);                    /* PTR이 아니면 NULL */
+void          *toulmin_value_ptr_data(const toulmin_value *v);                    /* 차용 */
+/* Go %T 꼴 형 이름(정적 또는 v 소유 문자열): "<nil>", "bool", "int64", "float64", "string",
+   "[]uint8", "time.Time", "[]interface {}", "map[string]interface {}", "toulmin.CtxRef", "error", PTR은 태그 */
+const char    *toulmin_value_type_name(const toulmin_value *v);
+
+/* --- 값을 Context에 소유시키기 ---
+   등록하면 map_context가 set으로 받은 값을 소유한다: 다른 값으로 덮어쓸 때와
+   toulmin_map_context_destroy 때 값마다 dtor를 부른다. toulmin_value를 담을 때는
+   toulmin_value_release를 넘긴다(toulmin_graph_set_evidence_destructor와 같은 꼴). */
+void toulmin_map_context_set_value_destructor(toulmin_context *ctx, void (*dtor)(void *));
+
+/* --- Spec: InSpec / OutSpec / StringListSpec ---
+   만든 spec은 호출자가 소유하고 toulmin_spec_free로 해제한다(graph·specs 배열은 차용).
+   path는 복사한다. value는 가져간다(NULL = nil 리터럴). */
+toulmin_spec *toulmin_in_spec_value(const char *name, toulmin_value *value);
+toulmin_spec *toulmin_in_spec_path(const char *name, const char *const *path, size_t n_path);
+toulmin_spec *toulmin_out_spec(const char *name, const char *const *path, size_t n_path);
+toulmin_spec *toulmin_new_string_list_spec(const char *name, const char *const *items, size_t n);
+/* StringList(): 차용 배열. StringListSpec이 아니면 NULL. */
+const char *const *toulmin_string_list_spec_items(const toulmin_spec *s, size_t *out_n);
+/* InSpec이면 이름, 아니면 NULL / OutSpec이면 이름, 아니면 NULL */
+const char   *toulmin_in_spec_name(const toulmin_spec *s);
+const char   *toulmin_out_spec_name(const toulmin_spec *s);
+/* Validate()의 오류 메시지판. 문제없으면 NULL. */
+toulmin_error *toulmin_spec_validate_error(const toulmin_spec *s);
+/* 위 생성자로 만든 spec만 해제한다(그 밖 spec은 아무것도 하지 않음). NULL 안전. */
+void          toulmin_spec_free(toulmin_spec *s);
+
+/* --- 입력 읽기 ---
+   toulmin_arg: Arg[T]. 빠짐·없는 경로·풀리지 않은 CtxRef·nil은 오류다. want가 TOULMIN_VALUE_ANY가
+   아니면 형이 다를 때 "want X, got Y" 오류다. 성공 시 *out에 참조 하나(호출자 release).
+   toulmin_opt_arg: OptArg[T]. 빠지거나 nil이면 *out = NULL(영값)에 오류 없음.
+   toulmin_specs_get: Specs.Get. 없으면 false + *out = NULL. 있으면 true + *out(NULL = nil). */
+toulmin_error *toulmin_arg(toulmin_context *ctx, toulmin_spec *const *specs, size_t n_specs,
+                           const char *name, toulmin_value_kind want, toulmin_value **out);
+toulmin_error *toulmin_opt_arg(toulmin_context *ctx, toulmin_spec *const *specs, size_t n_specs,
+                               const char *name, toulmin_value_kind want, toulmin_value **out);
+bool           toulmin_specs_get(toulmin_context *ctx, toulmin_spec *const *specs, size_t n_specs,
+                                 const char *name, toulmin_value **out);
+/* Specs.Set: 이름이 같은 OutSpec의 경로에 v를 쓴다(v는 가져간다). 선언되지 않은 출력은 아무것도 하지 않는다.
+   ctx는 toulmin_value_release를 값 소멸자로 등록한 map_context여야 값이 새지 않는다. */
+toulmin_error *toulmin_specs_set(toulmin_context *ctx, toulmin_spec *const *specs, size_t n_specs,
+                                 const char *name, toulmin_value *v);
+/* --- Fact: 규칙 근거 {Where, Expected, Actual} (세 값은 가져간다) --- */
+toulmin_value *toulmin_fact(toulmin_value *where, toulmin_value *expected, toulmin_value *actual);
+
+/* --- do 함수: func(Context, Specs) error --- */
+typedef toulmin_error *(*toulmin_do_func)(toulmin_context *ctx, toulmin_spec *const *specs,
+                                          size_t n_specs, void *user_data);
+
+/* --- Registry / FuncEntry / Usage --- */
+#define TOULMIN_WILDCARD_NAME "*"
+
+typedef enum toulmin_func_kind {
+    TOULMIN_KIND_INVALID = 0,
+    TOULMIN_KIND_RULE,
+    TOULMIN_KIND_DO
+} toulmin_func_kind;
+
+/* FuncEntry. rule(verdict 규칙)과 do 중 정확히 하나만 둔다. name은 등록 이름(Go 키). */
+typedef struct toulmin_func_entry {
+    const char          *name;
+    toulmin_verdict_func rule;
+    toulmin_do_func      do_fn;
+    const char          *usage;   /* YAML in:/out: (NULL = 빈 문자열) */
+} toulmin_func_entry;
+
+typedef struct toulmin_registry {
+    const toulmin_func_entry *entries;
+    size_t                    n;
+} toulmin_registry;
+
+toulmin_func_kind toulmin_kind_of(const toulmin_func_entry *e);
+/* r[name]. 없으면 NULL. */
+const toulmin_func_entry *toulmin_registry_find(const toulmin_registry *r, const char *name);
+/* Registry.Validate: 항목별 오류를 이름 순으로 줄바꿈으로 이어 붙인다(errors.Join). 문제없으면 NULL. */
+toulmin_error *toulmin_registry_validate(const toulmin_registry *r);
+/* Registry.Check(dir): Validate + dir의 .c 파일(test_로 시작하는 파일 제외)에서 static이 아닌
+   rule/do 서명 함수를 찾아 Funcs와 맞춘다. C 함수 이름은 "<접두사>_<snake(등록 이름)>"이어야 한다. */
+toulmin_error *toulmin_registry_check(const toulmin_registry *r, const char *dir);
+
+typedef struct toulmin_param { char *name; char *type; } toulmin_param;
+typedef struct toulmin_usage {
+    toulmin_param *in;  size_t n_in;  bool has_in;
+    toulmin_param *out; size_t n_out; bool has_out;
+} toulmin_usage;
+/* ParseUsage. 성공 시 NULL + *out(호출자가 toulmin_usage_free). 실패 시 오류 + *out은 비어 있다. */
+toulmin_error *toulmin_parse_usage(const char *s, toulmin_usage *out);
+void           toulmin_usage_free(toulmin_usage *u);
 
 #ifdef __cplusplus
 }

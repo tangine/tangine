@@ -402,6 +402,9 @@ toulmin_status st = toulmin_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | 평가 | `toulmin_graph_evaluate`, `toulmin_results_items`, `toulmin_results_destroy` |
 | Run | `toulmin_graph_run`, `toulmin_run_result_results/trace/destroy`, `toulmin_trace_all/get/ctx`, `toulmin_node_handler` |
 | 테스트 | `toulmin_expectation`, `toulmin_verdict_above/at_most/between`, `toulmin_no_result`, `toulmin_expect_check`, `toulmin_test_case`, `toulmin_run_cases` |
+| 함수 계약 (tangostd용) | 오류 `toulmin_error`, `toulmin_errorf/error_wrap/error_message/error_as/error_is/error_free`; 값(Go `any`) `toulmin_value`, `toulmin_value_*`; `toulmin_map_context_set_value_destructor`; Spec `toulmin_in_spec_value/in_spec_path/out_spec/new_string_list_spec`, `toulmin_string_list_spec_items`, `toulmin_in_spec_name/out_spec_name`, `toulmin_spec_validate_error`, `toulmin_spec_free`; 입출력 `toulmin_arg/opt_arg/specs_get/specs_set`, `toulmin_fact`; do `toulmin_do_func`; 등록 `TOULMIN_WILDCARD_NAME`, `toulmin_func_kind`, `toulmin_func_entry`, `toulmin_registry`, `toulmin_kind_of`, `toulmin_registry_find/validate/check`; Usage `toulmin_param`, `toulmin_usage`, `toulmin_parse_usage`, `toulmin_usage_free` |
+
+함수 계약 API는 Go `InSpec`/`OutSpec`/`CtxRef`/`Arg`/`OptArg`/`Specs.Get`·`Set`/`Fact`/`Registry`/`FuncEntry`/`ParseUsage`/`StringListSpec`의 C판이다. Go와 다른 점: 경로는 맵만 따라간다(구조체 필드 없음), Usage YAML은 블록·한 줄 흐름 꼴만 읽는다, `Registry.Check`는 C 함수 이름이 `<접두사>_<snake(등록 이름)>`인지로 맞추고 Go의 함수 이름(FuncName) 검사는 없다, `GoContext`·memo는 옮기지 않았다.
 
 ## 이름
 

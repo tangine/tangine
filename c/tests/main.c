@@ -15,6 +15,7 @@ void test_run(void);
 void test_run_compose(void);
 void test_verdict(void);
 void test_supersedes(void);
+void test_contract(void);
 
 int main(void) {
     test_map_context();
@@ -26,6 +27,7 @@ int main(void) {
     test_run_compose();
     test_verdict();
     test_supersedes();
+    test_contract();
 
     printf("%d checks, %d failures\n", toulmin_test_checks, toulmin_test_failures);
     return toulmin_test_failures == 0 ? 0 : 1;

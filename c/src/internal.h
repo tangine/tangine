@@ -15,11 +15,11 @@ typedef void (*toulmin__any_fn)(void);
 /* --- 함수 정체성 레지스트리 항목 --- */
 /* (fn, user_data) 쌍마다 유일한 ID 문자열을 발급한다.
    C에는 클로저가 없으므로 규칙 정체성 키는 (fn, user_data) 쌍이다. */
-typedef struct toulmin_func_entry {
+typedef struct toulmin__func_slot {
     toulmin__any_fn   fn;
     void        *user_data;
     char        *id;          /* graph 소유(strdup), toulmin_graph_destroy에서 해제 */
-} toulmin_func_entry;
+} toulmin__func_slot;
 
 /* --- 규칙 메타데이터 --- */
 /* rules 배열의 각 항목. 사용자에게 반환하는 toulmin_rule 핸들은 이 배열의 인덱스만 담는다. */
@@ -67,7 +67,7 @@ struct toulmin_graph {
     toulmin_defeat_edge *supersedes;   /* supersede 간선 (force 미사용) */
     size_t          n_supersedes, cap_supersedes;
 
-    toulmin_func_entry  *funcs;        /* (fn, user_data) → id 선형 레지스트리 */
+    toulmin__func_slot  *funcs;        /* (fn, user_data) → id 선형 레지스트리 */
     size_t          n_funcs;
     size_t          cap_funcs;
     unsigned        func_counter; /* 발급 카운터 — 유일성 보장 */
@@ -204,5 +204,39 @@ bool toulmin__handles_append(toulmin_graph *g, toulmin_rule *r);
 bool toulmin__specs_append(toulmin_graph *g, toulmin_rule_meta *m, toulmin_spec *spec);
 bool toulmin__defeats_reserve(toulmin_graph *g, size_t need);
 bool toulmin__supersedes_reserve(toulmin_graph *g, size_t need);
+
+/* --- 함수 계약 API 내부 헬퍼 --- */
+
+/* 늘어나는 문자열 버퍼. 할당 실패는 failed에 래치하고 이후 쓰기를 무시한다. data는 NUL 종료. */
+typedef struct toulmin__buf { char *data; size_t len, cap; bool failed; } toulmin__buf;
+void toulmin__buf_putn(toulmin__buf *b, const char *s, size_t n);
+void toulmin__buf_puts(toulmin__buf *b, const char *s);
+void toulmin__buf_printf(toulmin__buf *b, const char *fmt, ...);
+/* JSON 문자열 리터럴(따옴표 포함)로 쓴다. */
+void toulmin__buf_json_string(toulmin__buf *b, const char *s, size_t n);
+/* 값을 결정적 JSON 비슷한 꼴로 쓴다(규칙 ID용). */
+void toulmin__value_encode(toulmin__buf *b, const toulmin_value *v);
+
+/* 맵 얕은 복사(자식 retain). 실패 시 NULL. */
+toulmin_value *toulmin__value_map_copy(const toulmin_value *m);
+
+/* InSpec/OutSpec 읽기 전용 보기. 종류가 다르면 NULL. */
+typedef struct toulmin__io_view {
+    const char         *name;
+    const char *const  *path;
+    size_t              n_path;
+    toulmin_value      *value;
+} toulmin__io_view;
+const toulmin__io_view *toulmin__in_view(const toulmin_spec *s, toulmin__io_view *view);
+const toulmin__io_view *toulmin__out_view(const toulmin_spec *s, toulmin__io_view *view);
+
+/* scanRuleDoFuncs: dir의 .c(test_ 제외)에서 static이 아닌 rule/do 서명 함수 이름(정렬, 각각 free + 배열 free). */
+toulmin_error *toulmin__scan_rule_do_funcs(const char *dir, char ***out_names, size_t *out_n);
+/* Go 식별자 → snake_case(약어 덩어리 유지). 호출자 free. */
+char *toulmin__snake(const char *name);
+/* isTypeExpr(parser.ParseExpr(s)) 대응: s가 Go 형 식이면 true. */
+bool toulmin__is_type_expr(const char *s);
+/* validateParam(section, {name, type}). */
+toulmin_error *toulmin__validate_param(const char *section, const char *name, const char *type);
 
 #endif /* TOULMIN_INTERNAL_H */

@@ -13,7 +13,7 @@ static const char *toulmin__func_registry_add(toulmin_graph *g, toulmin__any_fn 
                                          void *user_data, const char *id) {
     if (g->n_funcs == g->cap_funcs) {
         size_t new_cap = g->cap_funcs ? g->cap_funcs * 2 : 8;
-        toulmin_func_entry *grown = realloc(g->funcs, new_cap * sizeof *grown);
+        toulmin__func_slot *grown = realloc(g->funcs, new_cap * sizeof *grown);
         if (!grown) return NULL;
         g->funcs = grown;
         g->cap_funcs = new_cap;
