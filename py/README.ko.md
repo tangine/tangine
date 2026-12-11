@@ -62,6 +62,8 @@ def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 | 평가 / Run | `g.evaluate(ctx, opt)`, `g.run(ctx, opt)` |
 | 컨텍스트 | `MapContext()` |
 | 기대값 | `verdict_above(v)`, `verdict_at_most(v)`, `verdict_between(lo, hi)`, `no_result` |
+| 함수 입력 / 출력 | `InSpec`, `OutSpec`, `CtxRef`, `Specs.get/set/find`, `arg(ctx, specs, name, typ)`, `opt_arg(...)` |
+| 함수 목록 | `Registry({name: FuncEntry(fn, usage)})`, `.validate()`, `.check(dir)`, `parse_usage`, `kind_of`, `WILDCARD_NAME` |
 
 `EvalOption`은 `method`, `trace`, `duration`을 받는다. `NodeHandler`는 노드의 `TraceEntry`와 `Trace`를 받아 `h(self, t)`로 불리며, `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
 

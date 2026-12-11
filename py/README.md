@@ -62,6 +62,8 @@ A return value that is neither a number nor a bool (`None`) is an error, not "fa
 | evaluate / run | `g.evaluate(ctx, opt)`, `g.run(ctx, opt)` |
 | context | `MapContext()` |
 | expectations | `verdict_above(v)`, `verdict_at_most(v)`, `verdict_between(lo, hi)`, `no_result` |
+| function inputs / output | `InSpec`, `OutSpec`, `CtxRef`, `Specs.get/set/find`, `arg(ctx, specs, name, typ)`, `opt_arg(...)` |
+| function registry | `Registry({name: FuncEntry(fn, usage)})`, `.validate()`, `.check(dir)`, `parse_usage`, `kind_of`, `WILDCARD_NAME` |
 
 `EvalOption` takes `method`, `trace` and `duration`. A `NodeHandler` is called as `h(self, t)` with the node's `TraceEntry` and a `Trace`; `t` exposes `all()`, `get(name)` and `ctx()`.
 

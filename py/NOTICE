@@ -11,5 +11,13 @@ This product includes software developed by third parties.
 --------------------------------------------------------------------------------
 Python (PyPI package: toulmin)
 --------------------------------------------------------------------------------
-No runtime dependencies (project.dependencies = []). The optional "dev"
-dependency (pytest) is test-only and is not distributed.
+The following runtime dependency is used by the library code (Registry
+usage parsing, toulmin.registry).
+
+* PyYAML  (>=6)
+    License:     MIT
+    Copyright:   Copyright (c) 2017-2021 Ingy döt Net
+                 Copyright (c) 2006-2016 Kirill Simonov
+    URL:         https://github.com/yaml/pyyaml
+
+The optional "dev" dependency (pytest) is test-only and is not distributed.

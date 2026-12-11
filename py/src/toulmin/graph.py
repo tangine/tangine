@@ -9,6 +9,7 @@ from toulmin.types import (
 from toulmin.trace import Trace
 from toulmin.defeat_edge import DefeatEdge
 from toulmin.rule_meta import RuleMeta
+from toulmin.specs import Specs
 from toulmin.rule import Rule
 from toulmin.rule_id import rule_id
 from toulmin.short_name import short_name
@@ -44,7 +45,7 @@ class Graph:
         idx = len(self.rules)
         self.rules.append(RuleMeta(
             name=rid, qualifier=1.0, strength=int(strength),
-            defeats=[], specs=[], fn=fn,
+            defeats=[], specs=Specs(), fn=fn,
         ))
         self.roles[rid] = role
         return Rule(rid, self, idx, fn)
@@ -195,7 +196,7 @@ class Graph:
         def call_rule(id: str) -> bool:
             """규칙 함수를 실행해 결과를 기록한다. 오류면 err를 세우고 False."""
             try:
-                raw_v, ev = fn_map[id](ctx, specs_map.get(id, []))
+                raw_v, ev = fn_map[id](ctx, specs_map.get(id, Specs()))
                 v = to_verdict(raw_v)
             except Exception as e:
                 err[0] = RuntimeError(f'rule "{id}": {e}')
