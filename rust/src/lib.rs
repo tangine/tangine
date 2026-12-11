@@ -32,26 +32,45 @@
 //! assert_eq!(results[0].verdict, 1.0);
 //! ```
 
+mod arg;
 mod context;
+mod ctx_ref;
 mod detect_cycle;
 mod detect_run_cycle;
 mod error;
 mod evaluate;
 mod expectations;
+mod fact;
 mod format_float;
+mod go_type_expr;
 mod graph;
+mod in_spec;
+mod out_spec;
+mod path;
+mod registry;
 mod rule;
 mod rule_id;
+mod string_list_spec;
 mod trace;
 mod types;
+mod usage;
+mod value_fmt;
 
+pub use arg::{arg, opt_arg, specs_get, specs_set};
 pub use context::MapContext;
+pub use ctx_ref::CtxRef;
 pub use error::{Error, ErrorKind};
 pub use expectations::{no_result, verdict_above, verdict_at_most, verdict_between};
+pub use fact::Fact;
 pub use graph::Graph;
+pub use in_spec::InSpec;
+pub use out_spec::OutSpec;
+pub use registry::{DoFn, Func, FuncEntry, Registry, RuleFn};
 pub use rule::Rule;
+pub use string_list_spec::{StringListSpec, StringLister};
 pub use trace::Trace;
 pub use types::{
     find_spec, Context, EvalMethod, EvalOption, EvalResult, Expectation, IntoVerdict, NodeHandler,
     RuleFunc, RunResult, Spec, Strength, TestCase, TraceEntry,
 };
+pub use usage::{parse_usage, Param, Usage, WILDCARD_NAME};

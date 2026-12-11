@@ -8,3 +8,4 @@ repository = "https://github.com/toulminhq/toulmin"
 readme = "README.md"
 
 [dependencies]
+yaml-rust2 = "0.13"

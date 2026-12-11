@@ -308,6 +308,11 @@ for c in &cases {
 | Rule 빌더 | `attacks`, `attacks_with_force`, `supersedes`, `with_spec`, `qualifier`, `run_on`, `run`, `id` |
 | Run | `RunResult`, `Trace`(`all`/`get`/`ctx`), `NodeHandler` |
 | 테스트 | `Expectation`, `verdict_above/at_most/between`, `no_result`, `TestCase` |
+| 입출력 spec | `InSpec`, `OutSpec`, `CtxRef`, `arg`, `opt_arg`, `specs_get`, `specs_set` |
+| 함수 등록 | `Registry`(`validate`, `check`), `FuncEntry`, `Func`(`Rule`/`Do`), `RuleFn`, `DoFn`, `Usage`, `Param`, `parse_usage`, `WILDCARD_NAME` |
+| 기타 | `Fact`, `StringListSpec`, `StringLister` |
+
+입출력 spec·함수 등록 API는 Go `arg.go`·`in_spec.go`·`out_spec.go`·`registry.go`·`usage.go`를 옮긴 것으로, tangostd Rust 포트가 쓴다. Go `any` 값은 `Rc<dyn Any>`로 다루며 nil은 `()`, `map[string]any`는 `HashMap<String, Rc<dyn Any>>`, `[]any`는 `Vec<Rc<dyn Any>>`다. Go와 다른 점: `CtxRef` 경로 따라가기는 map만 지난다(구조체 필드 반사 없음). `Registry::check`는 함수 포인터에 이름이 없어 키를 snake_case로 바꿔 소스의 맨 위 `pub fn`과 대조한다.
 
 ## 이름
 
