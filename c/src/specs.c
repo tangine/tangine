@@ -76,6 +76,8 @@ toulmin_error *toulmin_spec_validate_error(const toulmin_spec *s) {
     }
     if (toulmin__is_out(s)) {
         if (x->name[0] == '\0') return toulmin_errorf("out spec: name is empty");
+        if (x->n_path && !strcmp(x->path[0], "judgments"))
+            return toulmin_errorf("out spec: judgments is read-only");
         return toulmin__validate_path("out", x->name, x->path, x->n_path);
     }
     if (toulmin__is_list(s)) {

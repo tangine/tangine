@@ -15,6 +15,7 @@ void test_run(void);
 void test_run_compose(void);
 void test_verdict(void);
 void test_supersedes(void);
+void test_judgments(void);
 void test_quantify(void);
 void test_contract(void);
 
@@ -28,6 +29,7 @@ int main(void) {
     test_run_compose();
     test_verdict();
     test_supersedes();
+    test_judgments();
     test_quantify();
     test_contract();
 

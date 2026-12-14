@@ -24,11 +24,18 @@ static void *toulmin__map_get(toulmin_context *self, const char *key) {
     return m->parent ? m->parent->get(m->parent, key) : NULL;
 }
 
+/* The reserved judgment map is engine-owned even in otherwise borrowing maps. */
+static void drop(toulmin__map_impl *m, const char *key, void *value) {
+    if (!value) return;
+    if (!strcmp(key, "judgments")) toulmin_value_release(value);
+    else if (m->value_dtor) m->value_dtor(value);
+}
+
 static void toulmin__map_set(toulmin_context *self, const char *key, void *value) {
     toulmin__map_impl *m = self->impl;
     for (toulmin__map_node *n = m->head; n; n = n->next) {
         if (strcmp(n->key, key) == 0) {
-            if (m->value_dtor && n->value && n->value != value) m->value_dtor(n->value);
+            if (n->value != value) drop(m, key, n->value);
             n->value = value;
             return;
         }
@@ -37,7 +44,7 @@ static void toulmin__map_set(toulmin_context *self, const char *key, void *value
     char *k = n ? strdup(key) : NULL;
     if (!n || !k) {                     /* set은 void — 실패 시 무시(문서화). 소유 모드면 값을 놓는다 */
         free(n);
-        if (m->value_dtor && value) m->value_dtor(value);
+        drop(m, key, value);
         return;
     }
     n->key = k;
@@ -73,7 +80,7 @@ void toulmin_map_context_destroy(toulmin_context *ctx) {
     toulmin__map_node *n = m ? m->head : NULL;
     while (n) {
         toulmin__map_node *next = n->next;
-        if (m->value_dtor && n->value) m->value_dtor(n->value);
+        drop(m, n->key, n->value);
         free(n->key);
         free(n);
         n = next;

@@ -54,6 +54,14 @@ class Graph:
         if ctx is None:
             raise ValueError("ctx must not be None")
         results, *_ = self._evaluate(ctx, _resolve_option(option), full=False)
+        verdict = max((row.verdict for row in results), default=-1.0)
+        store = getattr(ctx, "_store_judgment", None)
+        if store is not None:
+            store(self.name, verdict, results)
+        else:
+            records = dict(ctx.get("judgments", {}))
+            records[self.name] = {"verdict": verdict, "results": list(results)}
+            ctx.set("judgments", records)
         return results
 
     def run(self, ctx: Context, option: EvalOption | None = None) -> RunResult:

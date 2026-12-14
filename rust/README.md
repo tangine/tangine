@@ -141,6 +141,23 @@ partial.attacks_with_force(&rule, 0.5)?;    // 적용도를 최대 절반만 깎
 않고 `ErrorKind::InvalidArg` 오류(`toulmin: force must be between 0.0 and 1.0`)를 돌려준다.
 다른 그래프의 규칙을 공격해도 `ErrorKind::InvalidArg`다(C 포트와 같다).
 
+### 판정 기록
+
+`Graph::evaluate`와 `Graph::evaluate_ref`가 성공하면 현재 맥락의
+`judgments` 맵에 그래프 이름을 키로 저장한다. 같은 이름으로 다시 평가하면
+해당 항목을 교체한다. 평가 오류와 `run`은 기록하지 않는다.
+
+각 항목은 `HashMap<String, Rc<dyn Any>>`다. `verdict`는 반환된 판정의
+최댓값이며 빈 결과에서는 −1이다. `results`는 평가 순서를 유지한
+`Vec<EvalResult>`다. 이름과 판정값, 증거 및 요청한 추적을 보존한다.
+증거는 원래의 `Rc`를 공유한다. 반복 항목에서 평가한 결과는 그 항목의
+맥락에만 남는다.
+
+`MapContext`는 `judgments`에 대한 직접 쓰기를 무시하고 `OutSpec`은
+이 경로를 거부한다. 독립형 사용자 맥락은 일반 `get`과 `set`을 통해 기록을
+받는다. `MapContext`에 위임하는 구현은 `Context::judgment_context`에서
+로컬 맵을 반환해야 엔진이 읽기 전용 기록을 갱신할 수 있다.
+
 ### 목록 전체와 일부 판정
 
 `g.rule(score)?.all("xs", "x")?`는 항목별 판정의 최솟값을,

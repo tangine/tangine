@@ -9,6 +9,9 @@ struct Child<'a> {
     parent: &'a dyn Context,
 }
 impl Context for Child<'_> {
+    fn judgment_context(&self) -> Option<&MapContext> {
+        Some(&self.local)
+    }
     fn get(&self, k: &str) -> Option<Rc<dyn Any>> {
         self.local.get(k).or_else(|| self.parent.get(k))
     }
@@ -62,7 +65,7 @@ impl Rule {
     fn quantify(self, mode: &'static str, list: &str, item: &str) -> Result<Self, Error> {
         let mut g = self.graph.inner.borrow_mut();
         let m = &mut g.rules[self.idx];
-        if list.is_empty() || item.is_empty() || !m.quantifier.is_empty() {
+        if list.is_empty() || item.is_empty() || item == "judgments" || !m.quantifier.is_empty() {
             return Err(Error::new(
                 ErrorKind::InvalidArg,
                 "expected one quantifier with nonempty list and item names",

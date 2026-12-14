@@ -91,3 +91,12 @@ MIT — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
 ## Quantified rules
 
 Use `g.rule(check).all("files", "file")` for the minimum and `g.except_(blocked).any("files", "file").attacks(valid)` for the maximum. Empty lists give +1 and −1 respectively. The item context reads parent values and keeps local writes. Item results appear in input order in the evidence.
+
+## Judgment records
+
+A successful graph evaluation records the latest result under
+`judgments[graph name]` in the supplied context. The read-only record contains
+`verdict` (maximum active warrant verdict, default −1) and `results` (ordered
+active warrants, including evidence and any requested trace). Failed evaluations
+preserve the last successful record. Execution via `Run` is separate. Evidence
+payloads remain host-owned and should be treated as immutable.

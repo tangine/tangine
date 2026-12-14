@@ -78,7 +78,7 @@ static toulmin_rule *refresh(toulmin_rule *r) {
 static toulmin_rule *quantify(toulmin_rule *r, const char *list, const char *item, bool any) {
     if (!r) return NULL;
     toulmin_rule_meta *m = &r->graph->rules[r->idx];
-    if (m->list || !list || !*list || !item || !*item) {
+    if (m->list || !list || !*list || !item || !*item || !strcmp(item, "judgments")) {
         toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG, "invalid or repeated All/Any");
         return r;
     }

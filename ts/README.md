@@ -38,6 +38,12 @@ const results = g.evaluate(newContext())
 // results[0].verdict > 0: allow
 ```
 
+## Judgment records
+
+A successful `g.evaluate(ctx)` stores `{ verdict, results }` under the graph name in `ctx.get("judgments")`. The snapshot contains the active warrant results in return order, including `trace` when enabled. The verdict is their maximum, or -1 for an empty result. A later success replaces that graph’s record. A failed evaluation leaves its previous record intact. `run` has a separate execution API.
+
+`MapContext` ignores direct writes to `judgments` and output specs reject that path. Records and result arrays are read-only. Evidence objects and specs retain their original references. Custom contexts must accept the engine’s `set("judgments", records)` call.
+
 ## Rule functions
 
 ```typescript

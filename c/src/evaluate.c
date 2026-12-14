@@ -370,6 +370,12 @@ toulmin_status toulmin_graph_evaluate(toulmin_graph *g, toulmin_context *ctx,
 
     toulmin__results_adopt_evidence(res, &es);   /* 마지막 패스 evidence 이관 */
     toulmin__eval_state_free(&es);
+    st = toulmin__record_judgment(ctx, g->name, res);
+    if (st != TOULMIN_OK) {
+        toulmin_results_destroy(res);
+        toulmin__set_error(g, st, "could not record judgment");
+        return st;
+    }
     *out = res;
     return TOULMIN_OK;
 }

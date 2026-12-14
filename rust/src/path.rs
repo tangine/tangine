@@ -19,6 +19,9 @@ pub(crate) fn is_nil(v: &dyn Any) -> bool {
 
 /// path가 1–2단계이고 빈 단계가 없는지 본다(Go `validatePath`).
 pub(crate) fn validate_path(kind: &str, name: &str, path: &[String]) -> Result<(), Box<dyn Error>> {
+    if kind == "out" && path.first().is_some_and(|s| s == "judgments") {
+        return Err("judgments is read-only".into());
+    }
     if path.is_empty() || path.len() > 2 {
         return Err(format!(
             "{kind} spec {name:?}: path must have 1 or 2 steps, got {}",

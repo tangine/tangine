@@ -22,5 +22,6 @@ export class OutSpec implements Spec {
   validate(): void {
     if (this.name === "") throw new Error("out spec: name is empty");
     validatePath("out", this.name, this.path);
+    if (this.path[0] === "judgments") throw new Error("judgments is read-only");
   }
 }

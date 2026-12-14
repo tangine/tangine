@@ -224,3 +224,12 @@ as long as each rule function is itself pure/deterministic (a documented precond
 ## Quantified rules
 
 `g.Rule(check).All("files", "file")` takes the minimum item verdict. `g.Except(blocked).Any("files", "file").Attacks(valid)` applies the maximum as an exception. An empty slice gives +1 for All and −1 for Any. A missing key or non-list input fails evaluation. Each item has its own memo and writes, with read access to parent bindings. Evaluation retains ordered `[]EvalResult` evidence and rejects invalid item verdicts even after the result is decided. A −1 warrant is inactive and omitted from Evaluate results.
+
+## Judgment records
+
+A successful graph evaluation records the latest result under
+`judgments[graph name]` in the supplied context. The read-only record contains
+`verdict` (maximum active warrant verdict, default −1) and `results` (ordered
+active warrants, including evidence and any requested trace). Failed evaluations
+preserve the last successful record. Execution via `Run` is separate. Evidence
+payloads remain host-owned and should be treated as immutable.

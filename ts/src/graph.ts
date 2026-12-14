@@ -8,6 +8,7 @@ import { shortName } from "./short-name.js";
 import { detectCycle } from "./detect-cycle.js";
 import { detectRunCycle } from "./detect-run-cycle.js";
 import { createTrace } from "./trace.js";
+import { publishJudgment } from "./map-context.js";
 import { safeCall } from "./safe-call.js";
 
 const runMaxDepth = 64;   // 깊이 백스톱 (모듈 스코프)
@@ -36,7 +37,9 @@ export class Graph {
 
   evaluate(ctx: Context, option?: EvalOption): EvalResult[] {
     if (ctx == null) throw new Error("ctx must not be null");
-    return this._evaluate(ctx, resolveOption(option), false).results;
+    const { results } = this._evaluate(ctx, resolveOption(option), false);
+    publishJudgment(ctx, this.name, results);
+    return results;
   }
 
   run(ctx: Context, option?: EvalOption): RunResult {

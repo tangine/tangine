@@ -16,6 +16,11 @@ pub trait Context {
     fn get(&self, key: &str) -> Option<Rc<dyn Any>>;
     /// 값을 쓴다.
     fn set(&self, key: &str, value: Rc<dyn Any>);
+    /// Context adapters can expose their local map to the engine for read-only judgment storage.
+    #[doc(hidden)]
+    fn judgment_context(&self) -> Option<&crate::MapContext> {
+        None
+    }
 }
 
 /// 선언 시점에 규칙에 붙이는 고정 기준(= Backing).

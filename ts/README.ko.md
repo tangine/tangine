@@ -38,6 +38,12 @@ const results = g.evaluate(newContext())
 // results[0].verdict > 0: 허용
 ```
 
+## 판정 기록
+
+`g.evaluate(ctx)`가 성공하면 `ctx.get("judgments")`의 그래프 이름 아래에 `{ verdict, results }`를 기록한다. `results`는 반환 순서대로 담은 활성 규칙의 평가 결과이며 추적을 켜면 `trace`도 포함한다. `verdict`는 그중 최댓값이며 빈 결과는 -1이다. 같은 그래프가 다시 성공하면 해당 기록을 교체하고 실패하면 기존 기록을 유지한다. `run`은 별도의 실행 API다.
+
+`MapContext`는 `judgments`에 대한 직접 쓰기를 무시하고 출력 명세는 해당 경로를 거부한다. 기록과 결과 배열은 읽기 전용이다. 호스트가 반환한 근거 객체와 명세는 참조를 공유한다. 사용자 정의 맥락은 엔진의 `set("judgments", records)` 호출을 저장해야 한다.
+
 ## 규칙 함수
 
 ```typescript

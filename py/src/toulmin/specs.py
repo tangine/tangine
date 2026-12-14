@@ -174,6 +174,8 @@ def opt_arg(ctx: Context, specs: Iterable[Any], name: str, typ: Any = object) ->
 
 
 def _validate_path(kind: str, name: str, path: list[str]) -> None:
+    if kind == "out" and path and path[0] == "judgments":
+        raise ValueError("judgments is read-only")
     if len(path) < 1 or len(path) > 2:
         raise ValueError(
             f'{kind} spec "{name}": path must have 1 or 2 steps, got {len(path)}'

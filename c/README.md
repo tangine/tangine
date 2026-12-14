@@ -420,3 +420,9 @@ MIT — [`LICENSE`](LICENSE)와 [`NOTICE`](NOTICE) 참조.
 `toulmin_rule_all(rule, "xs", "x")`와 `toulmin_rule_any(rule, "xs", "x")`는 맥락의 `toulmin_value` 목록 xs를 순서대로 끝까지 판정한다. 각 원소를 독립 자식 맥락의 x에 바인딩하며 부모 키는 읽기만 한다. 자식 맥락이 차용하는 값의 수명은 호출자가 관리한다. All은 최솟값(빈 목록 +1), Any는 최댓값(빈 목록 −1)을 반환한다. 목록이 없거나 형이 다르면 오류다. 한 규칙에 한정사를 두 번 지정할 수 없다.
 
 한정사 근거는 상위 결과가 소유하는 `const toulmin_results *`다. `toulmin_results_items`로 원소별 이름, 판정값, 적용도와 근거를 읽는다. 그래프에 등록한 근거 소멸자는 원소별 사용자 근거에 적용된다. 예시는 `tests/test_quantify.c`에 있다.
+
+## 판정 기록
+
+이름이 있는 그래프의 `toulmin_graph_evaluate`가 성공하면 `ctx["judgments"][그래프 이름]`에 결과를 기록한다. `verdict`는 반환된 일반 규칙 판정의 최댓값이며 빈 결과에서는 −1이다. `results`에는 순서대로 이름, 판정값, 적용도, 근거와 요청한 경우 추적 정보가 담긴다. 근거 소멸자가 `toulmin_value_release`이면 값의 참조를 보존한다. 수명이 불분명한 원시 포인터는 nil로 기록한다. 한정사 근거는 원소별 결과 목록이다.
+
+`judgments`는 맥락이 소유하는 읽기 전용 예약 키다. 사용자 구현 맥락은 이 키에 전달받은 맵을 교체하거나 맥락을 파기할 때 `toulmin_value_release`로 해제해야 한다. 같은 이름으로 다시 평가하면 해당 기록만 교체한다. 실패한 평가는 기존 기록을 교체하지 않는다. `toulmin_graph_run`은 별도 실행 경로이며 이 기록을 쓰지 않는다.

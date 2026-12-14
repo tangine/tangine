@@ -34,6 +34,11 @@ struct toulmin_context {
     void  *impl; /* 구현체 내부 상태 */
 };
 
+/* "judgments" is reserved for a toulmin_value map, owned by the context.
+   Custom contexts must take ownership on set and release on replacement.
+   Successful evaluation of a named graph writes {verdict, results} under
+   that name. Evidence is retained when the graph uses toulmin_value_release.
+   Opaque raw evidence is represented as nil. */
 /* 기본 구현: 연결 리스트 기반 맵 (규칙 수십 개 규모엔 충분) */
 toulmin_context *toulmin_map_context_create(void);
 void        toulmin_map_context_destroy(toulmin_context *ctx);

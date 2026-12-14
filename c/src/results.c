@@ -103,3 +103,90 @@ void toulmin_results_destroy(toulmin_results *r) {
     free(r->items);
     free(r);
 }
+
+/* Only snapshot values whose ownership is known. A raw evidence pointer can
+   refer to arbitrary host storage and cannot safely outlive the evaluation. */
+static toulmin_value *snapshot_rows(const toulmin_results *r);
+
+static toulmin_value *snapshot_evidence(const toulmin_results *r, void *ev) {
+    for (const toulmin_results *group = r->groups; group; group = group->next)
+        if (ev == group) return snapshot_rows(group);
+    if (!ev || r->evidence_dtor != toulmin_value_release) return toulmin_value_nil();
+    return toulmin_value_retain(ev);
+}
+
+static bool put(toulmin_value *map, const char *key, toulmin_value *value) {
+    return value && toulmin_value_map_set(map, key, value) == TOULMIN_OK;
+}
+
+static toulmin_value *snapshot_trace(const toulmin_results *r, const toulmin_eval_result *row) {
+    toulmin_value *trace = toulmin_value_list();
+    if (!trace) return NULL;
+    for (size_t i = 0; i < row->n_trace; i++) {
+        const toulmin_trace_entry *t = row->trace + i;
+        toulmin_value *node = toulmin_value_map();
+        if (!node || !put(node, "name", toulmin_value_string(t->name)) ||
+            !put(node, "role", toulmin_value_string(t->role)) ||
+            !put(node, "activated", toulmin_value_bool(t->activated)) ||
+            !put(node, "excluded", toulmin_value_bool(t->excluded)) ||
+            !put(node, "qualifier", toulmin_value_float(t->qualifier)) ||
+            !put(node, "verdict", toulmin_value_float(t->verdict)) ||
+            !put(node, "rule_verdict", toulmin_value_float(t->rule_verdict)) ||
+            !put(node, "duration_ms", toulmin_value_float(t->duration_ms)) ||
+            !put(node, "evidence", snapshot_evidence(r, t->evidence))) {
+            toulmin_value_release(node);
+            toulmin_value_release(trace);
+            return NULL;
+        }
+        if (toulmin_value_list_append(trace, node)) {
+            toulmin_value_release(trace);
+            return NULL;
+        }
+    }
+    return trace;
+}
+
+static toulmin_value *snapshot_rows(const toulmin_results *r) {
+    toulmin_value *list = toulmin_value_list();
+    if (!list) return NULL;
+    for (size_t i = 0; i < r->len; i++) {
+        const toulmin_eval_result *row = r->items + i;
+        toulmin_value *item = toulmin_value_map();
+        if (!item || !put(item, "name", toulmin_value_string(row->name)) ||
+            !put(item, "verdict", toulmin_value_float(row->verdict)) ||
+            !put(item, "applicability", toulmin_value_float(row->applicability)) ||
+            !put(item, "evidence", snapshot_evidence(r, row->evidence)) ||
+            (row->n_trace && !put(item, "trace", snapshot_trace(r, row)))) {
+            toulmin_value_release(item);
+            toulmin_value_release(list);
+            return NULL;
+        }
+        if (toulmin_value_list_append(list, item)) {
+            toulmin_value_release(list);
+            return NULL;
+        }
+    }
+    return list;
+}
+
+/* Publish only after the full record exists. Copy the outer map because
+   quantified calls and endpoint loops may see a parent map through get. */
+toulmin_status toulmin__record_judgment(toulmin_context *ctx, const char *name, const toulmin_results *r) {
+    if (!name || !*name || !ctx->get || !ctx->set) return TOULMIN_OK;
+    double verdict = -1;
+    for (size_t i = 0; i < r->len; i++)
+        if (r->items[i].verdict > verdict) verdict = r->items[i].verdict;
+    toulmin_value *record = toulmin_value_map();
+    if (!record || !put(record, "verdict", toulmin_value_float(verdict)) ||
+        !put(record, "results", snapshot_rows(r))) {
+        toulmin_value_release(record);
+        return TOULMIN_ERR_NOMEM;
+    }
+    const toulmin_value *old = ctx->get(ctx, "judgments");
+    toulmin_value *map = toulmin_value_kind_of(old) == TOULMIN_VALUE_MAP ?
+                         toulmin__value_map_copy(old) : toulmin_value_map();
+    if (!map) { toulmin_value_release(record); return TOULMIN_ERR_NOMEM; }
+    if (!put(map, name, record)) { toulmin_value_release(map); return TOULMIN_ERR_NOMEM; }
+    ctx->set(ctx, "judgments", map);
+    return TOULMIN_OK;
+}

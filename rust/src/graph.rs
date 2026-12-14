@@ -130,14 +130,17 @@ impl Graph {
         self.evaluate_ref(ctx.as_ref(), option)
     }
 
-    /// Pure evaluation inside a rule, borrowing its current (possibly item-local) context.
+    /// Borrow the current context and publish the successful judgment in this scope.
     pub fn evaluate_ref(
         &self,
         ctx: &dyn Context,
         option: Option<&EvalOption>,
     ) -> Result<Vec<EvalResult>, Error> {
         let snap = self.snapshot();
-        Ok(evaluate(&snap, ctx, resolve_option(option), false)?.results)
+        let results = evaluate(&snap, ctx, resolve_option(option), false)?.results;
+        let name = self.inner.borrow().name.clone();
+        crate::judgment::publish(ctx, &name, &results);
+        Ok(results)
     }
 
     /// 전 노드를 평가하고 Active 노드(`activated && verdict > 0`)마다 등록 순서로
