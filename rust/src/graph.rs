@@ -25,6 +25,7 @@ pub(crate) type HandlerFn = Rc<dyn Fn(&TraceEntry, &Trace) -> Result<(), BoxErro
 pub(crate) struct RuleMeta {
     pub name: String,
     pub fid: String,
+    pub quantifier: String,
     pub qualifier: f64,
     pub strength: Strength,
     pub role: String,
@@ -105,6 +106,7 @@ impl Graph {
         g.rules.push(RuleMeta {
             name: fid.clone(),
             fid,
+            quantifier: String::new(),
             qualifier: 1.0,
             strength,
             role: role.to_string(),
@@ -125,8 +127,17 @@ impl Graph {
         ctx: &Rc<dyn Context>,
         option: Option<&EvalOption>,
     ) -> Result<Vec<EvalResult>, Error> {
+        self.evaluate_ref(ctx.as_ref(), option)
+    }
+
+    /// Pure evaluation inside a rule, borrowing its current (possibly item-local) context.
+    pub fn evaluate_ref(
+        &self,
+        ctx: &dyn Context,
+        option: Option<&EvalOption>,
+    ) -> Result<Vec<EvalResult>, Error> {
         let snap = self.snapshot();
-        Ok(evaluate(&snap, ctx.as_ref(), resolve_option(option), false)?.results)
+        Ok(evaluate(&snap, ctx, resolve_option(option), false)?.results)
     }
 
     /// 전 노드를 평가하고 Active 노드(`activated && verdict > 0`)마다 등록 순서로

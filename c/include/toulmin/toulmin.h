@@ -152,6 +152,11 @@ toulmin_status   toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *
    막으면 배제도 풀린다. h-Categoriser 순회에는 들어가지 않는다. supersede 간선 순환은
    evaluate/run에서 TOULMIN_ERR_CYCLE("supersede cycle detected at ..."). */
 toulmin_status   toulmin_rule_supersedes(toulmin_rule *r, toulmin_rule *target);
+/* list must reference a toulmin_value list. Each call sees a child map with
+   item bound to the element (writes local, values borrowed). The evidence
+   is a borrowed const toulmin_results*, owned by the enclosing results. */
+toulmin_rule *toulmin_rule_all(toulmin_rule *r, const char *list, const char *item);
+toulmin_rule *toulmin_rule_any(toulmin_rule *r, const char *list, const char *item);
 toulmin_rule    *toulmin_rule_with(toulmin_rule *r, toulmin_spec *spec);
 toulmin_rule    *toulmin_rule_qualifier(toulmin_rule *r, double q);   /* NaN·[0,1] 밖은 지연 빌더 오류 */
 const char *toulmin_rule_id(const toulmin_rule *r);   /* 현재 규칙 ID 조회 */

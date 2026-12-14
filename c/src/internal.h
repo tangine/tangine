@@ -24,6 +24,8 @@ typedef struct toulmin__func_slot {
 /* --- 규칙 메타데이터 --- */
 /* rules 배열의 각 항목. 사용자에게 반환하는 toulmin_rule 핸들은 이 배열의 인덱스만 담는다. */
 typedef struct toulmin_rule_meta {
+    char *list, *item;
+    bool any;
     char        *name;        /* full rule id — graph 소유(strdup) */
     const char  *short_name;  /* name 내부를 가리키는 비소유 포인터(toulmin__short_name 결과) */
     double       qualifier;   /* 기본 1.0 */
@@ -156,6 +158,7 @@ toulmin_eval_option toulmin__resolve_option(const toulmin_eval_option *opt);
 
 /* --- toulmin_results 컨테이너 헬퍼 (src/results.c) --- */
 /* graph의 evidence_dtor를 연결한 빈 결과 컨테이너를 만든다. 실패 시 NULL. */
+toulmin_context *toulmin__child(toulmin_context *parent);
 toulmin_results *toulmin__results_create(toulmin_graph *g);
 
 /* 결과 항목을 추가한다. 성장 실패 시 false. */

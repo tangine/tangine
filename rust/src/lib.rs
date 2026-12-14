@@ -47,6 +47,7 @@ mod graph;
 mod in_spec;
 mod out_spec;
 mod path;
+mod quantify;
 mod registry;
 mod rule;
 mod rule_id;

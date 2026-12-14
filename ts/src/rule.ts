@@ -1,6 +1,7 @@
 import type { Spec, NodeHandler } from "./types.js";
 import type { Graph } from "./graph.js";
-import type { RuleFunc } from "./types.js";
+import { safeCall } from "./safe-call.js";
+import type { EvalResult, Context, RuleFunc } from "./types.js";
 import { ruleID } from "./rule-id.js";
 import { attackForce } from "./attack-force.js";
 
@@ -9,6 +10,7 @@ export class Rule {
   private graph: Graph;
   private idx: number;
   private fn: RuleFunc;
+  private quantifier = "";
 
   constructor(id: string, graph: Graph, idx: number, fn: RuleFunc) {
     this.id = id; this.graph = graph; this.idx = idx; this.fn = fn;
@@ -41,8 +43,53 @@ export class Rule {
     spec.validate();
     const meta = this.graph.rules[this.idx];
     meta.specs.push(spec);
+    return this.refreshID();
+  }
+
+  /** Evaluate each element in a child scope and take the minimum (empty = +1). */
+  all(list: string, item: string): Rule {
+    return this.quantify("All", list, item);
+  }
+
+  /** Evaluate each element in a child scope and take the maximum (empty = -1). */
+  any(list: string, item: string): Rule {
+    return this.quantify("Any", list, item);
+  }
+
+  private quantify(mode: "All" | "Any", list: string, item: string): Rule {
+    if (!list || !item || this.quantifier) {
+      throw new Error("expected one quantifier with nonempty list and item names");
+    }
+    this.quantifier = "#" + mode + "(" + JSON.stringify(list) + "," + JSON.stringify(item) + ")";
+    const meta = this.graph.rules[this.idx];
+    const fn = meta.fn;
+    meta.fn = (parent, specs) => {
+      const xs = parent.get(list);
+      if (!Array.isArray(xs)) throw new Error(mode + ": " + JSON.stringify(list) + " must be an array");
+      const evidence: EvalResult[] = [];
+      let verdict = mode === "All" ? 1 : -1;
+      // Even a decisive score must not hide later evidence or errors.
+      for (let i = 0; i < xs.length; i++) {
+        const local = new Map<string, unknown>([[item, xs[i]]]);
+        const child: Context = {
+          get: key => local.has(key) ? local.get(key) : parent.get(key),
+          set: (key, value) => { local.set(key, value); },
+        };
+        const name = list + "[" + i + "]";
+        const r = safeCall(fn, child, specs);
+        if (!r.ok) throw new Error(name + ": " + r.error);
+        evidence.push({ name, verdict: r.verdict, applicability: (r.verdict + 1) / 2, evidence: r.evidence });
+        verdict = mode === "All" ? Math.min(verdict, r.verdict) : Math.max(verdict, r.verdict);
+      }
+      return [verdict, evidence];
+    };
+    return this.refreshID();
+  }
+
+  private refreshID(): Rule {
+    const meta = this.graph.rules[this.idx];
     const oldID = meta.name;
-    const newID = ruleID(this.fn, meta.specs);
+    const newID = ruleID(this.fn, meta.specs) + this.quantifier;
     meta.name = newID;
     this.id = newID;
     const role = this.graph.roles.get(oldID);

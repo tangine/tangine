@@ -413,3 +413,10 @@ toulmin_status st = toulmin_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 ## License
 
 MIT — [`LICENSE`](LICENSE)와 [`NOTICE`](NOTICE) 참조.
+
+
+## 목록 판정
+
+`toulmin_rule_all(rule, "xs", "x")`와 `toulmin_rule_any(rule, "xs", "x")`는 맥락의 `toulmin_value` 목록 xs를 순서대로 끝까지 판정한다. 각 원소를 독립 자식 맥락의 x에 바인딩하며 부모 키는 읽기만 한다. 자식 맥락이 차용하는 값의 수명은 호출자가 관리한다. All은 최솟값(빈 목록 +1), Any는 최댓값(빈 목록 −1)을 반환한다. 목록이 없거나 형이 다르면 오류다. 한 규칙에 한정사를 두 번 지정할 수 없다.
+
+한정사 근거는 상위 결과가 소유하는 `const toulmin_results *`다. `toulmin_results_items`로 원소별 이름, 판정값, 적용도와 근거를 읽는다. 그래프에 등록한 근거 소멸자는 원소별 사용자 근거에 적용된다. 예시는 `tests/test_quantify.c`에 있다.

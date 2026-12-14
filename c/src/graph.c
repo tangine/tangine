@@ -104,6 +104,8 @@ toulmin_graph *toulmin_graph_create(const char *name) {
 void toulmin_graph_destroy(toulmin_graph *g) {
     if (!g) return;
     for (size_t i = 0; i < g->n_rules; i++) {
+        free(g->rules[i].list);
+        free(g->rules[i].item);
         free(g->rules[i].name);
         /* short_name은 name 내부를 가리키는 비소유 포인터 — free 금지 */
         free(g->rules[i].specs);   /* 배열만 — spec 자체는 호출자 소유 */

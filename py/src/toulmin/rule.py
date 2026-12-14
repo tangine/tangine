@@ -16,6 +16,7 @@ class Rule:
         self._graph = graph
         self._idx = idx
         self._fn = fn
+        self._quantifier = ""
 
     def attacks(self, target: Rule, force: float = 1.0) -> None:
         """이 규칙이 target을 공격한다는 간선을 선언한다.
@@ -43,8 +44,53 @@ class Rule:
         spec.validate()
         meta = self._graph.rules[self._idx]
         meta.specs.append(spec)
+        return self._refresh_id()
+
+    def all(self, collection: str, item: str) -> Rule:
+        """Return the minimum verdict, +1 for an empty collection."""
+        return self._quantify("All", collection, item)
+
+    def any(self, collection: str, item: str) -> Rule:
+        """Return the maximum verdict, -1 for an empty collection."""
+        return self._quantify("Any", collection, item)
+
+    def _quantify(self, mode: str, collection: str, item: str) -> Rule:
+        from toulmin.context import MapContext
+        from toulmin.to_verdict import to_verdict
+        from toulmin.types import EvalResult
+
+        if self._quantifier or not collection or not item:
+            raise ValueError("expected one quantifier with nonempty keys")
+        meta = self._graph.rules[self._idx]
+        fn = meta.fn
+
+        def evaluate(ctx, backing):
+            items = ctx.get(collection)
+            if not isinstance(items, (list, tuple)):
+                raise TypeError(f"{collection} must be a list or tuple")
+            evidence = []
+            value = 1.0 if mode == "All" else -1.0
+            reduce = min if mode == "All" else max
+            for i, x in enumerate(items):
+                child = MapContext(ctx)
+                child.set(item, x)
+                try:
+                    score, proof = fn(child, backing)
+                    score = to_verdict(score)
+                except Exception as exc:
+                    raise ValueError(f"{collection}[{i}]: {exc}") from exc
+                evidence.append(EvalResult(f"{collection}[{i}]", score, proof, (score+1)/2))
+                value = reduce(value, score)
+            return value, evidence
+
+        self._quantifier = f"#{mode}({collection!r},{item!r})"
+        meta.fn = evaluate
+        return self._refresh_id()
+
+    def _refresh_id(self) -> Rule:
+        meta = self._graph.rules[self._idx]
         old_id = meta.name
-        new_id = rule_id(self._fn, meta.specs)
+        new_id = rule_id(self._fn, meta.specs) + self._quantifier
         meta.name = new_id
         self.id = new_id
         role = self._graph.roles.pop(old_id, None)

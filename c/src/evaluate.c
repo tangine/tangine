@@ -3,6 +3,7 @@
 #include "internal.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,6 +45,53 @@ static bool toulmin__trace_append(toulmin_eval_state *es, toulmin_trace_entry e)
     return true;
 }
 
+static toulmin_status invoke(toulmin_rule_meta *m, toulmin_context *ctx, double *v, void **ev) {
+    if (m->vfn) return m->vfn(ctx, m->specs, m->n_specs, m->user_data, v, ev);
+    bool active = false;
+    toulmin_status st = m->fn(ctx, m->specs, m->n_specs, m->user_data, &active, ev);
+    *v = active ? 1 : -1;
+    return st;
+}
+
+static toulmin_status quantify(toulmin_eval_state *es, size_t i, double *v, void **ev) {
+    toulmin_rule_meta *m = &es->g->rules[i];
+    const toulmin_value *xs = es->ctx->get(es->ctx, m->list);
+    if (toulmin_value_kind_of(xs) != TOULMIN_VALUE_LIST) {
+        toulmin__set_error(es->g, TOULMIN_ERR_RULE, "%s: expected list", m->list);
+        return es->err = TOULMIN_ERR_RULE;
+    }
+    toulmin_results *rows = toulmin__results_create(es->g);
+    if (!rows) return es->err = TOULMIN_ERR_NOMEM;
+    *ev = es->evidence[i] = rows;
+    *v = m->any ? -1 : 1;
+    for (size_t j = 0; j < toulmin_value_len(xs); j++) {
+        size_t cap = strlen(m->list) + 24;
+        char *name = malloc(cap);
+        toulmin_context *ctx = toulmin__child(es->ctx);
+        if (!name || !ctx) {
+            free(name);
+            toulmin_map_context_destroy(ctx);
+            return es->err = TOULMIN_ERR_NOMEM;
+        }
+        snprintf(name, cap, "%s[%zu]", m->list, j);
+        ctx->set(ctx, m->item, toulmin_value_list_at(xs, j));
+        toulmin_eval_result row = {.name = name, .verdict = -1};
+        toulmin_status st = invoke(m, ctx, &row.verdict, &row.evidence);
+        toulmin_map_context_destroy(ctx);
+        row.applicability = (row.verdict + 1) / 2;
+        if (!toulmin__results_append(rows, row)) {
+            free(name);
+            return es->err = TOULMIN_ERR_NOMEM;
+        }
+        if (st || !isfinite(row.verdict) || fabs(row.verdict) > 1) {
+            toulmin__set_error(es->g, TOULMIN_ERR_RULE, "%s: failed (status %d, verdict %g)", name, st, row.verdict);
+            return es->err = TOULMIN_ERR_RULE;
+        }
+        *v = m->any ? fmax(*v, row.verdict) : fmin(*v, row.verdict);
+    }
+    return TOULMIN_OK;
+}
+
 /* 규칙 함수를 원래 타입으로 호출해 자기 verdict v ∈ [-1,1]과 evidence를 얻는다.
    bool 규칙은 true → +1, false → -1로 바꾼다(Go boolRuleFunc 대응).
    실패 반환 또는 범위 밖·NaN verdict면 es->err를 TOULMIN_ERR_RULE로 래치한다(Go safeCall 대응).
@@ -54,13 +102,8 @@ static toulmin_status toulmin__call_rule(toulmin_eval_state *es, size_t i, doubl
     void *ev = NULL;
     double v = -1.0;
     toulmin_status st;
-    if (m->fn) {
-        bool act = false;
-        st = m->fn(es->ctx, m->specs, m->n_specs, m->user_data, &act, &ev);
-        v = act ? 1.0 : -1.0;
-    } else {
-        st = m->vfn(es->ctx, m->specs, m->n_specs, m->user_data, &v, &ev);
-    }
+    if (m->list) return quantify(es, i, out_v, out_ev);
+    st = invoke(m, es->ctx, &v, &ev);
     if (st != TOULMIN_OK) {
         toulmin__set_error(es->g, TOULMIN_ERR_RULE,
                       "rule \"%s\": failed (status %d)", m->name, st);

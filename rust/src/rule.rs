@@ -78,7 +78,7 @@ impl Rule {
             let mut g = self.graph.inner.borrow_mut();
             let m = &mut g.rules[self.idx];
             m.specs.push(Rc::new(spec));
-            m.name = rule_id(&m.fid, &m.specs);
+            m.name = rule_id(&m.fid, &m.specs) + &m.quantifier;
         }
         Ok(self)
     }

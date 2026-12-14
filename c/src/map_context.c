@@ -12,6 +12,7 @@ typedef struct toulmin__map_node {
 } toulmin__map_node;
 
 typedef struct toulmin__map_impl {
+    toulmin_context *parent;
     toulmin__map_node *head;
     void (*value_dtor)(void *); /* NULL이면 값 차용(기본) */
 } toulmin__map_impl;
@@ -20,7 +21,7 @@ static void *toulmin__map_get(toulmin_context *self, const char *key) {
     toulmin__map_impl *m = self->impl;
     for (toulmin__map_node *n = m->head; n; n = n->next)
         if (strcmp(n->key, key) == 0) return n->value;
-    return NULL;
+    return m->parent ? m->parent->get(m->parent, key) : NULL;
 }
 
 static void toulmin__map_set(toulmin_context *self, const char *key, void *value) {
@@ -53,6 +54,12 @@ toulmin_context *toulmin_map_context_create(void) {
     ctx->set = toulmin__map_set;
     ctx->impl = m;
     return ctx;
+}
+
+toulmin_context *toulmin__child(toulmin_context *parent) {
+    toulmin_context *c = toulmin_map_context_create();
+    if (c) ((toulmin__map_impl *)c->impl)->parent = parent;
+    return c;
 }
 
 void toulmin_map_context_set_value_destructor(toulmin_context *ctx, void (*dtor)(void *)) {

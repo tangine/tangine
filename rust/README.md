@@ -141,6 +141,20 @@ partial.attacks_with_force(&rule, 0.5)?;    // 적용도를 최대 절반만 깎
 않고 `ErrorKind::InvalidArg` 오류(`toulmin: force must be between 0.0 and 1.0`)를 돌려준다.
 다른 그래프의 규칙을 공격해도 `ErrorKind::InvalidArg`다(C 포트와 같다).
 
+### 목록 전체와 일부 판정
+
+`g.rule(score)?.all("xs", "x")?`는 항목별 판정의 최솟값을,
+`g.rule(score)?.any("xs", "x")?`는 최댓값을 사용한다. 빈 목록은 각각 +1과 −1이다.
+결론이 정해져도 뒤의 항목을 계속 검사한다. 오류에는 항목 번호가 붙고,
+증거에는 `Vec<EvalResult>`로 각 항목의 원래 판정과 증거가 남는다.
+항목 맥락에서 상위 값을 읽을 수 있고 쓰기는 항목 범위에만 남는다.
+규칙 안에서 하위 그래프를 판정할 때는 `graph.evaluate_ref(ctx, None)?`로
+현재 맥락을 빌린다.
+
+기본형·문자열 벡터, `Vec<HashMap<String, Rc<dyn Any>>>`와
+`Vec<Rc<dyn Any>>`를 지원한다. 사용자 구조체나 배열은 원소를
+`Rc<dyn Any>`로 감싼 벡터로 변환해서 전달한다.
+
 ### Qualifier
 
 `rule.qualifier(q)`는 `q ∈ [0, 1]`만 받고 NaN·범위 밖이면 `ErrorKind::InvalidArg`

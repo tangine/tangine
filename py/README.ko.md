@@ -87,3 +87,7 @@ verdict, applicability = evaluate_tensor(v, q, f_counter, f_except)  # v [..., N
 ## 라이선스
 
 MIT — [`LICENSE`](LICENSE)와 [`NOTICE`](NOTICE) 참조.
+
+## 목록 판정
+
+`g.rule(check).all("files", "file")`은 원소별 최솟값, `g.except_(blocked).any("files", "file").attacks(valid)`는 최댓값을 예외로 쓴다. 빈 목록의 결과는 각각 +1과 −1이다. 원소 맥락은 부모 키를 읽고 자체 영역에 쓴다. 근거에는 순서대로 원소별 결과가 담긴다.

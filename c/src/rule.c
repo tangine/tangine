@@ -3,6 +3,8 @@
 #include "internal.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 
 /* r → target defeats 간선을 강도 force로 추가한다(인덱스 기반, 검증은 호출자). */
@@ -48,6 +50,58 @@ toulmin_status toulmin_rule_supersedes(toulmin_rule *r, toulmin_rule *target) {
     return TOULMIN_OK;
 }
 
+static toulmin_rule *refresh(toulmin_rule *r) {
+    toulmin_graph *g = r->graph;
+    toulmin_rule_meta *m = &g->rules[r->idx];
+    /* ID 재계산 (간선은 인덱스 기반이라 재바인딩 불필요) */
+    char *new_id = toulmin__rule_id(g, toulmin__meta_fn(m), m->user_data, m->specs, m->n_specs);
+    if (!new_id) { toulmin__builder_fail(g, TOULMIN_ERR_NOMEM, "out of memory"); return r; }
+    if (m->list) {
+        size_t len = strlen(new_id), cap = len + strlen(m->list) + strlen(m->item) + 64;
+        char *id = realloc(new_id, cap);
+        if (!id) {
+            free(new_id);
+            toulmin__builder_fail(g, TOULMIN_ERR_NOMEM, "out of memory");
+            return r;
+        }
+        snprintf(id + len, cap - len, "#%s(%zu:%s,%zu:%s)", m->any ? "Any" : "All",
+                 strlen(m->list), m->list, strlen(m->item), m->item);
+        new_id = id;
+    }
+    free(m->name);
+    m->name = new_id;
+    /* short_name은 옛 name 내부를 가리켰던 비소유 포인터 — free 금지, 재지정만 */
+    m->short_name = toulmin__short_name(new_id);
+    return r;
+}
+
+static toulmin_rule *quantify(toulmin_rule *r, const char *list, const char *item, bool any) {
+    if (!r) return NULL;
+    toulmin_rule_meta *m = &r->graph->rules[r->idx];
+    if (m->list || !list || !*list || !item || !*item) {
+        toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG, "invalid or repeated All/Any");
+        return r;
+    }
+    char *l = strdup(list), *i = strdup(item);
+    if (!l || !i) {
+        free(l); free(i);
+        toulmin__builder_fail(r->graph, TOULMIN_ERR_NOMEM, "out of memory");
+        return r;
+    }
+    m->list = l;
+    m->item = i;
+    m->any = any;
+    return refresh(r);
+}
+
+toulmin_rule *toulmin_rule_all(toulmin_rule *r, const char *list, const char *item) {
+    return quantify(r, list, item, false);
+}
+
+toulmin_rule *toulmin_rule_any(toulmin_rule *r, const char *list, const char *item) {
+    return quantify(r, list, item, true);
+}
+
 /* spec을 규칙에 부착하고 ID를 재계산한다. 오류는 지연 처리(self 반환). */
 toulmin_rule *toulmin_rule_with(toulmin_rule *r, toulmin_spec *spec) {
     if (!r) return r;
@@ -65,14 +119,7 @@ toulmin_rule *toulmin_rule_with(toulmin_rule *r, toulmin_spec *spec) {
     toulmin_rule_meta *m = &g->rules[r->idx];
     if (!toulmin__specs_append(g, m, spec)) return r;   /* NOMEM → builder_fail 내부 기록 */
 
-    /* ID 재계산 (간선은 인덱스 기반이라 재바인딩 불필요) */
-    char *new_id = toulmin__rule_id(g, toulmin__meta_fn(m), m->user_data, m->specs, m->n_specs);
-    if (!new_id) { toulmin__builder_fail(g, TOULMIN_ERR_NOMEM, "out of memory"); return r; }
-    free(m->name);
-    m->name = new_id;
-    /* short_name은 옛 name 내부를 가리켰던 비소유 포인터 — free 금지, 재지정만 */
-    m->short_name = toulmin__short_name(new_id);
-    return r;
+    return refresh(r);
 }
 
 /* qualifier [0,1] 설정. NaN·범위 위반은 지연 처리(self 반환). */

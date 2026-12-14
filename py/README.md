@@ -87,3 +87,7 @@ This project implements the argumentation model of the philosopher Stephen Toulm
 ## License
 
 MIT — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+
+## Quantified rules
+
+Use `g.rule(check).all("files", "file")` for the minimum and `g.except_(blocked).any("files", "file").attacks(valid)` for the maximum. Empty lists give +1 and −1 respectively. The item context reads parent values and keeps local writes. Item results appear in input order in the evidence.

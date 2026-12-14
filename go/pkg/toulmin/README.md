@@ -220,3 +220,7 @@ as long as each rule function is itself pure/deterministic (a documented precond
 | graph_run_depth.go | Recursive Run dispatch: assemble the flat trace, fire each Active node's RunOn handler + Run its sub-graph, with depth guard (runMaxDepth) |
 | detect_run_cycle.go | 3-color DFS over RunGraph edges rejecting cyclic execution composition (must be a DAG) |
 | backing_find.go | Find a Spec by type from Backing collection |
+
+## Quantified rules
+
+`g.Rule(check).All("files", "file")` takes the minimum item verdict. `g.Except(blocked).Any("files", "file").Attacks(valid)` applies the maximum as an exception. An empty slice gives +1 for All and −1 for Any. A missing key or non-list input fails evaluation. Each item has its own memo and writes, with read access to parent bindings. Evaluation retains ordered `[]EvalResult` evidence and rejects invalid item verdicts even after the result is decided. A −1 warrant is inactive and omitted from Evaluate results.
