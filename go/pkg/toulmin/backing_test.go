@@ -1,4 +1,4 @@
-//ff:func feature=engine type=analyzer control=selection
+//ff:func feature=engine type=analyzer control=sequence
 //ff:what TestTraceBacking checks the public trace JSON field
 package toulmin
 

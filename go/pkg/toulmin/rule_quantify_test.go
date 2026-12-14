@@ -1,0 +1,41 @@
+//ff:func feature=engine type=engine control=sequence
+//ff:what TestQuantifiers — check isolation, min/max, evidence, empty inputs and errors
+package toulmin
+
+import "testing"
+
+func TestQuantifiers(t *testing.T) {
+	ctx := NewContext()
+	ctx.Set("factor", 1.0)
+	ctx.Set("x", 99)
+	score := func(c Context, b Backing) (float64, any) {
+		x, _ := c.Get("x")
+		f, _ := c.Get("factor")
+		c.Set("factor", 0.0)
+		return x.(float64) * f.(float64), x
+	}
+	g := NewGraph("q")
+	g.Rule(score).All("xs", "x")
+	g.Rule(score).Any("xs", "x")
+	ctx.Set("xs", []float64{.25, .75})
+	got, err := g.Evaluate(ctx, EvalOption{Trace: true})
+	if err != nil || len(got) != 2 || got[0].Verdict != .25 || got[1].Verdict != .75 || got[0].Evidence.([]EvalResult)[1].Evidence != .75 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if x, _ := ctx.Get("x"); x != 99 {
+		t.Fatal(x)
+	}
+	ctx.Set("xs", []float64(nil))
+	got, err = g.Evaluate(ctx, EvalOption{Trace: true})
+	if err != nil || len(got) != 1 || got[0].Verdict != 1 {
+		t.Fatalf("%+v %v", got, err)
+	}
+	ctx.Set("xs", []float64{1, 2})
+	if _, err = g.Evaluate(ctx); err == nil {
+		t.Fatal("masked invalid verdict")
+	}
+	ctx.Set("xs", false)
+	if _, err = g.Evaluate(ctx); err == nil {
+		t.Fatal("invalid collection")
+	}
+}

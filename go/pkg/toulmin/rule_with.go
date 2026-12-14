@@ -10,30 +10,5 @@ func (r *Rule) With(spec Spec) *Rule {
 	}
 	meta := &r.graph.rules[r.idx]
 	meta.Backing = append(meta.Backing, spec)
-	oldID := meta.Name
-	newID := ruleID(r.fn, meta.Backing)
-	meta.Name = newID
-	r.id = newID
-	if role, ok := r.graph.roles[oldID]; ok {
-		delete(r.graph.roles, oldID)
-		r.graph.roles[newID] = role
-	}
-	for i := range r.graph.defeats {
-		if r.graph.defeats[i].from == oldID {
-			r.graph.defeats[i].from = newID
-		}
-		if r.graph.defeats[i].to == oldID {
-			r.graph.defeats[i].to = newID
-		}
-	}
-	for i := range r.graph.supersedes {
-		if r.graph.supersedes[i].from == oldID {
-			r.graph.supersedes[i].from = newID
-		}
-		if r.graph.supersedes[i].to == oldID {
-			r.graph.supersedes[i].to = newID
-		}
-	}
-	r.graph.touch()
-	return r
+	return r.refreshID()
 }

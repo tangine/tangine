@@ -6,8 +6,9 @@ package toulmin
 // It is returned by Rule, Counter, and Except, and supports
 // Attacks, With, and Qualifier method chaining.
 type Rule struct {
-	id    string
-	graph *Graph
-	idx   int
-	fn    any
+	id         string
+	graph      *Graph
+	idx        int
+	fn         any
+	quantifier string
 }
