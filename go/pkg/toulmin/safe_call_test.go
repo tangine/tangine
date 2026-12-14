@@ -14,7 +14,7 @@ func TestSafeCall(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"Normal", func(t *testing.T) {
-			fn := func(ctx Context, specs Specs) (float64, any) { return 1.0, "evidence" }
+			fn := func(ctx Context, backing Backing) (float64, any) { return 1.0, "evidence" }
 			v, evidence, err := safeCall(fn, NewContext(), nil)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -29,7 +29,7 @@ func TestSafeCall(t *testing.T) {
 		{"BoundariesAndPartial", func(t *testing.T) {
 			for _, want := range []float64{-1.0, 0.0, 0.25, 1.0} {
 				w := want
-				fn := func(ctx Context, specs Specs) (float64, any) { return w, w }
+				fn := func(ctx Context, backing Backing) (float64, any) { return w, w }
 				v, evidence, err := safeCall(fn, NewContext(), nil)
 				if err != nil || v != w || evidence != w {
 					t.Errorf("verdict %v: got (%v, %v, %v)", w, v, evidence, err)
@@ -37,7 +37,7 @@ func TestSafeCall(t *testing.T) {
 			}
 		}},
 		{"Panic", func(t *testing.T) {
-			fn := func(ctx Context, specs Specs) (float64, any) {
+			fn := func(ctx Context, backing Backing) (float64, any) {
 				panic("boom")
 			}
 			v, evidence, err := safeCall(fn, NewContext(), nil)
@@ -57,7 +57,7 @@ func TestSafeCall(t *testing.T) {
 		{"OutOfRangeAndNaN", func(t *testing.T) {
 			for _, bad := range []float64{1.0000001, -1.0000001, 2, -5, math.NaN(), math.Inf(1), math.Inf(-1)} {
 				b := bad
-				fn := func(ctx Context, specs Specs) (float64, any) { return b, "leaked" }
+				fn := func(ctx Context, backing Backing) (float64, any) { return b, "leaked" }
 				v, evidence, err := safeCall(fn, NewContext(), nil)
 				if err == nil {
 					t.Fatalf("verdict %v: expected out-of-range error", b)

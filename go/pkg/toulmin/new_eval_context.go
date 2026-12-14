@@ -10,11 +10,11 @@ package toulmin
 // Returns an error if the defeat graph or the supersede graph contains a cycle.
 func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []defeatEdge, roleMap map[string]string) (*evalContext, error) {
 	ec := &evalContext{
-		fnMap:         make(map[string]func(Context, Specs) (float64, any)),
+		fnMap:         make(map[string]func(Context, Backing) (float64, any)),
 		memoKeys:      make(map[string]uintptr),
 		qualMap:       make(map[string]float64),
 		strMap:        make(map[string]Strength),
-		specsMap:      make(map[string]Specs),
+		specsMap:      make(map[string]Backing),
 		edges:         make(map[string][]string),
 		ran:           make(map[string]bool),
 		active:        make(map[string]bool),

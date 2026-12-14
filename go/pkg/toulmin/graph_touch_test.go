@@ -8,10 +8,10 @@ import (
 )
 
 func TestGraphTouch(t *testing.T) {
-	yes := func(ctx Context, specs Specs) (float64, any) { return 1.0, "yes" }
-	half := func(ctx Context, specs Specs) (float64, any) { return 0.0, "half" }
-	low := func(ctx Context, specs Specs) (float64, any) { return -0.5, "low" }
-	some := func(ctx Context, specs Specs) (float64, any) { return 0.5, len(specs) }
+	yes := func(ctx Context, backing Backing) (float64, any) { return 1.0, "yes" }
+	half := func(ctx Context, backing Backing) (float64, any) { return 0.0, "half" }
+	low := func(ctx Context, backing Backing) (float64, any) { return -0.5, "low" }
+	some := func(ctx Context, backing Backing) (float64, any) { return 0.5, len(backing) }
 	steps := []func(g *Graph, r map[string]*Rule){
 		func(g *Graph, r map[string]*Rule) { r["w"] = g.Rule(yes) },
 		func(g *Graph, r map[string]*Rule) { r["c"] = g.Counter(half) },

@@ -5,15 +5,15 @@ package toulmin
 import "testing"
 
 func TestGraphEvaluateBoolCompat(t *testing.T) {
-	boolOf := func(b bool) func(Context, Specs) (bool, any) {
-		return func(ctx Context, specs Specs) (bool, any) { return b, nil }
+	boolOf := func(b bool) func(Context, Backing) (bool, any) {
+		return func(ctx Context, backing Backing) (bool, any) { return b, nil }
 	}
-	floatOf := func(b bool) func(Context, Specs) (float64, any) {
+	floatOf := func(b bool) func(Context, Backing) (float64, any) {
 		v := -1.0
 		if b {
 			v = 1.0
 		}
-		return func(ctx Context, specs Specs) (float64, any) { return v, nil }
+		return func(ctx Context, backing Backing) (float64, any) { return v, nil }
 	}
 	// w ← c1 (q 0.7), c2 (q 0.4, inactive), c3 (q 0.3); c1 ← c4 (q 0.9)
 	build := func(useBool bool) *Graph {

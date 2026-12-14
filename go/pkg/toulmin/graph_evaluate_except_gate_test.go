@@ -12,7 +12,7 @@ func TestGraphEvaluateExceptGate(t *testing.T) {
 		g := NewGraph("gate")
 		w := g.Rule(WarrantA)
 		for i := 0; i < n; i++ {
-			fn := func(ctx Context, specs Specs) (float64, any) { return v, nil }
+			fn := func(ctx Context, backing Backing) (float64, any) { return v, nil }
 			var a *Rule
 			if asExcept {
 				a = g.Except(fn).With(&testSpec{Value: string(rune('a' + i))})

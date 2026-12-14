@@ -8,8 +8,8 @@ import (
 
 func TestLazySkipsRebuttalWhenWarrantFalse(t *testing.T) {
 	rebuttalCalled := false
-	falseWarrant := func(ctx Context, specs Specs) (float64, any) { return -1, nil }
-	trackedRebuttal := func(ctx Context, specs Specs) (float64, any) {
+	falseWarrant := func(ctx Context, backing Backing) (float64, any) { return -1, nil }
+	trackedRebuttal := func(ctx Context, backing Backing) (float64, any) {
 		rebuttalCalled = true
 		return 1, nil
 	}

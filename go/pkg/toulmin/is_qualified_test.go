@@ -16,7 +16,7 @@ func TestIsQualified(t *testing.T) {
 		{"Context", "t", false},
 		{"t.Context", "t", true},
 		{"u.Context", "t", false},
-		{"t.Specs", "t", false},
+		{"t.Backing", "t", false},
 		{"*t.Context", "t", false},
 	}
 	for _, c := range cases {

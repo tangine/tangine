@@ -5,7 +5,7 @@ package toulmin
 import "testing"
 
 func TestKindOf(t *testing.T) {
-	value := func(Context, Specs) (any, error) { return nil, nil }
+	value := func(Context, Backing) (any, error) { return nil, nil }
 	if KindOf(RegRule) != KindRule || KindOf(RegBool) != KindRule || KindOf(RegDo) != KindDo {
 		t.Fatal("rule/do kinds wrong")
 	}

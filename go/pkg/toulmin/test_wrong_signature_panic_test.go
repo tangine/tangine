@@ -17,7 +17,7 @@ func TestWrongSignaturePanic(t *testing.T) {
 		if !ok {
 			t.Fatalf("expected string panic, got %T", r)
 		}
-		if !strings.Contains(msg, "fn must be func(Context, Specs)(float64, any)") {
+		if !strings.Contains(msg, "fn must be func(Context, Backing)(float64, any)") {
 			t.Errorf("unexpected panic message: %s", msg)
 		}
 	}()

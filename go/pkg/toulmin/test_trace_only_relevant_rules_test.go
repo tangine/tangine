@@ -7,8 +7,8 @@ import (
 )
 
 func TestTraceOnlyRelevantRules(t *testing.T) {
-	warrantX := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	unrelatedDefeater := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	warrantX := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	unrelatedDefeater := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g := NewGraph("test")
 	wA := g.Rule(WarrantA)
 	wX := g.Rule(warrantX)

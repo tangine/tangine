@@ -13,7 +13,7 @@ func TestToRuleFunc(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"VerdictSignature", func(t *testing.T) {
-			fn := func(ctx Context, specs Specs) (float64, any) { return 0.5, "ev" }
+			fn := func(ctx Context, backing Backing) (float64, any) { return 0.5, "ev" }
 			wrapped := toRuleFunc(fn)
 			v, evidence := wrapped(NewContext(), nil)
 			if v != 0.5 {
@@ -24,7 +24,7 @@ func TestToRuleFunc(t *testing.T) {
 			}
 		}},
 		{"BoolSignature", func(t *testing.T) {
-			fn := func(ctx Context, specs Specs) (bool, any) { return true, "ev" }
+			fn := func(ctx Context, backing Backing) (bool, any) { return true, "ev" }
 			wrapped := toRuleFunc(fn)
 			v, evidence := wrapped(NewContext(), nil)
 			if v != 1.0 {

@@ -29,7 +29,7 @@ results, _ := g.Evaluate(ctx)
 규칙 함수:
 
 ```go
-func fn(ctx Context, specs Specs) (float64, any) // v ∈ [-1, +1]. (bool, any) 꼴은 deprecated, 다음 정리 때 제거
+func fn(ctx Context, backing Backing) (float64, any) // v ∈ [-1, +1]. (bool, any) 꼴은 deprecated, 다음 정리 때 제거
 ```
 
 ## 평가 옵션

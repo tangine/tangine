@@ -8,7 +8,7 @@ func TestOptArg(t *testing.T) {
 	ctx := NewContext()
 	ctx.Set("user", map[string]any{"id": int64(7), "nick": nil})
 	ref := func(p ...string) CtxRef { return CtxRef{Path: p} }
-	specs := Specs{
+	backing := Backing{
 		InSpec{Name: "ttl", Value: int64(60)},
 		InSpec{Name: "gone", Path: []string{"user", "none"}},
 		InSpec{Name: "null-field", Path: []string{"user", "nick"}},
@@ -17,21 +17,21 @@ func TestOptArg(t *testing.T) {
 		InSpec{Name: "map-ref", Value: map[string]any{"a": ref("user", "id"), "b": ref("x")}},
 		InSpec{Name: "slice-ref", Value: []any{ref("user", "id"), ref("x")}},
 	}
-	if v, err := OptArg[int64](ctx, specs, "ttl"); err != nil || v != 60 {
+	if v, err := OptArg[int64](ctx, backing, "ttl"); err != nil || v != 60 {
 		t.Fatalf("present: %v %v", v, err)
 	}
 	for _, name := range []string{"none", "gone", "null-field", "null-lit", "top-ref"} {
-		if v, err := OptArg[int64](ctx, specs, name); err != nil || v != 0 {
+		if v, err := OptArg[int64](ctx, backing, name); err != nil || v != 0 {
 			t.Errorf("%s: %v %v", name, v, err)
 		}
 	}
-	if v, err := OptArg[map[string]any](ctx, specs, "map-ref"); err != nil || v["a"] != int64(7) || v["b"] != nil {
+	if v, err := OptArg[map[string]any](ctx, backing, "map-ref"); err != nil || v["a"] != int64(7) || v["b"] != nil {
 		t.Fatalf("map ref: %v %v", v, err)
 	}
-	if v, err := OptArg[[]any](ctx, specs, "slice-ref"); err != nil || v[0] != int64(7) || v[1] != nil {
+	if v, err := OptArg[[]any](ctx, backing, "slice-ref"); err != nil || v[0] != int64(7) || v[1] != nil {
 		t.Fatalf("slice ref: %v %v", v, err)
 	}
-	if _, err := OptArg[string](ctx, specs, "ttl"); err == nil {
+	if _, err := OptArg[string](ctx, backing, "ttl"); err == nil {
 		t.Fatal("want type error")
 	}
 }

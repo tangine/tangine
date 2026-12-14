@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what TestRuleGrounds — tests Rule.Grounds records/appends names and leaves Specs/Level/Defeats/ruleID untouched
+//ff:what TestRuleGrounds — tests Rule.Grounds records/appends names and leaves Backing/Level/Defeats/ruleID untouched
 package toulmin
 
 import "testing"
@@ -61,7 +61,7 @@ func TestRuleGrounds(t *testing.T) {
 				t.Errorf("Grounds must not change ruleID: was %q now %q", oldID, r.id)
 			}
 			if len(g.rules[r.idx].Specs) != oldSpecsLen {
-				t.Errorf("Grounds must not change Specs, len was %d now %d", oldSpecsLen, len(g.rules[r.idx].Specs))
+				t.Errorf("Grounds must not change Backing, len was %d now %d", oldSpecsLen, len(g.rules[r.idx].Specs))
 			}
 			if g.rules[r.idx].Level != oldLevel {
 				t.Errorf("Grounds must not change Level: was %v now %v", oldLevel, g.rules[r.idx].Level)

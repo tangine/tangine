@@ -26,7 +26,7 @@ func TestEvalContextCalcTrace(t *testing.T) {
 		}},
 		{"MissingFn", func(t *testing.T) {
 			ec := &evalContext{
-				fnMap:        map[string]func(Context, Specs) (float64, any){},
+				fnMap:        map[string]func(Context, Backing) (float64, any){},
 				verdictCache: map[string]float64{},
 			}
 			if v := ec.calcTrace("missing", NewContext(), false); v != -1.0 {
@@ -35,7 +35,7 @@ func TestEvalContextCalcTrace(t *testing.T) {
 		}},
 		{"NilFn", func(t *testing.T) {
 			ec := &evalContext{
-				fnMap:        map[string]func(Context, Specs) (float64, any){"a": nil},
+				fnMap:        map[string]func(Context, Backing) (float64, any){"a": nil},
 				verdictCache: map[string]float64{},
 			}
 			if v := ec.calcTrace("a", NewContext(), false); v != -1.0 {
@@ -43,16 +43,16 @@ func TestEvalContextCalcTrace(t *testing.T) {
 			}
 		}},
 		{"RecordTracePanicSetsErr", func(t *testing.T) {
-			panicFn := func(ctx Context, specs Specs) (float64, any) { panic("kaboom") }
+			panicFn := func(ctx Context, backing Backing) (float64, any) { panic("kaboom") }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": panicFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": panicFn},
 				verdictCache:  map[string]float64{},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},
@@ -66,16 +66,16 @@ func TestEvalContextCalcTrace(t *testing.T) {
 		}},
 		{"AlreadyRanInactive", func(t *testing.T) {
 			calledAgain := false
-			fn := func(ctx Context, specs Specs) (float64, any) { calledAgain = true; return 1.0, nil }
+			fn := func(ctx Context, backing Backing) (float64, any) { calledAgain = true; return 1.0, nil }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": fn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": fn},
 				verdictCache:  map[string]float64{},
 				ran:           map[string]bool{"a": true},
 				active:        map[string]bool{"a": false},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},
@@ -88,16 +88,16 @@ func TestEvalContextCalcTrace(t *testing.T) {
 			}
 		}},
 		{"StrictSkipsAttackerLoop", func(t *testing.T) {
-			activeFn := func(ctx Context, specs Specs) (float64, any) { return 1.0, nil }
+			activeFn := func(ctx Context, backing Backing) (float64, any) { return 1.0, nil }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": activeFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": activeFn},
 				verdictCache:  map[string]float64{},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},
@@ -111,9 +111,9 @@ func TestEvalContextCalcTrace(t *testing.T) {
 			}
 		}},
 		{"DefeasibleWithAttackerLoop", func(t *testing.T) {
-			activeFn := func(ctx Context, specs Specs) (float64, any) { return 1.0, nil }
+			activeFn := func(ctx Context, backing Backing) (float64, any) { return 1.0, nil }
 			ec := &evalContext{
-				fnMap: map[string]func(Context, Specs) (float64, any){
+				fnMap: map[string]func(Context, Backing) (float64, any){
 					"b":  activeFn,
 					"a1": activeFn,
 					"a2": activeFn,
@@ -124,7 +124,7 @@ func TestEvalContextCalcTrace(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				attackerSet:   map[string]bool{"a1": true, "a2": true},
 				roleMap:       map[string]string{},
 				strMap: map[string]Strength{

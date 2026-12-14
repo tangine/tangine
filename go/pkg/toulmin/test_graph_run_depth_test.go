@@ -14,8 +14,8 @@ import (
 // no-RunGraph leaf path.
 func TestGraphRunDepth(t *testing.T) {
 	// Distinct closures: two rules in one graph must be different function values.
-	active := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	active2 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	active := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	active2 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	cases := []struct {
 		name string
@@ -111,8 +111,8 @@ func TestGraphRunDepth(t *testing.T) {
 					return nil
 				}
 			}
-			target := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-			attacker := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+			target := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+			attacker := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 			g := NewGraph("skip")
 			g.Rule(InactiveR).RunOn(mark("InactiveR")) // Activated=false -> skip

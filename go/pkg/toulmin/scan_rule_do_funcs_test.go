@@ -13,9 +13,9 @@ func TestScanRuleDoFuncs(t *testing.T) {
 	dir := t.TempDir()
 	imp := "package p\nimport t \"" + toulminImportPath + "\"\n"
 	files := map[string]string{
-		"b.go":      imp + "func B(c t.Context, s t.Specs) error { return nil }\n",
-		"a.go":      imp + "func A(c t.Context, s t.Specs) (bool, any) { return true, nil }\n",
-		"a_test.go": imp + "func T(c t.Context, s t.Specs) error { return nil }\n",
+		"b.go":      imp + "func B(c t.Context, s t.Backing) error { return nil }\n",
+		"a.go":      imp + "func A(c t.Context, s t.Backing) (bool, any) { return true, nil }\n",
+		"a_test.go": imp + "func T(c t.Context, s t.Backing) error { return nil }\n",
 		"notes.txt": "func N() {}",
 	}
 	for name, src := range files {

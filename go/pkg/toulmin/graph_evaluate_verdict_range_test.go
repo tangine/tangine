@@ -14,7 +14,7 @@ func TestGraphEvaluateVerdictRange(t *testing.T) {
 		b := bad
 		g := NewGraph("range")
 		w := g.Rule(WarrantA)
-		g.Counter(func(ctx Context, specs Specs) (float64, any) { return b, nil }).Attacks(w)
+		g.Counter(func(ctx Context, backing Backing) (float64, any) { return b, nil }).Attacks(w)
 		_, errPlain := g.Evaluate(NewContext())
 		_, errTrace := g.Evaluate(NewContext(), EvalOption{Trace: true})
 		_, _, errRun := g.Run(NewContext())

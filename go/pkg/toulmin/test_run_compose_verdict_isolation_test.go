@@ -10,7 +10,7 @@ func TestRunComposeVerdictIsolation(t *testing.T) {
 	// verdict to prove it is computed independently of the parent.
 	subRan := false
 	var subVerdict float64
-	subWarrant := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	subWarrant := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	sub := NewGraph("sub")
 	sub.Rule(subWarrant).Qualifier(0.75).RunOn(func(self TraceEntry, t Trace) error {
 		subRan = true
@@ -19,7 +19,7 @@ func TestRunComposeVerdictIsolation(t *testing.T) {
 	})
 
 	parent := NewGraph("parent")
-	active := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	active := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	parent.Rule(active).Run(sub)
 
 	results, _, err := parent.Run(NewContext())

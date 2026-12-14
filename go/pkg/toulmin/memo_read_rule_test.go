@@ -4,9 +4,9 @@ package toulmin
 
 // MemoReadRule counts each run in memoCalls and returns the float64 stored
 // in ctx under the literal input "key", with that key as evidence.
-func MemoReadRule(ctx Context, specs Specs) (float64, any) {
+func MemoReadRule(ctx Context, backing Backing) (float64, any) {
 	memoCalls.Add(1)
-	key, _ := specs.Get(ctx, "key")
+	key, _ := backing.Get(ctx, "key")
 	v, _ := ctx.Get(key.(string))
 	f, _ := v.(float64)
 	return f, key

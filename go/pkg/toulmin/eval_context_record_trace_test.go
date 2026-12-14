@@ -10,15 +10,15 @@ func TestEvalContextRecordTrace(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"DurationSuccessExplicitRole", func(t *testing.T) {
-			activeFn := func(ctx Context, specs Specs) (float64, any) { return 1.0, "ev" }
+			activeFn := func(ctx Context, backing Backing) (float64, any) { return 1.0, "ev" }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": activeFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": activeFn},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{"a": "rule"},
@@ -45,15 +45,15 @@ func TestEvalContextRecordTrace(t *testing.T) {
 			}
 		}},
 		{"DurationPanicSetsErr", func(t *testing.T) {
-			panicFn := func(ctx Context, specs Specs) (float64, any) { panic("boom") }
+			panicFn := func(ctx Context, backing Backing) (float64, any) { panic("boom") }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": panicFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": panicFn},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},
@@ -70,15 +70,15 @@ func TestEvalContextRecordTrace(t *testing.T) {
 			}
 		}},
 		{"NoDurationSuccessInferredRole", func(t *testing.T) {
-			activeFn := func(ctx Context, specs Specs) (float64, any) { return -1.0, nil }
+			activeFn := func(ctx Context, backing Backing) (float64, any) { return -1.0, nil }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": activeFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": activeFn},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{"a": Defeasible},
 				attackerSet:   map[string]bool{"a": true},
 				roleMap:       map[string]string{},
@@ -102,15 +102,15 @@ func TestEvalContextRecordTrace(t *testing.T) {
 			}
 		}},
 		{"NoDurationPanicSetsErr", func(t *testing.T) {
-			panicFn := func(ctx Context, specs Specs) (float64, any) { panic("boom") }
+			panicFn := func(ctx Context, backing Backing) (float64, any) { panic("boom") }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": panicFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": panicFn},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},

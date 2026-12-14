@@ -1,5 +1,5 @@
 //ff:type feature=engine type=model
-//ff:what memoEntry — one memoized rule call: its specs, result, measured duration, and completion signal
+//ff:what memoEntry — one memoized rule call: its backing, result, measured duration, and completion signal
 package toulmin
 
 import "time"
@@ -9,7 +9,7 @@ import "time"
 // wait on done and read the same result. failed (guarded by ruleMemo.mu)
 // marks a call that ended in an error so later claims call the rule again.
 type memoEntry struct {
-	specs    Specs
+	backing  Backing
 	done     chan struct{}
 	verdict  float64
 	evidence any

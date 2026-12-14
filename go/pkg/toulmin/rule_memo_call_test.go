@@ -13,7 +13,7 @@ func TestRuleMemoCall(t *testing.T) {
 	ctx := NewContext()
 	release := make(chan struct{})
 	runs := 0
-	fn := func(Context, Specs) (float64, any) {
+	fn := func(Context, Backing) (float64, any) {
 		runs++
 		<-release
 		return 0.25, "ev"
@@ -30,7 +30,7 @@ func TestRuleMemoCall(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			v, ev, dur, err := m.call(9, fn, ctx, nil, Specs{InSpec{Name: "a", Value: "b"}})
+			v, ev, dur, err := m.call(9, fn, ctx, nil, Backing{InSpec{Name: "a", Value: "b"}})
 			results[i] = result{v, ev, dur, err}
 		}(i)
 	}

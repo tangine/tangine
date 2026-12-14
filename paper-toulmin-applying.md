@@ -273,7 +273,7 @@ The verdict is **the degree to which the claim holds**. The positive side is aff
 All rules (general rules, rebuttals, exceptions) share the same signature. In Go:
 
 ```go
-func(ctx toulmin.Context, specs toulmin.Specs) (float64, any) // rule verdict v ∈ [-1, 1], evidence
+func(ctx toulmin.Context, backing toulmin.Backing) (float64, any) // rule verdict v ∈ [-1, 1], evidence
 ```
 
 The first parameter, `ctx`, is a `Context` interface with `Get(key string) (any, bool)` and `Set(key string, value any)`; the second, `specs`, carries the rule's judgment criteria as runtime values. The second return value is domain-specific evidence (e.g., the location of a violation and the expected value); the engine does not interpret it and passes it to results and trace. An optional convention type `Fact{Where, Expected, Actual}` holds location, expected value, and actual value.
@@ -287,7 +287,7 @@ The first parameter, `ctx`, is a `Context` interface with `Get(key string) (any,
 
 ```go
 // Binary rule: returns +1 or -1.
-func CheckOneFileOneFunc(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     if len(f.Funcs) > 1 {
@@ -297,7 +297,7 @@ func CheckOneFileOneFunc(ctx toulmin.Context, specs toulmin.Specs) (float64, any
 }
 
 // Rule that uses its spec as the judgment criterion
-func CheckLineCount(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func CheckLineCount(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     limit := specs[0].(*LineLimit)
@@ -308,7 +308,7 @@ func CheckLineCount(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
 }
 
 // Graded rule: maps a classifier score p ∈ [0, 1] to the rule verdict v = 2p − 1.
-func LooksLikeSpam(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func LooksLikeSpam(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     p, _ := ctx.Get("spam_score")
     score := p.(float64)
     return 2*score - 1, score
@@ -382,7 +382,7 @@ All structural metadata (role, qualifier, attacks, force, exclusion) belongs to 
 0. Cycle detection: DFS over attack edges and supersede edges separately.
    A cycle is an error (before any rule function runs)
 1. Start from each warrant
-2. Run the rule function f(ctx, specs) to obtain the rule verdict v
+2. Run the rule function f(ctx, backing) to obtain the rule verdict v
    (panic, NaN, or out of range is an evaluation error)
 3. If v = -1, the verdict is -1 and the attackers are not evaluated.
    A warrant in this state is left out of the results
@@ -530,7 +530,7 @@ These are binary judgments, so they return +1 or -1 (§5.1).
 
 ```go
 // OWASP API Security Top 10 (2023) API2: Broken Authentication
-func AuthEndpointRequiresClaims(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func AuthEndpointRequiresClaims(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Security.Contains("bearerAuth") && !g.PolicyRule.References("claims") {
@@ -540,7 +540,7 @@ func AuthEndpointRequiresClaims(ctx toulmin.Context, specs toulmin.Specs) (float
 }
 
 // Public API endpoints do not require authentication by design
-func PublicEndpointException(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func PublicEndpointException(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Annotation.Contains("x-public") {

@@ -8,8 +8,8 @@ import (
 )
 
 func TestGraphEvaluateReuse(t *testing.T) {
-	read := func(ctx Context, specs Specs) (float64, any) {
-		key := specs[0].(*testSpec).Value
+	read := func(ctx Context, backing Backing) (float64, any) {
+		key := backing[0].(*testSpec).Value
 		v, _ := ctx.Get(key)
 		f, _ := v.(float64)
 		return f, key

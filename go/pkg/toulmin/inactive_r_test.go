@@ -2,4 +2,4 @@
 //ff:what InactiveR — test helper: always-inactive rule
 package toulmin
 
-func InactiveR(ctx Context, specs Specs) (float64, any) { return -1, nil }
+func InactiveR(ctx Context, backing Backing) (float64, any) { return -1, nil }

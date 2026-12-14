@@ -7,8 +7,8 @@ import (
 )
 
 func TestGraphCycleError(t *testing.T) {
-	cycleA := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	cycleB := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	cycleA := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	cycleB := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g := NewGraph("test")
 	a := g.Rule(cycleA)
 	b := g.Counter(cycleB)

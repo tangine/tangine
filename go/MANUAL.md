@@ -30,10 +30,10 @@ TANGEUL (markdown policy language, `tango` CLI) lives in its own repository: htt
 ### Rule
 
 ```go
-func(ctx Context, specs Specs) (float64, any)
+func(ctx Context, backing Backing) (float64, any)
 ```
 
-Returns `(verdict, evidence)`: the verdict is in [-1, 1], `+1` fully applies and `-1` does not apply (not `0`, which means "half applies"). The old `(bool, any)` form is deprecated and removed in the next cleanup. `ctx` is a Context interface with `Get(key string) (any, bool)` and `Set(key string, value any)`. `specs` receives judgment criteria from graph declaration via `.With()`.
+Returns `(verdict, evidence)`: the verdict is in [-1, 1], `+1` fully applies and `-1` does not apply (not `0`, which means "half applies"). The old `(bool, any)` form is deprecated and removed in the next cleanup. `ctx` is a Context interface with `Get(key string) (any, bool)` and `Set(key string, value any)`. `backing` receives judgment criteria from graph declaration via `.With()`.
 
 ### Spec Interface
 
@@ -101,7 +101,7 @@ verdict(a) = 2 × raw(a) - 1                [-1, 1]
 ## Writing Rules
 
 ```go
-func CheckOneFileOneFunc(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     if len(f.Funcs) > 1 {
@@ -185,7 +185,7 @@ type TraceEntry struct {
     Verdict   float64       `json:"verdict"`
     Evidence  any           `json:"evidence,omitempty"`
     Ground    any           `json:"ground,omitempty"` // = ctx as-is
-    Specs     Specs         `json:"specs,omitempty"`  // = Backing
+    Specs       Backing         `json:"specs,omitempty"`  // = Backing
     Duration  time.Duration `json:"duration,omitempty"`
     Excluded  bool          `json:"excluded,omitempty"` // crisply superseded out of the tally
     Level     Level         `json:"level"`              // crisp reporting level (no omitempty: Unset is meaningful)
@@ -198,7 +198,7 @@ A `TraceEntry` records, per node, *what* was judged and *on what basis*:
 |---|---|---|
 | `Name` | **Claim** | node short name (the claim being judged) |
 | `Ground` | **Ground** | the `ctx` the rule saw (facts), stored as-is |
-| `Specs` | **Backing** | the fixed Specs attached at declaration |
+| `Specs` | **Backing** | the fixed Backing attached at declaration |
 | `Verdict` | — | node verdict `[-1, 1]` (`> 0` prevailed, `<= 0` defeated) |
 | `Activated` | — | whether the rule function returned `true` |
 | `Excluded` | — | crisply superseded out of the tally by a `Supersedes(this)` rule with `a_eff > 0` (never entered the h-Categoriser) |
@@ -213,7 +213,7 @@ A `TraceEntry` records, per node, *what* was judged and *on what basis*:
 evidence a rule function returns as its second value:
 
 ```go
-func CheckBalance(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func CheckBalance(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     bal, _ := ctx.Get("balance")
     if bal.(int) < 0 {
         return 1, toulmin.Fact{Where: "account.balance", Expected: ">= 0", Actual: bal}
@@ -383,12 +383,12 @@ toulmin evaluate                              # run example
 
 ```
 0. Cycle detection (DFS) → error if cycle found
-1. Each rule node → run func(ctx, specs) → false? skip
+1. Each rule node → run func(ctx, backing) → false? skip
 2. If true → traverse attackers recursively
 3. Each attacker: func → false? contributes 0 → true? recurse deeper
 4. h-Categoriser: raw(a) = w(a) / (1 + Σ raw(attackers)), verdict = 2*raw - 1
 5. Cache per ruleID — each rule runs at most once
-6. Only reachable rules executed. Specs passed as 2nd arg.
+6. Only reachable rules executed. Backing passed as 2nd arg.
 ```
 
 ---
@@ -397,7 +397,7 @@ toulmin evaluate                              # run example
 
 | Mistake | Fix |
 |---|---|
-| Rule func wrong signature | `func(ctx Context, specs Specs) (float64, any)` |
+| Rule func wrong signature | `func(ctx Context, backing Backing) (float64, any)` |
 | Chaining calls | Rule/Counter/Except return `*Rule` with builder pattern — spec/qualifier are optional |
 | Attacks without registration | Must Rule/Counter/Except first to get `*Rule` |
 | Verdict 0.0 as allow/deny | 0.0 = undecided — threshold is framework's decision |

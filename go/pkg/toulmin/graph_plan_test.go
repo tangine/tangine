@@ -5,8 +5,8 @@ package toulmin
 import "testing"
 
 func TestGraphPlan(t *testing.T) {
-	ok := func(ctx Context, specs Specs) (float64, any) { return 1.0, nil }
-	off := func(ctx Context, specs Specs) (float64, any) { return -1.0, nil }
+	ok := func(ctx Context, backing Backing) (float64, any) { return 1.0, nil }
+	off := func(ctx Context, backing Backing) (float64, any) { return -1.0, nil }
 	g := NewGraph("plan")
 	w := g.Rule(ok)
 	p := g.plan()

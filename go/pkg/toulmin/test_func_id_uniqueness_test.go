@@ -7,8 +7,8 @@ import (
 )
 
 func TestFuncIDUniqueness(t *testing.T) {
-	fn1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	fn2 := func(ctx Context, specs Specs) (float64, any) { return -1, nil }
+	fn1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	fn2 := func(ctx Context, backing Backing) (float64, any) { return -1, nil }
 	id1 := funcID(fn1)
 	id2 := funcID(fn2)
 	if id1 == id2 {

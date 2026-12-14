@@ -3,8 +3,8 @@
 package toulmin
 
 // Counter registers a counter (rebuttal) rule in the graph and returns a *Rule reference.
-// Use With() to add Specs and Qualifier() to set weight. fn is a
-// func(Context, Specs) (float64, any); the (bool, any) form is deprecated and
+// Use With() to add Backing and Qualifier() to set weight. fn is a
+// func(Context, Backing) (float64, any); the (bool, any) form is deprecated and
 // removed in the next cleanup.
 func (g *Graph) Counter(fn any) *Rule {
 	wrapped := toRuleFunc(fn)

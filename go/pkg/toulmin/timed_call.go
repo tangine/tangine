@@ -5,8 +5,8 @@ package toulmin
 import "time"
 
 // timedCall runs fn through safeCall and returns its wall-clock duration.
-func timedCall(fn func(Context, Specs) (float64, any), ctx Context, specs Specs) (float64, any, time.Duration, error) {
+func timedCall(fn func(Context, Backing) (float64, any), ctx Context, backing Backing) (float64, any, time.Duration, error) {
 	start := time.Now()
-	v, evidence, err := safeCall(fn, ctx, specs)
+	v, evidence, err := safeCall(fn, ctx, backing)
 	return v, evidence, time.Since(start), err
 }

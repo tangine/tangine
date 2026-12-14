@@ -2,4 +2,4 @@
 //ff:what vipDisputed — test helper: rebuttal (Counter) against vipDiscount, always applies
 package toulmin
 
-func vipDisputed(ctx Context, specs Specs) (float64, any) { return 1, nil }
+func vipDisputed(ctx Context, backing Backing) (float64, any) { return 1, nil }

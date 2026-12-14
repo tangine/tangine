@@ -10,16 +10,16 @@ func TestEvalContextEvalRule(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"Trace", func(t *testing.T) {
-			activeFn := func(ctx Context, specs Specs) (float64, any) { return 1.0, nil }
+			activeFn := func(ctx Context, backing Backing) (float64, any) { return 1.0, nil }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": activeFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": activeFn},
 				verdictCache:  map[string]float64{},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},
@@ -34,16 +34,16 @@ func TestEvalContextEvalRule(t *testing.T) {
 			}
 		}},
 		{"Default", func(t *testing.T) {
-			activeFn := func(ctx Context, specs Specs) (float64, any) { return 1.0, nil }
+			activeFn := func(ctx Context, backing Backing) (float64, any) { return 1.0, nil }
 			ec := &evalContext{
-				fnMap:         map[string]func(Context, Specs) (float64, any){"a": activeFn},
+				fnMap:         map[string]func(Context, Backing) (float64, any){"a": activeFn},
 				verdictCache:  map[string]float64{},
 				ran:           map[string]bool{},
 				active:        map[string]bool{},
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Specs{},
+				specsMap:      map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				qualMap:       map[string]float64{"a": 1.0},
 			}

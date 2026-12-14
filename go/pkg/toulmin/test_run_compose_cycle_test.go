@@ -8,8 +8,8 @@ import (
 )
 
 func TestRunComposeCycle(t *testing.T) {
-	ruleA := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	ruleB := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	ruleA := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	ruleB := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	a := NewGraph("A")
 	b := NewGraph("B")

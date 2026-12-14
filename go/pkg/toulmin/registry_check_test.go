@@ -12,8 +12,8 @@ import (
 func TestRegistryCheck(t *testing.T) {
 	dir := t.TempDir()
 	src := "package p\nimport \"" + toulminImportPath + "\"\n" +
-		"func RegRule(ctx toulmin.Context, specs toulmin.Specs) (float64, any) { return 1, nil }\n" +
-		"func RegDo(ctx toulmin.Context, specs toulmin.Specs) error { return nil }\n"
+		"func RegRule(ctx toulmin.Context, backing toulmin.Backing) (float64, any) { return 1, nil }\n" +
+		"func RegDo(ctx toulmin.Context, backing toulmin.Backing) error { return nil }\n"
 	if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}

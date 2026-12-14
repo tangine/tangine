@@ -3,7 +3,7 @@
 package toulmin
 
 // Find returns the first Spec matching the given name, or nil.
-func (s Specs) Find(name string) Spec {
+func (s Backing) Find(name string) Spec {
 	for _, sp := range s {
 		if sp.SpecName() == name {
 			return sp

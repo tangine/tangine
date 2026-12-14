@@ -13,7 +13,7 @@ func TestEvalPlanContext(t *testing.T) {
 		t.Fatalf("expected the plan's error, got %v, %v", ec, err)
 	}
 	g := NewGraph("ctx")
-	g.Rule(func(ctx Context, specs Specs) (float64, any) { return 1.0, nil })
+	g.Rule(func(ctx Context, backing Backing) (float64, any) { return 1.0, nil })
 	p := g.plan()
 	a, err := p.context()
 	if err != nil || a == p.static || a.home != p || len(a.fnMap) != 1 || a.ran == nil || len(a.ran) != 0 || a.verdictCache == nil {

@@ -29,7 +29,7 @@ results, _ := g.Evaluate(ctx)
 A rule function:
 
 ```go
-func fn(ctx Context, specs Specs) (float64, any) // v in [-1, +1]; the (bool, any) form is deprecated, removed in the next cleanup
+func fn(ctx Context, backing Backing) (float64, any) // v in [-1, +1]; the (bool, any) form is deprecated, removed in the next cleanup
 ```
 
 ## Evaluation Options

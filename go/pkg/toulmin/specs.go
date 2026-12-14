@@ -1,6 +1,6 @@
 //ff:type feature=engine type=model
-//ff:what Specs — collection of Spec with Find lookup
+//ff:what Specs is the legacy spelling of Backing
 package toulmin
 
-// Specs is a collection of Spec values attached to a rule.
-type Specs []Spec
+// Deprecated: use Backing for rule and do inputs.
+type Specs = Backing

@@ -5,7 +5,7 @@ Toulmin argumentation-based rule engine core. Defeats graph + h-Categoriser verd
 ## Rule Function Signature
 
 ```go
-func(ctx Context, specs Specs) (float64, any)
+func(ctx Context, backing Backing) (float64, any)
 // ctx = Context interface with Get/Set for per-request facts
 // specs = fixed criteria attached via .With() at declaration
 // returns (v, evidence), v in [-1, +1]: +1 fully applies, 0 half applies, -1 does not apply
@@ -105,22 +105,22 @@ two paths is legal), and a runtime depth guard (`runMaxDepth = 64`) backstops ru
 | Type | File | Description |
 |---|---|---|
 | `Spec` | spec.go | Interface: `SpecName() string`, `Validate() error` |
-| `Specs` | specs.go | Collection of Spec (`[]Spec`) with `Find` lookup |
+| `Backing` | backing.go | Collection of Spec (`[]Spec`) with `Find` lookup |
 | `EvalOption` | eval_option.go | Evaluation options (Method, Trace, Duration) |
 | `EvalMethod` | eval_method.go | Verdict computation method (Matrix) |
 | `Graph` | graph.go | Graph builder |
 | `Rule` | rule.go | Opaque rule reference |
-| `RuleMeta` | rule_meta.go | Rule metadata (Name, Qualifier, Strength, Defeats, Specs, Fn, RunOn, RunGraph) |
+| `RuleMeta` | rule_meta.go | Rule metadata (Name, Qualifier, Strength, Defeats, Backing, Fn, RunOn, RunGraph) |
 | `NodeHandler` | node_handler.go | Handler signature `func(self TraceEntry, t Trace) error` |
 | `Trace` | trace.go | Read-only view of one Run: all node entries + ctx (`All()`, `Get(name)`, `Ctx()`) |
 | `EvalResult` | eval_result.go | Verdict + evidence + `Applicability` (`a_eff`, see h-Categoriser) + trace |
-| `TraceEntry` | trace_entry.go | Single rule evaluation record (Name=Claim, Ground=ctx, Specs=Backing, Verdict; `RuleVerdict` = the rule's own `v`, `Activated` = `v > -1`; `Excluded` = crisply superseded out of the tally; `Level` = crisp reporting level) |
+| `TraceEntry` | trace_entry.go | Single rule evaluation record (Name=Claim, Ground=ctx, Backing=Backing, Verdict; `RuleVerdict` = the rule's own `v`, `Activated` = `v > -1`; `Excluded` = crisply superseded out of the tally; `Level` = crisp reporting level) |
 | `Strength` | strength.go | Defeasible / Strict / Defeater |
 | `Level` | level.go | Crisp reporting level: `Unset` / `Fail` / `Review` (see below) |
 | `Fact` | fact.go | Optional structured evidence convention `{Where, Expected, Actual any}` |
 | `TestCase` | test_case.go | Table-driven test case (Name, Context, Option, Expect) |
 | `Context` | context.go | Interface: `Get(key string) (any, bool)`, `Set(key string, value any)` |
-| `CtxRef` | ctx_ref.go | Context reference inside an `InSpec` literal (top level or nested in `map[string]any`/`[]any`); `Specs.Get`/`Arg` resolve it against the current Context at read time, leaving the stored value untouched |
+| `CtxRef` | ctx_ref.go | Context reference inside an `InSpec` literal (top level or nested in `map[string]any`/`[]any`); `Backing.Get`/`Arg` resolve it against the current Context at read time, leaving the stored value untouched |
 | `MapContext` | map_context.go | Default Context implementation; carries the rule result memo (below) |
 | `Expectation` | expectation.go | Verdict assertion function `func([]EvalResult) error` |
 
@@ -219,4 +219,4 @@ as long as each rule function is itself pure/deterministic (a documented precond
 | eval_context_fill_all.go | Calc every not-yet-run node to fill inactive state (full pass) |
 | graph_run_depth.go | Recursive Run dispatch: assemble the flat trace, fire each Active node's RunOn handler + Run its sub-graph, with depth guard (runMaxDepth) |
 | detect_run_cycle.go | 3-color DFS over RunGraph edges rejecting cyclic execution composition (must be a DAG) |
-| specs_find.go | Find a Spec by type from Specs collection |
+| specs_find.go | Find a Spec by type from Backing collection |

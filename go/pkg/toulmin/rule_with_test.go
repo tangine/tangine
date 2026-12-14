@@ -74,7 +74,7 @@ func TestRuleWith(t *testing.T) {
 			}
 		}},
 		{"SkipsWhenRoleMissing", func(t *testing.T) {
-			fn := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+			fn := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 			g := NewGraph("test")
 			wrapped := toRuleFunc(fn)
 			id := ruleID(fn, nil)

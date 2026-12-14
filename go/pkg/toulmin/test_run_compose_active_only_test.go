@@ -6,7 +6,7 @@ import "testing"
 
 func TestRunComposeActiveOnly(t *testing.T) {
 	subFired := false
-	subRule := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	subRule := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	sub := NewGraph("sub")
 	sub.Rule(subRule).RunOn(func(self TraceEntry, t Trace) error {
 		subFired = true
@@ -14,7 +14,7 @@ func TestRunComposeActiveOnly(t *testing.T) {
 	})
 
 	// Inactive node: rule fn returns false → never Active → sub-graph must not Run.
-	inactive := func(ctx Context, specs Specs) (float64, any) { return -1, nil }
+	inactive := func(ctx Context, backing Backing) (float64, any) { return -1, nil }
 	g := NewGraph("inactive-parent")
 	g.Rule(inactive).Run(sub)
 	if _, _, err := g.Run(NewContext()); err != nil {
@@ -26,8 +26,8 @@ func TestRunComposeActiveOnly(t *testing.T) {
 
 	// Defeated node: applies but is attacked → Defeated, not Active → sub must not Run.
 	subFired = false
-	warrant := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	attacker := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	warrant := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	attacker := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g2 := NewGraph("defeated-parent")
 	w := g2.Rule(warrant).Run(sub)
 	g2.Except(attacker).Attacks(w)

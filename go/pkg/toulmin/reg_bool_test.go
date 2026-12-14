@@ -2,4 +2,4 @@
 //ff:what RegBool — test bool-form rule registered in sample Registries
 package toulmin
 
-func RegBool(ctx Context, specs Specs) (bool, any) { return true, nil }
+func RegBool(ctx Context, backing Backing) (bool, any) { return true, nil }

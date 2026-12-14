@@ -13,8 +13,8 @@ import (
 func TestDetectRunCycle(t *testing.T) {
 	// Distinct function values: rules are keyed by function identity, so two rules in the
 	// same graph must be different closures (reuse across graphs is fine).
-	f1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	f2 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	f1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	f2 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	// acyclic: root → child (and a rule with no RunGraph to hit the `sub == nil` continue).
 	child := NewGraph("child")

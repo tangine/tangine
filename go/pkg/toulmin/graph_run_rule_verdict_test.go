@@ -7,11 +7,11 @@ import "testing"
 func TestGraphRunRuleVerdict(t *testing.T) {
 	fired := map[string]float64{}
 	g := NewGraph("rv")
-	w := g.Rule(func(ctx Context, specs Specs) (float64, any) { return 0.8, nil }).RunOn(func(self TraceEntry, tr Trace) error {
+	w := g.Rule(func(ctx Context, backing Backing) (float64, any) { return 0.8, nil }).RunOn(func(self TraceEntry, tr Trace) error {
 		fired["w"] = self.RuleVerdict
 		return nil
 	})
-	g.Counter(func(ctx Context, specs Specs) (float64, any) { return -1.0, nil }).Attacks(w)
+	g.Counter(func(ctx Context, backing Backing) (float64, any) { return -1.0, nil }).Attacks(w)
 	_, tr, err := g.Run(NewContext())
 	if err != nil {
 		t.Fatal(err)

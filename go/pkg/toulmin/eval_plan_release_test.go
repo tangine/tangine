@@ -9,7 +9,7 @@ import (
 
 func TestEvalPlanRelease(t *testing.T) {
 	g := NewGraph("rel")
-	g.Rule(func(ctx Context, specs Specs) (float64, any) { return 1.0, "ev" })
+	g.Rule(func(ctx Context, backing Backing) (float64, any) { return 1.0, "ev" })
 	p := g.plan()
 	ec, _ := p.context()
 	ec.ran["a"], ec.active["a"], ec.ruleVerdict["a"], ec.applicability["a"] = true, true, 1, 1

@@ -8,7 +8,7 @@ import "fmt"
 func validateEntry(name string, e FuncEntry) error {
 	kind := KindOf(e.Fn)
 	if kind == KindInvalid {
-		return fmt.Errorf("%s: Fn must be func(Context, Specs) (float64, any) or func(Context, Specs) error ((bool, any) is deprecated)", name)
+		return fmt.Errorf("%s: Fn must be func(Context, Backing) (float64, any) or func(Context, Backing) error ((bool, any) is deprecated)", name)
 	}
 	if got := FuncName(e.Fn); got != name {
 		return fmt.Errorf("%s: key does not match function name %s", name, got)

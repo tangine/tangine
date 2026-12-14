@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestSpecsFind — tests Specs.Find returns matching spec and nil for nonexistent
+//ff:what TestSpecsFind — tests Backing.Find returns matching spec and nil for nonexistent
 package toulmin
 
 import (
@@ -7,9 +7,9 @@ import (
 )
 
 func TestSpecsFind(t *testing.T) {
-	specs := Specs{&testSpec{Value: "hello"}}
+	backing := Backing{&testSpec{Value: "hello"}}
 
-	found := specs.Find("testSpec")
+	found := backing.Find("testSpec")
 	if found == nil {
 		t.Fatal("expected to find testSpec, got nil")
 	}
@@ -21,7 +21,7 @@ func TestSpecsFind(t *testing.T) {
 		t.Errorf("expected Value 'hello', got '%s'", ts.Value)
 	}
 
-	missing := specs.Find("nonexistent")
+	missing := backing.Find("nonexistent")
 	if missing != nil {
 		t.Errorf("expected nil for nonexistent spec, got %v", missing)
 	}

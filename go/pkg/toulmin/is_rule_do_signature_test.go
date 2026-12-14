@@ -10,17 +10,18 @@ import (
 
 func TestIsRuleDoSignature(t *testing.T) {
 	cases := map[string]bool{
-		"func(c T.Context, s T.Specs) error":                     true,
-		"func(T.Context, T.Specs) (float64, any)":                true,
-		"func(c T.Context, s T.Specs) (ok bool, ev interface{})": true,
-		"func(c T.Context, s T.Specs) (any, error)":              false,
-		"func(c T.Context, s T.Specs) (float64, string)":         false,
-		"func(c T.Context, s T.Specs)":                           false,
-		"func(c T.Context, s T.Specs) (a, b, c int)":             false,
-		"func(c T.Context, s T.Specs) int":                       false,
-		"func(c T.Context) error":                                false,
-		"func(c T.Specs, s T.Context) error":                     false,
-		"func(c T.Context, s X.Specs) error":                     false,
+		"func(c T.Context, s T.Specs) error":                       true,
+		"func(c T.Context, s T.Backing) error":                     true,
+		"func(T.Context, T.Backing) (float64, any)":                true,
+		"func(c T.Context, s T.Backing) (ok bool, ev interface{})": true,
+		"func(c T.Context, s T.Backing) (any, error)":              false,
+		"func(c T.Context, s T.Backing) (float64, string)":         false,
+		"func(c T.Context, s T.Backing)":                           false,
+		"func(c T.Context, s T.Backing) (a, b, c int)":             false,
+		"func(c T.Context, s T.Backing) int":                       false,
+		"func(c T.Context) error":                                  false,
+		"func(c T.Backing, s T.Context) error":                     false,
+		"func(c T.Context, s X.Backing) error":                     false,
 	}
 	for src, want := range cases {
 		e, err := parser.ParseExpr(src)

@@ -6,8 +6,8 @@ import "testing"
 
 func TestEvalContextCallRule(t *testing.T) {
 	ec := &evalContext{
-		fnMap:    map[string]func(Context, Specs) (float64, any){"r": MemoCountedRule},
-		specsMap: map[string]Specs{"r": nil},
+		fnMap:    map[string]func(Context, Backing) (float64, any){"r": MemoCountedRule},
+		specsMap: map[string]Backing{"r": nil},
 		memoKeys: map[string]uintptr{"r": memoKeyOf(MemoCountedRule)},
 	}
 	memoCalls.Store(0)

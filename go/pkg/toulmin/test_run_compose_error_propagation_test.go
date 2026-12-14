@@ -9,13 +9,13 @@ import (
 )
 
 func TestRunComposeErrorPropagation(t *testing.T) {
-	subRule := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	subRule := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	sub := NewGraph("sub")
 	sub.Rule(subRule).RunOn(func(self TraceEntry, t Trace) error {
 		return fmt.Errorf("sub boom")
 	})
 
-	active := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	active := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	parent := NewGraph("parent")
 	parent.Rule(active).Run(sub)
 

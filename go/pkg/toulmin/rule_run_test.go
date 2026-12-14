@@ -8,8 +8,8 @@ import "testing"
 // returns the receiver for chaining, and a nil sub-graph is a registration error that panics.
 func TestRuleRun(t *testing.T) {
 	// Distinct closures: two rules in one graph must be different function values.
-	f1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	f2 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	f1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	f2 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	// normal: Run sets the node's RunGraph edge and returns the same *Rule.
 	sub := NewGraph("sub")

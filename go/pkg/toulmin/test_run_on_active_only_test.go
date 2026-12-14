@@ -14,8 +14,8 @@ func TestRunOnActiveOnly(t *testing.T) {
 	}
 
 	// Distinct always-true rule fns (two rules in one graph need distinct func values).
-	target := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	attacker := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	target := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	attacker := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	g := NewGraph("active-only")
 	// Active: unattacked warrant → verdict 1 → Active.

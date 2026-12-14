@@ -15,7 +15,7 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 		{"HalfApplies", func(t *testing.T) {
 			// v = 0 means "half applies" (NOT "not applicable"): a = 0.5 → verdict 0.
 			g := NewGraph("partial")
-			g.Rule(func(ctx Context, specs Specs) (float64, any) { return 0.0, "half" })
+			g.Rule(func(ctx Context, backing Backing) (float64, any) { return 0.0, "half" })
 			res, err := g.Evaluate(NewContext())
 			if err != nil {
 				t.Fatal(err)
@@ -27,7 +27,7 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 		{"QualifierScales", func(t *testing.T) {
 			// v = 0.5 → a = 0.75; q = 0.8 → raw = 0.6 → verdict 0.2
 			g := NewGraph("partial-q")
-			g.Rule(func(ctx Context, specs Specs) (float64, any) { return 0.5, nil }).Qualifier(0.8)
+			g.Rule(func(ctx Context, backing Backing) (float64, any) { return 0.5, nil }).Qualifier(0.8)
 			res, err := g.Evaluate(NewContext())
 			if err != nil {
 				t.Fatal(err)
@@ -39,8 +39,8 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 		{"MinusOneIsNotApplicableAndLazy", func(t *testing.T) {
 			attacked := false
 			g := NewGraph("lazy")
-			w := g.Rule(func(ctx Context, specs Specs) (float64, any) { return -1.0, nil })
-			c := g.Counter(func(ctx Context, specs Specs) (float64, any) { attacked = true; return 1.0, nil })
+			w := g.Rule(func(ctx Context, backing Backing) (float64, any) { return -1.0, nil })
+			c := g.Counter(func(ctx Context, backing Backing) (float64, any) { attacked = true; return 1.0, nil })
 			c.Attacks(w)
 			res, err := g.Evaluate(NewContext())
 			if err != nil {
@@ -56,8 +56,8 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 		{"BarelyAppliesEvaluatesAttackers", func(t *testing.T) {
 			attacked := false
 			g := NewGraph("barely")
-			w := g.Rule(func(ctx Context, specs Specs) (float64, any) { return -0.5, nil })
-			c := g.Counter(func(ctx Context, specs Specs) (float64, any) { attacked = true; return -1.0, nil })
+			w := g.Rule(func(ctx Context, backing Backing) (float64, any) { return -0.5, nil })
+			c := g.Counter(func(ctx Context, backing Backing) (float64, any) { attacked = true; return -1.0, nil })
 			c.Attacks(w)
 			res, err := g.Evaluate(NewContext())
 			if err != nil {

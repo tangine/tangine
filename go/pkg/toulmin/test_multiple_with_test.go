@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestMultipleWith — tests chained With calls accumulate specs
+//ff:what TestMultipleWith — tests chained With calls accumulate backing
 package toulmin
 
 import (
@@ -7,7 +7,7 @@ import (
 )
 
 func TestMultipleWith(t *testing.T) {
-	fn := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	fn := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g := NewGraph("test")
 	g.Rule(fn).With(&testSpec{Value: "a"}).With(&testSpec{Value: "b"})
 	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
@@ -18,6 +18,6 @@ func TestMultipleWith(t *testing.T) {
 		t.Fatalf("expected 1, got %d", len(results))
 	}
 	if len(results[0].Trace[0].Specs) != 2 {
-		t.Errorf("expected 2 specs, got %d", len(results[0].Trace[0].Specs))
+		t.Errorf("expected 2 backing, got %d", len(results[0].Trace[0].Specs))
 	}
 }

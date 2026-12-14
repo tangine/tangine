@@ -3,7 +3,7 @@
 package toulmin
 
 // MemoPanicRule counts each run in memoCalls and panics.
-func MemoPanicRule(ctx Context, specs Specs) (float64, any) {
+func MemoPanicRule(ctx Context, backing Backing) (float64, any) {
 	memoCalls.Add(1)
 	panic("boom")
 }

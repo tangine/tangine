@@ -21,7 +21,7 @@ func TestQualifierPanicBelow(t *testing.T) {
 			t.Errorf("unexpected panic message: %s", msg)
 		}
 	}()
-	fn := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	fn := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g := NewGraph("test")
 	g.Rule(fn).Qualifier(-0.1)
 }

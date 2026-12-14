@@ -3,7 +3,7 @@
 package toulmin
 
 // MemoCountedBoolRule counts each run in memoCalls and returns true.
-func MemoCountedBoolRule(ctx Context, specs Specs) (bool, any) {
+func MemoCountedBoolRule(ctx Context, backing Backing) (bool, any) {
 	memoCalls.Add(1)
 	return true, "bool"
 }

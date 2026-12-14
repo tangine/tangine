@@ -40,8 +40,8 @@ func TestRunNode(t *testing.T) {
 		}},
 		{"HandlerSuccessAndSubGraphError", func(t *testing.T) {
 			sub := NewGraph("sub")
-			f1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-			f2 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+			f1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+			f2 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 			a := sub.Rule(f1)
 			b := sub.Counter(f2)
 			a.Attacks(b)

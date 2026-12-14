@@ -4,7 +4,7 @@ package toulmin
 
 // MemoCountedRule counts each run in memoCalls and returns the float64 at
 // ctx["v"] (default +1) with ctx["ev"] as evidence.
-func MemoCountedRule(ctx Context, specs Specs) (float64, any) {
+func MemoCountedRule(ctx Context, backing Backing) (float64, any) {
 	memoCalls.Add(1)
 	v, _ := ctx.Get("v")
 	ev, _ := ctx.Get("ev")

@@ -2,4 +2,4 @@
 //ff:what generalDiscount — test helper: general discount (supersede target), always applies
 package toulmin
 
-func generalDiscount(ctx Context, specs Specs) (float64, any) { return 1, nil }
+func generalDiscount(ctx Context, backing Backing) (float64, any) { return 1, nil }

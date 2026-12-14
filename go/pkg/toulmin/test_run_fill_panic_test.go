@@ -8,7 +8,7 @@ import (
 )
 
 func TestRunFillPanic(t *testing.T) {
-	panicCounter := func(ctx Context, specs Specs) (float64, any) {
+	panicCounter := func(ctx Context, backing Backing) (float64, any) {
 		panic("fill panic")
 	}
 	g := NewGraph("fillpanic")

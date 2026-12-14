@@ -273,7 +273,7 @@ Excluded(x)  ⇔  ∃ y : (y, x) ∈ P  그리고  a_eff(y) > 0
 모든 규칙(일반 규칙, 반박, 예외)은 같은 시그니처를 갖는다. Go에서는
 
 ```go
-func(ctx toulmin.Context, specs toulmin.Specs) (float64, any) // 규칙값 v ∈ [-1, 1], 증거
+func(ctx toulmin.Context, backing toulmin.Backing) (float64, any) // 규칙값 v ∈ [-1, 1], 증거
 ```
 
 이다. 첫 매개변수 `ctx`는 `Get(key string) (any, bool)`과 `Set(key string, value any)`를 가진 `Context` 인터페이스이고, 둘째 매개변수 `specs`는 규칙의 판정 기준을 런타임 값으로 전달한다. 둘째 반환값은 도메인 특화 증거(예: 위반 위치와 기대값)이며, 엔진은 이를 해석하지 않고 결과와 trace로 넘긴다. 위치·기대값·실제값을 담는 선택적 관례 타입 `Fact{Where, Expected, Actual}`도 있다.
@@ -287,7 +287,7 @@ func(ctx toulmin.Context, specs toulmin.Specs) (float64, any) // 규칙값 v ∈
 
 ```go
 // 이진 규칙: +1 또는 -1을 돌려준다.
-func CheckOneFileOneFunc(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     if len(f.Funcs) > 1 {
@@ -297,7 +297,7 @@ func CheckOneFileOneFunc(ctx toulmin.Context, specs toulmin.Specs) (float64, any
 }
 
 // spec을 판정 기준으로 쓰는 규칙
-func CheckLineCount(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func CheckLineCount(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     limit := specs[0].(*LineLimit)
@@ -308,7 +308,7 @@ func CheckLineCount(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
 }
 
 // 등급 규칙: 분류기 점수 p ∈ [0, 1]을 규칙값 v = 2p − 1로 옮긴다.
-func LooksLikeSpam(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func LooksLikeSpam(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     p, _ := ctx.Get("spam_score")
     score := p.(float64)
     return 2*score - 1, score
@@ -381,7 +381,7 @@ g.Except(suspendedVIP).Attacks(vip)   // vip를 완전히 막으면 배제도 �
 ```
 0. 순환 감지: 공격 간선과 배제 간선을 각각 DFS. 순환이면 오류(규칙 함수 실행 전)
 1. 각 warrant에서 시작한다
-2. 규칙 함수 f(ctx, specs)를 실행해 규칙값 v를 얻는다
+2. 규칙 함수 f(ctx, backing)를 실행해 규칙값 v를 얻는다
    (패닉, NaN, 범위 밖이면 평가 오류)
 3. v = -1이면 판정값 -1, 공격자는 평가하지 않는다. warrant라면 결과에서 빠진다
 4. v > -1이고 strict가 아니면 공격자를 재귀적으로 평가해,
@@ -528,7 +528,7 @@ allow if {
 
 ```go
 // OWASP API Security Top 10 (2023) API2: Broken Authentication
-func AuthEndpointRequiresClaims(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func AuthEndpointRequiresClaims(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Security.Contains("bearerAuth") && !g.PolicyRule.References("claims") {
@@ -538,7 +538,7 @@ func AuthEndpointRequiresClaims(ctx toulmin.Context, specs toulmin.Specs) (float
 }
 
 // 공개 API endpoint는 설계상 인증이 필요 없다
-func PublicEndpointException(ctx toulmin.Context, specs toulmin.Specs) (float64, any) {
+func PublicEndpointException(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Annotation.Contains("x-public") {

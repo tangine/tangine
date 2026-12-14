@@ -2,4 +2,4 @@
 //ff:what RegDo — test do registered in sample Registries
 package toulmin
 
-func RegDo(ctx Context, specs Specs) error { return nil }
+func RegDo(ctx Context, backing Backing) error { return nil }

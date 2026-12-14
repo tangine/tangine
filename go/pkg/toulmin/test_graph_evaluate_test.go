@@ -45,8 +45,8 @@ func TestGraphEvaluate(t *testing.T) {
 	}
 
 	// Cycle: newEvalContext returns an error.
-	cycleA := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	cycleB := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	cycleA := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	cycleB := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	gc := NewGraph("cycle")
 	ca := gc.Rule(cycleA)
 	cb := gc.Counter(cycleB)
@@ -57,7 +57,7 @@ func TestGraphEvaluate(t *testing.T) {
 	}
 
 	// Lazy panic: a panicking warrant sets ec.err during the lazy pass.
-	panicRule := func(ctx Context, specs Specs) (float64, any) { panic("lazy boom") }
+	panicRule := func(ctx Context, backing Backing) (float64, any) { panic("lazy boom") }
 	gp := NewGraph("lazypanic")
 	gp.Rule(panicRule)
 	if _, _, err := gp.evaluate(ctx, EvalOption{}, false); err == nil {
@@ -65,7 +65,7 @@ func TestGraphEvaluate(t *testing.T) {
 	}
 
 	// Full panic: a node panicking only during the full pass sets ec.err there.
-	panicCounter := func(ctx Context, specs Specs) (float64, any) { panic("full boom") }
+	panicCounter := func(ctx Context, backing Backing) (float64, any) { panic("full boom") }
 	gf := NewGraph("fullpanic")
 	wf := gf.Rule(InactiveR)
 	cf := gf.Counter(panicCounter)

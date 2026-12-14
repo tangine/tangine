@@ -13,7 +13,7 @@ func TestGraphRun(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"CycleError", func(t *testing.T) {
-			f1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+			f1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 			ga := NewGraph("A")
 			gb := NewGraph("B")
 			ga.Rule(f1).Run(gb)

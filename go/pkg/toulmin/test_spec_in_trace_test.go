@@ -7,7 +7,7 @@ import (
 )
 
 func TestSpecInTrace(t *testing.T) {
-	isInRole := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	isInRole := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g := NewGraph("test")
 	g.Rule(isInRole).With(&testSpec{Value: "admin"})
 	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})

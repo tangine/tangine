@@ -8,9 +8,9 @@ import (
 )
 
 func TestGraphEvaluateInternal(t *testing.T) {
-	ok := func(ctx Context, specs Specs) (float64, any) { return 0.0, "ev" }
-	off := func(ctx Context, specs Specs) (float64, any) { return -1.0, nil }
-	boom := func(ctx Context, specs Specs) (float64, any) { panic("boom") }
+	ok := func(ctx Context, backing Backing) (float64, any) { return 0.0, "ev" }
+	off := func(ctx Context, backing Backing) (float64, any) { return -1.0, nil }
+	boom := func(ctx Context, backing Backing) (float64, any) { panic("boom") }
 	cases := []struct {
 		name string
 		run  func(t *testing.T)
@@ -28,7 +28,7 @@ func TestGraphEvaluateInternal(t *testing.T) {
 		{"WarrantsOnlyAndInactiveSkipped", func(t *testing.T) {
 			g := NewGraph("w")
 			w := g.Rule(ok)
-			g.Rule(func(ctx Context, specs Specs) (float64, any) { return -1, nil }) // inactive warrant (bool rule)
+			g.Rule(func(ctx Context, backing Backing) (float64, any) { return -1, nil }) // inactive warrant (bool rule)
 			g.Counter(off).Attacks(w)
 			res, ec, err := g.evaluate(NewContext(), EvalOption{Trace: true}, false)
 			if err != nil || ec == nil {

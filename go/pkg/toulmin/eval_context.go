@@ -4,11 +4,11 @@ package toulmin
 
 // evalContext holds the shared state for h-Categoriser lazy evaluation.
 type evalContext struct {
-	fnMap         map[string]func(Context, Specs) (float64, any)
+	fnMap         map[string]func(Context, Backing) (float64, any)
 	memoKeys      map[string]uintptr // rule id → memo key of its registered function (0 = no memo)
 	qualMap       map[string]float64
 	strMap        map[string]Strength
-	specsMap      map[string]Specs
+	specsMap      map[string]Backing
 	edges         map[string][]string
 	attackerSet   map[string]bool
 	ran           map[string]bool

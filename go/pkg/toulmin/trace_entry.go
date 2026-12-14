@@ -1,11 +1,11 @@
 //ff:type feature=engine type=model
-//ff:what TraceEntry — single rule evaluation record (Name=Claim, Ground=ctx, Specs=Backing)
+//ff:what TraceEntry — single rule evaluation record (Name=Claim, Ground=ctx, Backing=Backing)
 package toulmin
 
 import "time"
 
 // TraceEntry records one rule's evaluation result for explainability.
-// Name is the Claim, Ground is the ctx the rule saw, Specs is the Backing.
+// Name is the Claim, Ground is the ctx the rule saw, Backing is the Backing.
 type TraceEntry struct {
 	Name        string        `json:"name"` // = Claim
 	Role        string        `json:"role"`
@@ -15,7 +15,7 @@ type TraceEntry struct {
 	Verdict     float64       `json:"verdict"`
 	Evidence    any           `json:"evidence,omitempty"`
 	Ground      any           `json:"ground,omitempty"` // = Ground (ctx as-is)
-	Specs       Specs         `json:"specs,omitempty"`  // = Backing
+	Specs       Backing       `json:"specs,omitempty"`  // = Backing
 	Duration    time.Duration `json:"duration,omitempty"`
 	Excluded    bool          `json:"excluded,omitempty"`
 	Level       Level         `json:"level"` // no omitempty: Unset (0) is a meaningful "no level" report value

@@ -14,7 +14,7 @@ func TestBoolRuleFunc(t *testing.T) {
 	}
 	for _, c := range cases {
 		in := c.in
-		f := boolRuleFunc(func(ctx Context, specs Specs) (bool, any) { return in, in })
+		f := boolRuleFunc(func(ctx Context, backing Backing) (bool, any) { return in, in })
 		v, evidence := f(NewContext(), nil)
 		if v != c.want {
 			t.Errorf("%v: expected %v, got %v", c.in, c.want, v)

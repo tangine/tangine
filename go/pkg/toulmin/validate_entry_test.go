@@ -14,7 +14,7 @@ func TestValidateEntry(t *testing.T) {
 		msg  string
 	}{
 		{"RegDo", FuncEntry{Fn: RegDo, Usage: "out:\n  x: int64\n"}, ""},
-		{"X", FuncEntry{Fn: func(Context, Specs) (any, error) { return nil, nil }}, "Fn must be"},
+		{"X", FuncEntry{Fn: func(Context, Backing) (any, error) { return nil, nil }}, "Fn must be"},
 		{"Other", FuncEntry{Fn: RegDo}, "does not match"},
 		{"RegDo", FuncEntry{Fn: RegDo, Usage: "in:\n  Bad: string\n"}, "kebab"},
 		{"RegRule", FuncEntry{Fn: RegRule, Usage: "out:\n  x: int64\n"}, "rule has no out"},

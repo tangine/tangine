@@ -12,7 +12,7 @@ func TestArg(t *testing.T) {
 	ctx.Set("user", map[string]any{"id": int64(7), "nick": nil})
 	ctx.Set("null", nil)
 	ref := func(p ...string) CtxRef { return CtxRef{Path: p} }
-	specs := Specs{
+	backing := Backing{
 		InSpec{Name: "code", Value: int64(403)},
 		InSpec{Name: "id", Path: []string{"user", "id"}},
 		InSpec{Name: "gone", Path: []string{"user", "none"}},
@@ -25,13 +25,13 @@ func TestArg(t *testing.T) {
 		InSpec{Name: "slice-ref", Value: []any{ref("user", "id"), map[string]any{"c": ref("z")}}},
 		InSpec{Name: "ok-ref", Value: map[string]any{"a": ref("user", "id"), "n": ref("user", "nick")}},
 	}
-	if v, err := Arg[int64](ctx, specs, "code"); err != nil || v != 403 {
+	if v, err := Arg[int64](ctx, backing, "code"); err != nil || v != 403 {
 		t.Fatalf("literal: %v %v", v, err)
 	}
-	if v, err := Arg[int64](ctx, specs, "id"); err != nil || v != 7 {
+	if v, err := Arg[int64](ctx, backing, "id"); err != nil || v != 7 {
 		t.Fatalf("path: %v %v", v, err)
 	}
-	if v, err := Arg[map[string]any](ctx, specs, "ok-ref"); err != nil || v["a"] != int64(7) || v["n"] != nil {
+	if v, err := Arg[map[string]any](ctx, backing, "ok-ref"); err != nil || v["a"] != int64(7) || v["n"] != nil {
 		t.Fatalf("resolved refs (a nested nil value is resolved): %v %v", v, err)
 	}
 	cases := []struct{ name, want string }{
@@ -47,11 +47,11 @@ func TestArg(t *testing.T) {
 		{"code", `input "code": want string, got int64`},
 	}
 	for _, c := range cases {
-		if _, err := Arg[string](ctx, specs, c.name); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := Arg[string](ctx, backing, c.name); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
 		}
 	}
-	multi := Specs{InSpec{Name: "m", Value: map[string]any{"b": ref("q"), "a": ref("p")}}}
+	multi := Backing{InSpec{Name: "m", Value: map[string]any{"b": ref("q"), "a": ref("p")}}}
 	if _, err := Arg[any](ctx, multi, "m"); err == nil || !strings.Contains(err.Error(), "unresolved ref p, q") {
 		t.Fatalf("multi: %v", err)
 	}

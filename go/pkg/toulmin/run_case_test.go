@@ -31,8 +31,8 @@ func TestRunCase(t *testing.T) {
 			})
 		}},
 		{"EvaluateErrorBranch", func(t *testing.T) {
-			f1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-			f2 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+			f1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+			f2 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 			g := NewGraph("cycle")
 			a := g.Rule(f1)
 			b := g.Counter(f2)

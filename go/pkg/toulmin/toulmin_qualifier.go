@@ -7,7 +7,7 @@ import (
 	"strconv"
 )
 
-// toulminQualifier returns the identifier that qualifies Context and Specs in
+// toulminQualifier returns the identifier that qualifies Context and Backing in
 // f: the import name of the toulmin package, "" when f is in package toulmin,
 // or "-" when f does not import it (so nothing matches).
 func toulminQualifier(f *ast.File) string {

@@ -6,15 +6,15 @@ import "testing"
 
 func TestRunComposeDiamond(t *testing.T) {
 	subRuns := 0
-	subRule := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	subRule := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	shared := NewGraph("shared")
 	shared.Rule(subRule).RunOn(func(self TraceEntry, t Trace) error {
 		subRuns++
 		return nil
 	})
 
-	ruleX := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	ruleY := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	ruleX := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	ruleY := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	parent := NewGraph("parent")
 	parent.Rule(ruleX).Run(shared)
 	parent.Rule(ruleY).Run(shared)

@@ -8,7 +8,7 @@ import (
 )
 
 func TestRunComposeDepthGuard(t *testing.T) {
-	active := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	active := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	// A long chain of DISTINCT graphs (no cycle) longer than runMaxDepth.
 	n := runMaxDepth + 5

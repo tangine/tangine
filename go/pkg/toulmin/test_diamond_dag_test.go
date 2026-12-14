@@ -7,10 +7,10 @@ import (
 )
 
 func TestDiamondDAG(t *testing.T) {
-	w := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	r1 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	r2 := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
-	d := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+	w := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	r1 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	r2 := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
+	d := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 	g := NewGraph("test")
 	warrant := g.Rule(w)

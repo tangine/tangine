@@ -13,7 +13,7 @@ func TestFuncID(t *testing.T) {
 		run  func(t *testing.T)
 	}{
 		{"ResolvesName", func(t *testing.T) {
-			fn := func(ctx Context, specs Specs) (float64, any) { return 1, nil }
+			fn := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 			id := funcID(fn)
 			if id == "" {
 				t.Fatal("expected non-empty funcID")
@@ -25,7 +25,7 @@ func TestFuncID(t *testing.T) {
 		{"FallbackOnNilFunc", func(t *testing.T) {
 			// A nil func value has pointer 0, for which runtime.FuncForPC returns
 			// nil, exercising funcID's "unknown_%d" fallback branch.
-			var fn func(ctx Context, specs Specs) (float64, any)
+			var fn func(ctx Context, backing Backing) (float64, any)
 			id := funcID(fn)
 			if !strings.HasPrefix(id, "unknown_") {
 				t.Errorf("expected unknown_ fallback prefix, got %q", id)
