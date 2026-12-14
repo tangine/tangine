@@ -187,6 +187,6 @@ toulmin_status toulmin__record_judgment(toulmin_context *ctx, const char *name, 
                          toulmin__value_map_copy(old) : toulmin_value_map();
     if (!map) { toulmin_value_release(record); return TOULMIN_ERR_NOMEM; }
     if (!put(map, name, record)) { toulmin_value_release(map); return TOULMIN_ERR_NOMEM; }
-    ctx->set(ctx, "judgments", map);
+    toulmin__store_judgments(ctx, map);
     return TOULMIN_OK;
 }

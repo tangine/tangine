@@ -1,9 +1,27 @@
 import type { Spec, NodeHandler } from "./types.js";
 import type { Graph } from "./graph.js";
+import { MapContext } from "./map-context.js";
 import { safeCall } from "./safe-call.js";
 import type { EvalResult, Context, RuleFunc } from "./types.js";
 import { ruleID } from "./rule-id.js";
 import { attackForce } from "./attack-force.js";
+
+// Keep explicit undefined bindings local and judgment publication engine-only.
+class ItemContext extends MapContext {
+  private readonly keys = new Set<string>();
+  constructor(private readonly parent: Context) { super(); }
+
+  override get(key: string): unknown {
+    const value = super.get(key);
+    return value !== undefined || this.keys.has(key) ? value : this.parent.get(key);
+  }
+
+  override set(key: string, value: unknown): void {
+    if (key === "judgments") return;
+    this.keys.add(key);
+    super.set(key, value);
+  }
+}
 
 export class Rule {
   id: string;
@@ -70,11 +88,8 @@ export class Rule {
       let verdict = mode === "All" ? 1 : -1;
       // Even a decisive score must not hide later evidence or errors.
       for (let i = 0; i < xs.length; i++) {
-        const local = new Map<string, unknown>([[item, xs[i]]]);
-        const child: Context = {
-          get: key => local.has(key) ? local.get(key) : parent.get(key),
-          set: (key, value) => { local.set(key, value); },
-        };
+        const child = new ItemContext(parent);
+        child.set(item, xs[i]);
         const name = list + "[" + i + "]";
         const r = safeCall(fn, child, specs);
         if (!r.ok) throw new Error(name + ": " + r.error);

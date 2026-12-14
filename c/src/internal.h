@@ -165,6 +165,7 @@ toulmin_results *toulmin__results_create(toulmin_graph *g);
 bool toulmin__results_append(toulmin_results *r, toulmin_eval_result item);
 
 /* dtor 등록 시 이 패스의 evidence를 노드당 1개 결과로 이관한다(소유권 획득). */
+void toulmin__store_judgments(toulmin_context *ctx, toulmin_value *map);
 toulmin_status toulmin__record_judgment(toulmin_context *ctx, const char *name, const toulmin_results *r);
 void toulmin__results_adopt_evidence(toulmin_results *r, toulmin_eval_state *es);
 

@@ -14,12 +14,16 @@ def test_judgments():
     graph.rule(first)
     graph.rule(second)
     rows = graph.evaluate(ctx, EvalOption(trace=True))
+    trace_name = rows[0].trace[0].name
+    rows[0].trace[0].name = "changed after evaluation"
     rows[0].evidence = None
     Graph("b").evaluate(ctx)
     records = ctx.get("judgments")
     assert records["a"]["verdict"] == 1
     assert records["b"]["verdict"] == -1
-    assert records["a"]["results"][0].trace
+    assert records["a"]["results"][0].trace[0].name == trace_name
+    records["a"]["results"][0].trace[0].name = "changed after read"
+    assert ctx.get("judgments")["a"]["results"][0].trace[0].name == trace_name
     assert [row.evidence for row in records["a"]["results"]] == ["one", "two"]
     with pytest.raises(ValueError):
         ctx.set("judgments", {})

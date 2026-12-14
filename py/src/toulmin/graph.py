@@ -2,6 +2,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from toulmin.context import _snapshot
 from toulmin.types import (
     Context, EvalMethod, EvalOption, EvalResult, Strength, TraceEntry,
     RunResult,
@@ -60,7 +61,7 @@ class Graph:
             store(self.name, verdict, results)
         else:
             records = dict(ctx.get("judgments", {}))
-            records[self.name] = {"verdict": verdict, "results": list(results)}
+            records[self.name] = {"verdict": verdict, "results": _snapshot(results)}
             ctx.set("judgments", records)
         return results
 

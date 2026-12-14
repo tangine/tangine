@@ -46,7 +46,9 @@ void test_judgments(void) {
     ASSERT_TRUE(toulmin_value_len(field(empty, "results")) == 0);
     g = toulmin_graph_create("next");
     ASSERT_TRUE(!toulmin_graph_evaluate(g, ctx, NULL, &r));
+    ctx->set(ctx, "judgments", NULL);
     ASSERT_TRUE(toulmin_value_len(ctx->get(ctx, "judgments")) == 2);
+    ASSERT_TRUE(field(ctx->get(ctx, "judgments"), "case") == empty);
     toulmin_results_destroy(r);
     toulmin_graph_destroy(g);
     toulmin_map_context_destroy(ctx);

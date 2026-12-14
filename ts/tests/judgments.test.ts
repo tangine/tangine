@@ -40,7 +40,13 @@ it("isolates each quantified evaluation and permits reads via CtxRef only", () =
   const seen: unknown[] = [];
   const field = new InSpec({ name: "v", value: new CtxRef(["judgments", "check", "verdict"]) });
   graph.rule(c => {
+    const inherited = c.get("judgments");
+    c.set("judgments", { forged: true });
+    expect(c.get("judgments")).toBe(inherited);
     child.evaluate(c);
+    const current = c.get("judgments");
+    c.set("judgments", null);
+    expect(c.get("judgments")).toBe(current);
     seen.push(arg(c, [field], "v"));
     return [1, null];
   }).all("scores", "score");
