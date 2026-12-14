@@ -7,7 +7,7 @@ Toulmin argumentation-based rule engine core. Defeats graph + h-Categoriser verd
 ```go
 func(ctx Context, backing Backing) (float64, any)
 // ctx = Context interface with Get/Set for per-request facts
-// specs = fixed criteria attached via .With() at declaration
+// backing = fixed criteria attached via .With() at declaration
 // returns (v, evidence), v in [-1, +1]: +1 fully applies, 0 half applies, -1 does not apply
 ```
 
@@ -126,7 +126,7 @@ two paths is legal), and a runtime depth guard (`runMaxDepth = 64`) backstops ru
 
 ## Rule result memo
 
-When the evaluation Context is a `*MapContext` (from `NewContext`, or a host type embedding it), the engine runs the same rule function with value-equal resolved specs (inputs as the rule reads them now: ctx paths read, `CtxRef`s resolved) at most once while the Context is unchanged — across warrants, Trace re-evaluations, repeated evaluations and different graphs. Every `Set` forgets the memo, so the next evaluation recomputes from the new state. The memo lives and dies with the Context (no package-level cache). Concurrent evaluations sharing a Context wait for the one call in flight instead of repeating it. Only named functions and method expressions are memoized (closures, method values and generic instantiations share code across different captured state and always run). Memoized results are returned exactly as recorded — verdict, evidence and the measured duration — so results and traces are the same with or without the memo. A Context that does not embed `*MapContext` gets no memo. A host type that embeds it must write through `MapContext.Set`.
+When the evaluation Context is a `*MapContext` (from `NewContext`, or a host type embedding it), the engine runs the same rule function with value-equal resolved backing (inputs as the rule reads them now: ctx paths read, `CtxRef`s resolved) at most once while the Context is unchanged — across warrants, Trace re-evaluations, repeated evaluations and different graphs. Every `Set` forgets the memo, so the next evaluation recomputes from the new state. The memo lives and dies with the Context (no package-level cache). Concurrent evaluations sharing a Context wait for the one call in flight instead of repeating it. Only named functions and method expressions are memoized (closures, method values and generic instantiations share code across different captured state and always run). Memoized results are returned exactly as recorded — verdict, evidence and the measured duration — so results and traces are the same with or without the memo. A Context that does not embed `*MapContext` gets no memo. A host type that embeds it must write through `MapContext.Set`.
 
 ## h-Categoriser
 
@@ -219,4 +219,4 @@ as long as each rule function is itself pure/deterministic (a documented precond
 | eval_context_fill_all.go | Calc every not-yet-run node to fill inactive state (full pass) |
 | graph_run_depth.go | Recursive Run dispatch: assemble the flat trace, fire each Active node's RunOn handler + Run its sub-graph, with depth guard (runMaxDepth) |
 | detect_run_cycle.go | 3-color DFS over RunGraph edges rejecting cyclic execution composition (must be a DAG) |
-| specs_find.go | Find a Spec by type from Backing collection |
+| backing_find.go | Find a Spec by type from Backing collection |

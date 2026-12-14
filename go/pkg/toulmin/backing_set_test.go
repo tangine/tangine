@@ -1,10 +1,10 @@
 //ff:func feature=engine type=util control=sequence
-//ff:what TestSpecsSet — writes to the out path, ignores in spec of same name, no-op without out, invalid path error
+//ff:what TestBackingSet — writes to the out path, ignores in spec of same name, no-op without out, invalid path error
 package toulmin
 
 import "testing"
 
-func TestSpecsSet(t *testing.T) {
+func TestBackingSet(t *testing.T) {
 	ctx := NewContext()
 	backing := Backing{InSpec{Name: "total", Path: []string{"in"}}, OutSpec{Name: "total", Path: []string{"sum"}}, OutSpec{Name: "bad"}}
 	if err := backing.Set(ctx, "total", int64(3)); err != nil {

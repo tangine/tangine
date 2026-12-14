@@ -8,7 +8,7 @@ import (
 )
 
 func TestDetectSupersedeCycle(t *testing.T) {
-	// Mutually-excluding supersede specs (X excludes Y / Y excludes X) are rejected.
+	// Mutually-excluding supersede backing (X excludes Y / Y excludes X) are rejected.
 	cyc := []defeatEdge{
 		{from: "X", to: "Y"},
 		{from: "Y", to: "X"},

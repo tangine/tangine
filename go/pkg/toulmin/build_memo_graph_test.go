@@ -3,7 +3,7 @@
 package toulmin
 
 // buildMemoGraph builds a graph of named rules (memoizable) with a second
-// warrant that reuses the counter's rule and specs, so Trace mode revisits it.
+// warrant that reuses the counter's rule and backing, so Trace mode revisits it.
 func buildMemoGraph() *Graph {
 	key := func(k string) Spec { return InSpec{Name: "key", Value: k} }
 	g := NewGraph("memo")

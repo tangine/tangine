@@ -63,7 +63,7 @@ admin  := g.Rule(isInRole).With(&RoleSpec{Role: "admin"})
 editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 ```
 
-`nil` specs means the rule needs no judgment criteria. Func fields in Spec structs are forbidden — `Validate()` rejects them.
+`nil` backing means the rule needs no judgment criteria. Func fields in Spec structs are forbidden — `Validate()` rejects them.
 
 ## Trace
 

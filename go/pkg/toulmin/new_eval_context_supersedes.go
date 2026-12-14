@@ -1,5 +1,5 @@
 //ff:func feature=engine type=validator control=iteration dimension=1
-//ff:what detectSupersedeCycle — rejects cyclic supersede specs independently of the Attacks graph
+//ff:what detectSupersedeCycle — rejects cyclic supersede backing independently of the Attacks graph
 package toulmin
 
 import "fmt"
@@ -7,7 +7,7 @@ import "fmt"
 // detectSupersedeCycle builds a from→to adjacency map from the supersede edges and
 // runs DetectCycle on it, independently of the Attacks (defeats) graph. Supersede
 // edges never enter the h-Categoriser traversal, so a supersede cycle cannot cause
-// non-termination; this gate instead rejects mutually-excluding specs (X excludes Y /
+// non-termination; this gate instead rejects mutually-excluding backing (X excludes Y /
 // Y excludes X) as an authoring error, keeping the deterministic priority well-formed.
 // The returned error is wrapped so its message reads "toulmin: supersede cycle detected at %q".
 func detectSupersedeCycle(supersedes []defeatEdge) error {

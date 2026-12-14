@@ -3,7 +3,7 @@
 package toulmin
 
 // touch must be called by everything that changes what newEvalContext reads:
-// the rules (name, function, qualifier, strength, specs, level), the roles,
+// the rules (name, function, qualifier, strength, backing, level), the roles,
 // the defeat edges and the supersede edges.
 func (g *Graph) touch() {
 	g.compiled.Store(nil)

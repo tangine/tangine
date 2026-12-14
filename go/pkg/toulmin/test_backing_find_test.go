@@ -1,12 +1,12 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestSpecsFind — tests Backing.Find returns matching spec and nil for nonexistent
+//ff:what TestBackingFind — tests Backing.Find returns matching spec and nil for nonexistent
 package toulmin
 
 import (
 	"testing"
 )
 
-func TestSpecsFind(t *testing.T) {
+func TestBackingFind(t *testing.T) {
 	backing := Backing{&testSpec{Value: "hello"}}
 
 	found := backing.Find("testSpec")

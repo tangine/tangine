@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what TestGraphEvaluateMemo — one run per rule+specs across graphs and evaluations; Set, other specs, plain ctx and panics run again
+//ff:what TestGraphEvaluateMemo — one run per rule+backing across graphs and evaluations; Set, other backing, plain ctx and panics run again
 package toulmin
 
 import "testing"
@@ -35,7 +35,7 @@ func TestGraphEvaluateMemo(t *testing.T) {
 	g3.Evaluate(plain)
 	g3.Evaluate(plain)
 	if memoCalls.Load() != 6 {
-		t.Fatalf("other specs and plain ctx must run: %d", memoCalls.Load())
+		t.Fatalf("other backing and plain ctx must run: %d", memoCalls.Load())
 	}
 	gp := NewGraph("p")
 	gp.Rule(MemoPanicRule)

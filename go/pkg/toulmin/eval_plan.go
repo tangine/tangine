@@ -5,7 +5,7 @@ package toulmin
 import "sync"
 
 // static holds the maps newEvalContext derives from the graph's rules and
-// edges (functions, qualifiers, strengths, specs, edges, forces, attacker
+// edges (functions, qualifiers, strengths, backing, edges, forces, attacker
 // set, supersede map, levels). No evaluation writes to them, so every
 // evaluation of the graph shares them. err is the cycle error of the graph,
 // if any. pool keeps the states whose per-evaluation maps were cleared after

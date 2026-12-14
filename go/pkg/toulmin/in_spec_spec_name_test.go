@@ -1,5 +1,5 @@
 //ff:func feature=engine type=model control=sequence
-//ff:what TestInSpecSpecName — in and out specs of one name get distinct SpecNames
+//ff:what TestInSpecSpecName — in and out backing of one name get distinct SpecNames
 package toulmin
 
 import "testing"

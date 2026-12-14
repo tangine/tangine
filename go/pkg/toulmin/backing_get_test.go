@@ -1,10 +1,10 @@
 //ff:func feature=engine type=util control=sequence
-//ff:what TestSpecsGet — literal, ctx path, nested CtxRef, unresolved top/nested CtxRef, out spec of same name ignored, missing name
+//ff:what TestBackingGet — literal, ctx path, nested CtxRef, unresolved top/nested CtxRef, out spec of same name ignored, missing name
 package toulmin
 
 import "testing"
 
-func TestSpecsGet(t *testing.T) {
+func TestBackingGet(t *testing.T) {
 	ctx := NewContext()
 	ctx.Set("exam-list", []int{1})
 	backing := Backing{OutSpec{Name: "list", Path: []string{"x"}}, InSpec{Name: "key", Value: "money"}, InSpec{Name: "list", Path: []string{"exam-list"}}}

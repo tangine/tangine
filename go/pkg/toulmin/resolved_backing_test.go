@@ -1,5 +1,5 @@
 //ff:func feature=engine type=util control=sequence
-//ff:what TestResolvedSpecs — paths and nested refs become literal values; absent paths, unresolved refs and other Backing stay
+//ff:what TestResolvedBacking — paths and nested refs become literal values; absent paths, unresolved refs and other Backing stay
 package toulmin
 
 import (
@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestResolvedSpecs(t *testing.T) {
+func TestResolvedBacking(t *testing.T) {
 	ctx := NewContext()
 	ctx.Set("k", "v")
 	other := &testSpec{Value: "s"}
@@ -25,7 +25,7 @@ func TestResolvedSpecs(t *testing.T) {
 		InSpec{Name: "u", Value: map[string]any{"r": CtxRef{Path: []string{"none"}}}},
 		other,
 	}
-	if got := resolvedSpecs(ctx, in); !reflect.DeepEqual(got, want) {
+	if got := resolvedBacking(ctx, in); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v", got)
 	}
 	if _, isRef := in[2].(InSpec).Value.(map[string]any)["r"].(CtxRef); !isRef {
