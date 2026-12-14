@@ -14,7 +14,7 @@ func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []def
 		memoKeys:      make(map[string]uintptr),
 		qualMap:       make(map[string]float64),
 		strMap:        make(map[string]Strength),
-		specsMap:      make(map[string]Backing),
+		backingMap:    make(map[string]Backing),
 		edges:         make(map[string][]string),
 		ran:           make(map[string]bool),
 		active:        make(map[string]bool),
@@ -33,7 +33,7 @@ func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []def
 		ec.memoKeys[r.Name] = r.memoKey
 		ec.qualMap[r.Name] = r.Qualifier
 		ec.strMap[r.Name] = r.Strength
-		ec.specsMap[r.Name] = r.Specs
+		ec.backingMap[r.Name] = r.Backing
 		ec.levelMap[r.Name] = r.Level
 		ec.levelSetMap[r.Name] = r.LevelSet
 	}

@@ -24,7 +24,7 @@ func (g *Graph) buildTraceEntry(ec *evalContext, name string, ctx Context, exclu
 		Verdict:     ec.verdictCache[name],
 		Evidence:    ec.evidence[name],
 		Ground:      ctx,
-		Specs:       ec.specsMap[name],
+		Backing:     ec.backingMap[name],
 		Excluded:    excluded[name],
 		Level:       ec.effectiveLevel(name, role),
 	}

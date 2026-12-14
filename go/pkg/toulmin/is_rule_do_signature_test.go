@@ -10,7 +10,7 @@ import (
 
 func TestIsRuleDoSignature(t *testing.T) {
 	cases := map[string]bool{
-		"func(c T.Context, s T.Specs) error":                       true,
+		"func(c T.Context, s T.Specs) error":                       false,
 		"func(c T.Context, s T.Backing) error":                     true,
 		"func(T.Context, T.Backing) (float64, any)":                true,
 		"func(c T.Context, s T.Backing) (ok bool, ev interface{})": true,

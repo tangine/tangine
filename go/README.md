@@ -105,7 +105,7 @@ exactly three methods: `t.All()` (every node's `TraceEntry`, registration order)
 (one node by short name), and `t.Ctx()` (this Run's context). `self` is the first argument,
 handed in by the engine, so a handler never has to look up its own row by name (which was
 fragile when an entry's name carried a dynamic suffix). Each `TraceEntry` exposes **Claim** (`Name`), **Ground** (`Ground` = the `ctx`
-as-is), **Backing** (`Specs`), and **Verdict** — enough to audit, explain, or apply gradient
+as-is), **Backing** (`Backing`), and **Verdict** — enough to audit, explain, or apply gradient
 thresholds without any separate view. There is no direct attacker lookup; reason from
 `t.All()[i].Verdict`. `ctx` is mutable (side effects propagate); the trace is the judgment
 record. If you serialise the trace as JSON, keep `ctx` to serialisable values (`Ground = ctx`).

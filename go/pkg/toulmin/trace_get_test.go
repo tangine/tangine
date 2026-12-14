@@ -25,7 +25,7 @@ func TestTraceGet(t *testing.T) {
 			if ok {
 				t.Fatalf("expected ok=false")
 			}
-			if entry.Name != "" || entry.Specs != nil || entry.Evidence != nil {
+			if entry.Name != "" || entry.Backing != nil || entry.Evidence != nil {
 				t.Fatalf("expected zero-value TraceEntry, got %+v", entry)
 			}
 		}},

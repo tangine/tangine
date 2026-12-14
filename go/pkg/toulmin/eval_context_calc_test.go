@@ -52,7 +52,7 @@ func TestEvalContextCalc(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Backing{},
+				backingMap:    map[string]Backing{},
 			}
 			if v := ec.calc("a", NewContext()); v != -1.0 {
 				t.Fatalf("expected -1.0, got %v", v)
@@ -73,7 +73,7 @@ func TestEvalContextCalc(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Backing{},
+				backingMap:    map[string]Backing{},
 			}
 			if v := ec.calc("a", NewContext()); v != -1.0 {
 				t.Fatalf("expected -1.0 for inactive node, got %v", v)
@@ -92,7 +92,7 @@ func TestEvalContextCalc(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Backing{},
+				backingMap:    map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				// Present edges must be ignored because strength is Strict.
 				edges:   map[string][]string{"a": {"unreachable"}},
@@ -117,7 +117,7 @@ func TestEvalContextCalc(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Backing{},
+				backingMap:    map[string]Backing{},
 				strMap: map[string]Strength{
 					"b":  Defeasible,
 					"a1": Strict,

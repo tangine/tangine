@@ -31,7 +31,7 @@ func (ec *evalContext) recordTrace(id string, ctx Context, duration bool) {
 		RuleVerdict: v,
 		Qualifier:   ec.qualMap[id],
 		Evidence:    ec.evidence[id],
-		Specs:       ec.specsMap[id],
+		Backing:     ec.backingMap[id],
 		Duration:    dur,
 		Level:       ec.effectiveLevel(id, role),
 	})

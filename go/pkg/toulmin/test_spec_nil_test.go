@@ -13,7 +13,7 @@ func TestSpecNil(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(results[0].Trace[0].Specs) != 0 {
-		t.Errorf("expected backing nil, got %v", results[0].Trace[0].Specs)
+	if len(results[0].Trace[0].Backing) != 0 {
+		t.Errorf("expected backing nil, got %v", results[0].Trace[0].Backing)
 	}
 }

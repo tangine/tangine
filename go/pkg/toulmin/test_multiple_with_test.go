@@ -17,7 +17,7 @@ func TestMultipleWith(t *testing.T) {
 	if len(results) != 1 {
 		t.Fatalf("expected 1, got %d", len(results))
 	}
-	if len(results[0].Trace[0].Specs) != 2 {
-		t.Errorf("expected 2 backing, got %d", len(results[0].Trace[0].Specs))
+	if len(results[0].Trace[0].Backing) != 2 {
+		t.Errorf("expected 2 backing, got %d", len(results[0].Trace[0].Backing))
 	}
 }

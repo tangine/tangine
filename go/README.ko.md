@@ -104,7 +104,7 @@ results, trace, err := g.Run(ctx)  // []EvalResult, Trace, error
 정확히 셋이다: `t.All()`(전 노드의 `TraceEntry`, 등록 순서), `t.Get(name)`(짧은 이름으로 한 노드
 조회), `t.Ctx()`(이 Run의 컨텍스트). `self`는 첫 인자로 엔진이 직접 건넨다 — 자기 줄을 이름으로
 다시 찾을 필요가 없다(entry 이름에 동적 접미사가 붙으면 `t.Get("X")` 자기-조회가 취약했다). 각 `TraceEntry`는 **Claim**(`Name`), **Ground**(`Ground` = ctx
-그대로), **Backing**(`Specs`), **Verdict**를 노출하므로 별도 뷰 없이 감사·설명·gradient 임계값
+그대로), **Backing**(`Backing`), **Verdict**를 노출하므로 별도 뷰 없이 감사·설명·gradient 임계값
 판정이 가능하다. 공격자 직접 조회 API는 없다 — `t.All()[i].Verdict`로 추론한다. `ctx`는
 가변(부수효과 전파)이고, trace가 판정 기록이다. trace를 JSON으로 내보낸다면 `ctx`(= `Ground`)에
 직렬화 가능한 값만 담아야 한다.

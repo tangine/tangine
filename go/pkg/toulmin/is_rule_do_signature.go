@@ -10,7 +10,7 @@ import "go/ast"
 // removed in the next cleanup.
 func isRuleDoSignature(ft *ast.FuncType, qual string) bool {
 	params := fieldTypes(ft.Params)
-	if len(params) != 2 || !isQualified(params[0], qual, "Context") || (!isQualified(params[1], qual, "Backing") && !isQualified(params[1], qual, "Specs")) {
+	if len(params) != 2 || !isQualified(params[0], qual, "Context") || !isQualified(params[1], qual, "Backing") {
 		return false
 	}
 	results := fieldTypes(ft.Results)

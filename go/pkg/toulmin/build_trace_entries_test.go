@@ -18,7 +18,7 @@ func TestBuildTraceEntries(t *testing.T) {
 				qualMap:      map[string]float64{},
 				verdictCache: map[string]float64{},
 				evidence:     map[string]any{},
-				specsMap:     map[string]Backing{},
+				backingMap:   map[string]Backing{},
 			}
 			entries := g.buildTraceEntries(ec, NewContext(), nil)
 			if len(entries) != 0 {
@@ -41,7 +41,7 @@ func TestBuildTraceEntries(t *testing.T) {
 				qualMap:      map[string]float64{"WarrantA": 1.0, "RebuttalB": 0.8},
 				verdictCache: map[string]float64{"WarrantA": 1.0, "RebuttalB": 0.8},
 				evidence:     map[string]any{},
-				specsMap:     map[string]Backing{},
+				backingMap:   map[string]Backing{},
 			}
 			entries := g.buildTraceEntries(ec, NewContext(), nil)
 			if len(entries) != 2 {

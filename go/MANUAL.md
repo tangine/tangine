@@ -185,7 +185,7 @@ type TraceEntry struct {
     Verdict   float64       `json:"verdict"`
     Evidence  any           `json:"evidence,omitempty"`
     Ground    any           `json:"ground,omitempty"` // = ctx as-is
-    Specs       Backing         `json:"specs,omitempty"`  // = Backing
+    Backing       Backing         `json:"backing,omitempty"`  // = Backing
     Duration  time.Duration `json:"duration,omitempty"`
     Excluded  bool          `json:"excluded,omitempty"` // crisply superseded out of the tally
     Level     Level         `json:"level"`              // crisp reporting level (no omitempty: Unset is meaningful)
@@ -198,7 +198,7 @@ A `TraceEntry` records, per node, *what* was judged and *on what basis*:
 |---|---|---|
 | `Name` | **Claim** | node short name (the claim being judged) |
 | `Ground` | **Ground** | the `ctx` the rule saw (facts), stored as-is |
-| `Specs` | **Backing** | the fixed Backing attached at declaration |
+| `Backing` | **Backing** | the fixed Backing attached at declaration |
 | `Verdict` | — | node verdict `[-1, 1]` (`> 0` prevailed, `<= 0` defeated) |
 | `Activated` | — | whether the rule function returned `true` |
 | `Excluded` | — | crisply superseded out of the tally by a `Supersedes(this)` rule with `a_eff > 0` (never entered the h-Categoriser) |

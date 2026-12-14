@@ -8,7 +8,7 @@ type evalContext struct {
 	memoKeys      map[string]uintptr // rule id → memo key of its registered function (0 = no memo)
 	qualMap       map[string]float64
 	strMap        map[string]Strength
-	specsMap      map[string]Backing
+	backingMap    map[string]Backing
 	edges         map[string][]string
 	attackerSet   map[string]bool
 	ran           map[string]bool

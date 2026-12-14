@@ -9,9 +9,9 @@ func (r *Rule) With(spec Spec) *Rule {
 		panic("toulmin: " + err.Error())
 	}
 	meta := &r.graph.rules[r.idx]
-	meta.Specs = append(meta.Specs, spec)
+	meta.Backing = append(meta.Backing, spec)
 	oldID := meta.Name
-	newID := ruleID(r.fn, meta.Specs)
+	newID := ruleID(r.fn, meta.Backing)
 	meta.Name = newID
 	r.id = newID
 	if role, ok := r.graph.roles[oldID]; ok {

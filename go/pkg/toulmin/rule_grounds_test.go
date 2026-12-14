@@ -48,7 +48,7 @@ func TestRuleGrounds(t *testing.T) {
 
 			oldID := r.id
 			oldName := g.rules[r.idx].Name
-			oldSpecsLen := len(g.rules[r.idx].Specs)
+			oldBackingLen := len(g.rules[r.idx].Backing)
 			oldLevel := g.rules[r.idx].Level
 			oldDefeats := len(g.defeats)
 
@@ -60,8 +60,8 @@ func TestRuleGrounds(t *testing.T) {
 			if r.id != oldID {
 				t.Errorf("Grounds must not change ruleID: was %q now %q", oldID, r.id)
 			}
-			if len(g.rules[r.idx].Specs) != oldSpecsLen {
-				t.Errorf("Grounds must not change Backing, len was %d now %d", oldSpecsLen, len(g.rules[r.idx].Specs))
+			if len(g.rules[r.idx].Backing) != oldBackingLen {
+				t.Errorf("Grounds must not change Backing, len was %d now %d", oldBackingLen, len(g.rules[r.idx].Backing))
 			}
 			if g.rules[r.idx].Level != oldLevel {
 				t.Errorf("Grounds must not change Level: was %v now %v", oldLevel, g.rules[r.idx].Level)

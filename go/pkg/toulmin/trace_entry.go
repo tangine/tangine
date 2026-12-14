@@ -14,8 +14,8 @@ type TraceEntry struct {
 	Qualifier   float64       `json:"qualifier"`
 	Verdict     float64       `json:"verdict"`
 	Evidence    any           `json:"evidence,omitempty"`
-	Ground      any           `json:"ground,omitempty"` // = Ground (ctx as-is)
-	Specs       Backing       `json:"specs,omitempty"`  // = Backing
+	Ground      any           `json:"ground,omitempty"`  // = Ground (ctx as-is)
+	Backing     Backing       `json:"backing,omitempty"` // = Backing
 	Duration    time.Duration `json:"duration,omitempty"`
 	Excluded    bool          `json:"excluded,omitempty"`
 	Level       Level         `json:"level"` // no omitempty: Unset (0) is a meaningful "no level" report value

@@ -19,7 +19,7 @@ func TestEvalContextEvalRule(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Backing{},
+				backingMap:    map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				attackerSet:   map[string]bool{},
 				roleMap:       map[string]string{},
@@ -43,7 +43,7 @@ func TestEvalContextEvalRule(t *testing.T) {
 				ruleVerdict:   map[string]float64{},
 				applicability: map[string]float64{},
 				evidence:      map[string]any{},
-				specsMap:      map[string]Backing{},
+				backingMap:    map[string]Backing{},
 				strMap:        map[string]Strength{"a": Strict},
 				qualMap:       map[string]float64{"a": 1.0},
 			}

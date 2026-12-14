@@ -14,8 +14,8 @@ func TestSpecInTrace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	b, ok := results[0].Trace[0].Specs[0].(*testSpec)
+	b, ok := results[0].Trace[0].Backing[0].(*testSpec)
 	if !ok || b.Value != "admin" {
-		t.Errorf("expected spec with value 'admin', got %v", results[0].Trace[0].Specs[0])
+		t.Errorf("expected spec with value 'admin', got %v", results[0].Trace[0].Backing[0])
 	}
 }

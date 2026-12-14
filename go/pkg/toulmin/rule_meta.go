@@ -8,7 +8,7 @@ type RuleMeta struct {
 	Qualifier float64
 	Strength  Strength
 	Defeats   []string
-	Specs     Backing
+	Backing   Backing
 	Grounds   []string                                          // ground fact names this rule's Fn resolves at eval time (audit metadata only; engine does not resolve/cache)
 	Fn        func(ctx Context, backing Backing) (float64, any) // verdict v in [-1, 1]; deprecated (bool, any) rules are wrapped by toRuleFunc
 

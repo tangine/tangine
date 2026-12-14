@@ -11,7 +11,7 @@ import "time"
 // across warrants, evaluations and graphs; the recorded verdict, evidence and
 // duration are returned unchanged on a hit.
 func (ec *evalContext) callRule(id string, ctx Context) (float64, any, time.Duration, error) {
-	fn, specs := ec.fnMap[id], ec.specsMap[id]
+	fn, specs := ec.fnMap[id], ec.backingMap[id]
 	m, key := memoOf(ctx), ec.memoKeys[id]
 	if m == nil || key == 0 {
 		return timedCall(fn, ctx, specs)
