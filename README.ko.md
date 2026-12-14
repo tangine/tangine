@@ -85,7 +85,7 @@ results, _ := g.Evaluate(ctx)
 
 ```go
 // 월요일
-func isAuthenticated(ctx Context, specs Specs) (float64, any) {
+func isAuthenticated(ctx Context, backing Backing) (float64, any) {
     req, _ := ctx.Get("req")
     if req.(*Req).User != nil {
         return 1, nil
@@ -121,7 +121,7 @@ const fn: RuleFunc = (ctx, specs) => [number | boolean, unknown]
 def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 
 // Go
-func fn(ctx Context, specs Specs) (float64, any) // v ∈ [-1, +1]. (bool, any) 꼴은 deprecated, 다음 정리 때 제거
+func fn(ctx Context, backing Backing) (float64, any) // v ∈ [-1, +1]. (bool, any) 꼴은 deprecated, 다음 정리 때 제거
 
 // C
 bool toulmin_rule_func(...);     /* toulmin_graph_rule / _counter / _except로 등록 */
@@ -205,7 +205,7 @@ verdict = 2 × raw - 1
 TypeScript와 Python에서 수도 boolean도 아닌 반환값(`undefined`, `None`)은 "거짓"이 아니라 오류다.
 
 ```go
-func fn(ctx Context, specs Specs) (float64, any) // v ∈ [-1, +1]
+func fn(ctx Context, backing Backing) (float64, any) // v ∈ [-1, +1]
 ```
 
 | `v` | 의미 |

@@ -99,7 +99,7 @@ Requirements evolve. Each day: 2 lines added, nothing else changes. Now the same
 
 ```go
 // Monday
-func isAuthenticated(ctx Context, specs Specs) (float64, any) {
+func isAuthenticated(ctx Context, backing Backing) (float64, any) {
     req, _ := ctx.Get("req")
     if req.(*Req).User != nil {
         return 1, nil
@@ -195,7 +195,7 @@ const fn: RuleFunc = (ctx, specs) => [number | boolean, unknown]
 def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 
 // Go
-func fn(ctx Context, specs Specs) (float64, any) // v in [-1, +1]; the (bool, any) form is deprecated, removed in the next cleanup
+func fn(ctx Context, backing Backing) (float64, any) // v in [-1, +1]; the (bool, any) form is deprecated, removed in the next cleanup
 
 // C
 bool toulmin_rule_func(...);     /* register with toulmin_graph_rule / _counter / _except */
@@ -277,7 +277,7 @@ A rule function may return how much it applies instead of a plain yes/no. All fo
 In TypeScript and Python a return value that is neither a number nor a boolean (`undefined`, `None`) is an error, not "false".
 
 ```go
-func fn(ctx Context, specs Specs) (float64, any) // v in [-1, +1]
+func fn(ctx Context, backing Backing) (float64, any) // v in [-1, +1]
 ```
 
 | `v` | Meaning |
