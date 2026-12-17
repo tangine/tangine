@@ -10,7 +10,7 @@ func TestAttacksThenWith(t *testing.T) {
 	r := g.Counter(RebuttalB)
 	r.Attacks(w)
 	r.With(&testSpec{Value: "x"})
-	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	_, results, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

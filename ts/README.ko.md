@@ -93,7 +93,15 @@ const isInRole: RuleFunc = (ctx, specs) => {
 | 컨텍스트 | `newContext()` |
 | 기대값 | `verdictAbove(v)`, `verdictAtMost(v)`, `verdictBetween(lo, hi)`, `noResult` |
 
-`EvalOption`은 `method`, `trace`, `duration`을 받는다. `NodeHandler`는 `(self: TraceEntry, t: Trace) => void`이고 `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
+`EvalOption`은 `method`, `alpha`, `n`, `trace`, `duration`을 받는다. `NodeHandler`는 `(self: TraceEntry, t: Trace) => void`이고 `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
+
+### 순환 반박
+
+기본 `EvalMethod.Matrix`는 DAG만 허용한다. `evaluate`와 `run`에서 `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }`를 전달하면 자기 반박과 상호 반박을 평가할 수 있다. 순환 묶음이 다른 묶음을 공격하면 내부 근거로 쓰고, 그 외에는 활성 구성원을 등록 순서대로 반환한다.
+
+두 모드에서 반박 합은 `Σ(force × ((verdict + 1) / 2)^n) / alpha`다. 두 옵션은 생략하거나 0이면 1로 처리한다. 음수와 비유한 값은 오류다. 두 옵션은 예외의 곱셈에 영향을 주지 않는다.
+
+순환 안에서는 내부 반박 강도를 0으로 시작하고 직전 회차의 값으로 동시에 갱신한다. 최대 판정값 변화가 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 오류가 나며 해당 그래프의 핸들러를 실행하지 않는다. 예외가 참여한 반박 순환, 우선권 순환, 실행 순환은 허용하지 않는다.
 
 테이블 주도 러너는 없다. `TestCase` 타입과 기대값 헬퍼만 내보내며, 케이스를 도는 루프는 직접 작성한다.
 

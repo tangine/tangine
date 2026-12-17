@@ -9,14 +9,14 @@ func TestGraphEvaluateMemo(t *testing.T) {
 	ctx.Set("v", 0.5)
 	g1, g2 := NewGraph("a"), NewGraph("b")
 	g1.Rule(MemoCountedRule).With(InSpec{Name: "k", Value: "1"})
-	g2.Rule(MemoCountedRule).With(InSpec{Name: "k", Value: "1"})
-	g2.Rule(MemoCountedBoolRule)
+	w := g2.Rule(MemoCountedRule).With(InSpec{Name: "k", Value: "1"})
+	g2.Rule(MemoCountedBoolRule).Attacks(w)
 	memoCalls.Store(0)
 	for i := 0; i < 3; i++ {
-		if _, err := g1.Evaluate(ctx); err != nil {
+		if _, _, err := g1.Evaluate(ctx); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := g2.Evaluate(ctx, EvalOption{Trace: true}); err != nil {
+		if _, _, err := g2.Evaluate(ctx, EvalOption{Trace: true}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -24,7 +24,7 @@ func TestGraphEvaluateMemo(t *testing.T) {
 		t.Fatalf("want 2 runs (counted rule once, bool rule once), got %d", n)
 	}
 	ctx.Set("v", 0.25)
-	r, _ := g1.Evaluate(ctx)
+	_, r, _ := g1.evaluateRows(ctx)
 	if memoCalls.Load() != 3 || r[0].Verdict != 0.25 {
 		t.Fatalf("Set must recompute: runs %d verdict %v", memoCalls.Load(), r[0].Verdict)
 	}
@@ -39,8 +39,8 @@ func TestGraphEvaluateMemo(t *testing.T) {
 	}
 	gp := NewGraph("p")
 	gp.Rule(MemoPanicRule)
-	_, err1 := gp.Evaluate(ctx)
-	_, err2 := gp.Evaluate(ctx)
+	_, _, err1 := gp.Evaluate(ctx)
+	_, _, err2 := gp.Evaluate(ctx)
 	if err1 == nil || err2 == nil || memoCalls.Load() != 8 {
 		t.Fatalf("a panicking rule must run (and fail) each time: %v %v %d", err1, err2, memoCalls.Load())
 	}

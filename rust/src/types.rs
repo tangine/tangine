@@ -100,17 +100,23 @@ pub enum Strength {
     Defeater = 2,
 }
 
-/// 평가 방식. 지금은 `Matrix` 하나다.
+/// 평가 방식. 기본 Matrix는 순환을 거부한다.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EvalMethod {
     #[default]
     Matrix = 0,
+    /// 반박 순환에만 고정점 반복을 허용한다.
+    Recursive = 1,
 }
 
 /// 평가 옵션. `duration`이 켜지면 `trace`도 켜진다.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct EvalOption {
     pub method: EvalMethod,
+    /// 반박 합을 나누는 양수. 0은 기본값 1을 의미한다.
+    pub alpha: f64,
+    /// 반박자 강도의 양수 지수. 0은 기본값 1을 의미한다.
+    pub n: f64,
     pub trace: bool,
     pub duration: bool,
 }

@@ -11,13 +11,13 @@ import (
 func TestRunHandlerError(t *testing.T) {
 	secondFired := false
 	g := NewGraph("err")
-	g.Rule(WarrantA).RunOn(func(self TraceEntry, t Trace) error {
+	w := g.Rule(WarrantA).RunOn(func(self TraceEntry, t Trace) error {
 		return fmt.Errorf("boom")
 	})
 	g.Rule(RebuttalB).RunOn(func(self TraceEntry, t Trace) error {
 		secondFired = true
 		return nil
-	})
+	}).Attacks(w, 0.5)
 	_, trace, err := g.Run(NewContext())
 	if err == nil {
 		t.Fatal("expected error from handler")

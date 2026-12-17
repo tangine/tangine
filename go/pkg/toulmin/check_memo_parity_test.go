@@ -12,8 +12,8 @@ import (
 func checkMemoParity(t *testing.T, g *Graph, memo, plain Context) {
 	t.Helper()
 	for _, opt := range []EvalOption{{}, {Trace: true}} {
-		got, err := g.Evaluate(memo, opt)
-		want, werr := g.Evaluate(plain, opt)
+		_, got, err := g.evaluateRows(memo, opt)
+		_, want, werr := g.evaluateRows(plain, opt)
 		if err != nil || werr != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("trace=%v: memo %#v (%v) != plain %#v (%v)", opt.Trace, got, err, want, werr)
 		}

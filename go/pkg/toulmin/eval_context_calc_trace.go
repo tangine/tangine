@@ -6,7 +6,7 @@ package toulmin
 // for each executed rule. Role is resolved from roleMap or inferred.
 // When duration is true, measures execution time per rule.
 // Returns -1.0 immediately if ec.err is set.
-// Cycle-free graph is guaranteed by detectCycle in newEvalContext.
+// Cyclic components are solved before descending into their dependencies.
 func (ec *evalContext) calcTrace(id string, ctx Context, duration bool) float64 {
 	if ec.err != nil {
 		return -1.0
@@ -14,15 +14,12 @@ func (ec *evalContext) calcTrace(id string, ctx Context, duration bool) float64 
 	if v, ok := ec.verdictCache[id]; ok {
 		return v
 	}
-	fn, ok := ec.fnMap[id]
-	if !ok || fn == nil {
-		return -1.0
+	if c := ec.cycles[id]; c != nil {
+		return ec.solveCycle(c, id, ctx, EvalOption{Trace: true, Duration: duration})
 	}
-	if !ec.ran[id] {
-		ec.recordTrace(id, ctx, duration)
-	}
-	if ec.err != nil {
-		return -1.0
+	if err := ec.bindRule(id, ctx, EvalOption{Trace: true, Duration: duration}); err != nil {
+		ec.err = err
+		return -1
 	}
 	if !ec.active[id] {
 		return -1.0

@@ -89,6 +89,8 @@ typedef struct toulmin_eval_state {
     double    **forces;         /* forces[i][k] = attackers[i][k] 간선의 강도 F */
     size_t     *n_attackers;
     bool       *is_attacker;    /* attacker set: 누군가를 공격하는 노드 */
+    double alpha, exponent;
+    struct cycle_node *cycles;
     /* 노드별 평가 상태 */
     bool       *ran, *active, *has_verdict;
     double     *verdict;

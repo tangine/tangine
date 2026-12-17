@@ -22,7 +22,7 @@ func TestGraphEvaluateReuse(t *testing.T) {
 		x := g.Except(read).With(of("x"))
 		x.Attacks(w)
 		g.Counter(read).With(of("d")).Attacks(x)
-		g.Rule(read).With(of("v"))
+		g.Rule(read).With(of("v")).Attacks(w)
 		return g
 	}
 	values := []float64{-1, -0.5, 0, 0.5, 1}
@@ -36,8 +36,8 @@ func TestGraphEvaluateReuse(t *testing.T) {
 		}
 		ctx.Set("v", values[n%5])
 		same.Set("v", values[n%5])
-		got, err := kept.Evaluate(ctx)
-		want, werr := build().Evaluate(same)
+		_, got, err := kept.evaluateRows(ctx)
+		_, want, werr := build().evaluateRows(same)
 		if err != nil || werr != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("facts %d: got %+v (%v), want %+v (%v)", n, got, err, want, werr)
 		}

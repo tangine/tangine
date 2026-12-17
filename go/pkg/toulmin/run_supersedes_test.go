@@ -14,6 +14,7 @@ func TestRunSupersedes(t *testing.T) {
 		y := g.Rule(WarrantA)
 		x := g.Counter(RebuttalB)
 		x.Supersedes(y)
+		x.Attacks(y, 0)
 		_, tr, err := g.Run(ctx)
 		if err != nil {
 			t.Fatalf("Run: %v", err)
@@ -40,6 +41,7 @@ func TestRunSupersedes(t *testing.T) {
 		y := g.Rule(WarrantA)
 		x := g.Counter(InactiveR)
 		x.Supersedes(y)
+		x.Attacks(y, 0)
 		_, tr, err := g.Run(ctx)
 		if err != nil {
 			t.Fatalf("Run: %v", err)
@@ -59,6 +61,7 @@ func TestRunSupersedes(t *testing.T) {
 		y.Attacks(z)
 		x := g.Except(DefeaterC)
 		x.Supersedes(y)
+		x.Attacks(y, 0)
 		_, tr, err := g.Run(ctx)
 		if err != nil {
 			t.Fatalf("Run: %v", err)

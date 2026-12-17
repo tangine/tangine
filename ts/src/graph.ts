@@ -52,7 +52,7 @@ export class Graph {
     return this._runDepth(ctx, opt, 0);
   }
 
-  private _runDepth(ctx: Context, opt: { method: EvalMethod; trace: boolean; duration: boolean }, depth: number): RunResult {
+  private _runDepth(ctx: Context, opt: Required<EvalOption>, depth: number): RunResult {
     if (depth > runMaxDepth) {
       throw new Error(`toulmin: run depth exceeded ${runMaxDepth} (possible runaway composition)`);
     }
@@ -102,7 +102,7 @@ export class Graph {
     return { results: st.results, trace: tr };
   }
 
-  private _evaluate(ctx: Context, opt: { method: EvalMethod; trace: boolean; duration: boolean }, full: boolean): {
+  private _evaluate(ctx: Context, opt: Required<EvalOption>, full: boolean): {
     results: EvalResult[];
     active: Map<string, boolean>;
     ruleVerdict: Map<string, number>;
@@ -136,7 +136,11 @@ export class Graph {
 
     // Cycle detection
     const cycleErr = detectCycle(edges);
-    if (cycleErr) throw cycleErr;
+    if (cycleErr && opt.method !== EvalMethod.Recursive) throw cycleErr;
+    const cycles = cycleErr ? cyclicComponents(fnMap.keys(), edges) : undefined;
+    for (const id of cycles?.keys() ?? []) {
+      if (isExceptAttacker(id)) throw new Error(`toulmin: exception in defeat cycle at "${id}"`);
+    }
 
     // Supersede edges: target → superseders. Never traversed; a cycle is an authoring error.
     const supersedeBy = new Map<string, string[]>();
@@ -152,6 +156,18 @@ export class Graph {
     const attackerSet = new Set<string>();
     for (const attackers of edges.values()) {
       for (const a of attackers) attackerSet.add(a);
+    }
+
+    // Only terminal components contribute warrants, in registration order.
+    if (cycles) {
+      const internal = new Set<string[]>();
+      for (const { from, to } of this.defeats) {
+        const component = cycles.get(from);
+        if (component && component !== cycles.get(to)) internal.add(component);
+      }
+      for (const [id, component] of cycles) {
+        if (!internal.has(component)) attackerSet.delete(id);
+      }
     }
 
     // Evaluation state
@@ -195,7 +211,7 @@ export class Graph {
       return true;
     }
 
-    // a = (v+1)/2; S = Σ_rebuttal F·(v_j+1)/2; a_eff = a · Π_except (1 − F·(v_j+1)/2)
+    // a = (v+1)/2; S = Σ_rebuttal F·((v_j+1)/2)^n / alpha; a_eff = a · Π_except (1 − F·(v_j+1)/2)
     // raw = q · a_eff / (1 + S); verdict = 2·raw − 1. Strict ignores every attacker.
     function combine(id: string, evalFn: (aid: string) => number): number {
       const a = (ruleVerdict.get(id)! + 1.0) / 2.0;   // only active (ran) nodes reach combine
@@ -204,61 +220,78 @@ export class Graph {
       if (strMap.get(id) !== Strength.Strict) {
         const fl = forces.get(id) ?? [];
         (edges.get(id) ?? []).forEach((aid, i) => {
-          const x = fl[i] * (evalFn(aid) + 1.0) / 2.0;   // forces is parallel to edges
-          if (isExceptAttacker(aid)) gate *= 1.0 - x;
-          else sum += x;
+          const score = (evalFn(aid) + 1.0) / 2.0;   // forces is parallel to edges
+          if (isExceptAttacker(aid)) gate *= 1.0 - fl[i] * score;
+          else sum += fl[i] * score ** opt.n;
         });
       }
       const aEff = a * gate;
       applicability.set(id, aEff);
       const q = qualMap.get(id)!;
-      const v = 2 * (q * aEff / (1 + sum)) - 1;
+      const v = 2 * (q * aEff / (1 + sum / opt.alpha)) - 1;
       verdictCache.set(id, v);
       return v;
     }
 
-    // A node whose rule verdict is -1 (not applicable) returns -1 without
-    // evaluating its attackers (lazy evaluation).
-    function calc(id: string): number {
-      if (err) return -1.0;
-      const cached = verdictCache.get(id);
-      if (cached !== undefined) return cached;
+    function bind(id: string, traced: boolean): void {
       const fn = fnMap.get(id);
-      if (!fn) return -1.0;
-      if (!ran.has(id)) {
-        ran.add(id);
-        if (!runRule(id, fn)) return -1.0;
-      }
-      if (!active.get(id)) return -1.0;
-      return combine(id, calc);
+      if (!fn || ran.has(id)) return;
+      ran.add(id);
+      const start = traced && opt.duration ? performance.now() : 0;
+      if (!runRule(id, fn) || !traced) return;
+      trace.push({
+        name: id,
+        role: cycles ? roleMap.get(id) ?? inferRole(id) : inferRole(id),
+        activated: active.get(id)!,
+        ruleVerdict: ruleVerdict.get(id)!,
+        qualifier: qualMap.get(id)!,
+        verdict: 0,
+        evidence: evidence.get(id),
+        specs: specsMap.get(id),
+        duration: opt.duration ? performance.now() - start : undefined,
+        excluded: false,
+      });
     }
 
-    function calcTrace(id: string, withDuration: boolean): number {
-      if (err) return -1.0;
+    function calc(id: string, traced = false): number {
+      if (err) return -1;
       const cached = verdictCache.get(id);
       if (cached !== undefined) return cached;
-      const fn = fnMap.get(id);
-      if (!fn) return -1.0;
-      if (!ran.has(id)) {
-        ran.add(id);
-        const start = withDuration ? performance.now() : 0;
-        if (!runRule(id, fn)) return -1.0;
-        const elapsed = withDuration ? performance.now() - start : undefined;
-        trace.push({
-          name: id,
-          role: inferRole(id),
-          activated: active.get(id)!,
-          ruleVerdict: ruleVerdict.get(id)!,
-          qualifier: qualMap.get(id)!,
-          verdict: 0,                       // evaluate-trace path: verdict not assembled here (Go parity: zero-value)
-          evidence: evidence.get(id),
-          specs: specsMap.get(id),
-          duration: elapsed,
-          excluded: false,                  // patched per warrant by resolveSupersedes
-        });
+      const component = cycles?.get(id);
+      if (component) return solve(component, id, traced);
+      bind(id, traced);
+      if (!active.get(id)) return -1;
+      return combine(id, aid => calc(aid, traced));
+    }
+
+    function solve(component: string[], id: string, traced: boolean): number {
+      // Freeze evidence and upstream scores before iterating the component.
+      const previous = new Map<string, number>();
+      for (const v of component) {
+        bind(v, traced);
+        if (err) throw err;
+        previous.set(v, -1);
       }
-      if (!active.get(id)) return -1.0;
-      return combine(id, (aid) => calcTrace(aid, withDuration));
+      const external = new Map<string, number>();
+      for (const v of component) {
+        if (!active.get(v) || strMap.get(v) === Strength.Strict) continue;
+        for (const a of edges.get(v) ?? []) {
+          if (!previous.has(a)) external.set(a, calc(a, traced));
+          if (err) throw err;
+        }
+      }
+      const read = (a: string) => previous.get(a) ?? external.get(a)!;
+      for (let round = 0; round < 4096; round++) {
+        let delta = 0;
+        for (const v of component) {
+          const next = active.get(v) ? combine(v, read) : -1;
+          verdictCache.set(v, next);
+          delta = Math.max(delta, Math.abs(next - previous.get(v)!));
+        }
+        if (delta <= 1e-12) return verdictCache.get(id)!;
+        for (const v of component) previous.set(v, verdictCache.get(v)!);
+      }
+      throw new Error(`toulmin: rebuttal cycle at "${id}" did not converge in 4096 rounds`);
     }
 
     // Reporting-only pass: a target is excluded when any superseder has a_eff > 0
@@ -295,9 +328,7 @@ export class Graph {
       if (!isWarrant(r.name)) continue;
       if (opt.trace) reset();
 
-      const verdict = opt.trace
-        ? calcTrace(r.name, opt.duration)
-        : calc(r.name);
+      const verdict = calc(r.name, opt.trace);
 
       if (err) throw err;
       if (!active.get(r.name)) continue;
@@ -311,7 +342,7 @@ export class Graph {
       if (opt.trace) {
         const excluded = resolveSupersedes();
         if (err) throw err;
-        result.trace = trace.map(t => ({ ...t, name: shortName(t.name), excluded: excluded.has(t.name) }));
+        result.trace = trace.map(t => ({ ...t, verdict: cycles ? verdictCache.get(t.name) ?? 0 : t.verdict, name: shortName(t.name), excluded: excluded.has(t.name) }));
       }
       results.push(result);
     }
@@ -329,12 +360,59 @@ export class Graph {
   }
 }
 
-function resolveOption(opt?: EvalOption): { method: EvalMethod; trace: boolean; duration: boolean } {
+function resolveOption(opt?: EvalOption): Required<EvalOption> {
+  const scale = (value: number | undefined): number => {
+    if (value === undefined || value === 0) return 1;
+    if (!Number.isFinite(value) || value < 0) throw new Error("toulmin: alpha and n must be finite and positive or zero for defaults");
+    return value;
+  };
   const resolved = {
+    alpha: scale(opt?.alpha),
+    n: scale(opt?.n),
     method: opt?.method ?? EvalMethod.Matrix,
     trace: opt?.trace ?? false,
     duration: opt?.duration ?? false,
   };
+  if (resolved.method !== EvalMethod.Matrix && resolved.method !== EvalMethod.Recursive) {
+    throw new Error("toulmin: unsupported evaluation method");
+  }
   if (resolved.duration) resolved.trace = true;
   return resolved;
+}
+
+// Tarjan's algorithm on target-to-attacker dependencies. Each member maps
+// to the same array so component identity can be tested in constant time.
+function cyclicComponents(ids: Iterable<string>, edges: Map<string, string[]>): Map<string, string[]> {
+  const cycles = new Map<string, string[]>();
+  const index = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const pending = new Set<string>();
+  function visit(v: string): void {
+    low.set(v, index.size);
+    index.set(v, index.size);
+    stack.push(v);
+    pending.add(v);
+    const attackers = edges.get(v) ?? [];
+    for (const w of attackers) {
+      if (!index.has(w)) {
+        visit(w);
+        low.set(v, Math.min(low.get(v)!, low.get(w)!));
+      } else if (pending.has(w)) {
+        low.set(v, Math.min(low.get(v)!, index.get(w)!));
+      }
+    }
+    if (low.get(v) !== index.get(v)) return;
+    const component: string[] = [];
+    do {
+      const w = stack.pop()!;
+      pending.delete(w);
+      component.push(w);
+    } while (component.at(-1) !== v);
+    if (component.length > 1 || attackers.includes(v)) {
+      for (const id of component) cycles.set(id, component);
+    }
+  }
+  for (const id of ids) if (!index.has(id)) visit(id);
+  return cycles;
 }

@@ -10,6 +10,9 @@ package toulmin
 func (ec *evalContext) tracedExclusions(ctx Context) []TraceEntry {
 	excluded := ec.resolveSupersedes(ctx)
 	for i := range ec.trace {
+		if v, ok := ec.verdictCache[ec.trace[i].Name]; ok {
+			ec.trace[i].Verdict = v
+		}
 		if excluded[ec.trace[i].Name] {
 			ec.trace[i].Excluded = true
 		}

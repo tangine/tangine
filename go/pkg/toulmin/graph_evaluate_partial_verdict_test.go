@@ -16,7 +16,7 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 			// v = 0 means "half applies" (NOT "not applicable"): a = 0.5 → verdict 0.
 			g := NewGraph("partial")
 			g.Rule(func(ctx Context, backing Backing) (float64, any) { return 0.0, "half" })
-			res, err := g.Evaluate(NewContext())
+			_, res, err := g.evaluateRows(NewContext())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -28,7 +28,7 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 			// v = 0.5 → a = 0.75; q = 0.8 → raw = 0.6 → verdict 0.2
 			g := NewGraph("partial-q")
 			g.Rule(func(ctx Context, backing Backing) (float64, any) { return 0.5, nil }).Qualifier(0.8)
-			res, err := g.Evaluate(NewContext())
+			_, res, err := g.evaluateRows(NewContext())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -42,12 +42,12 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 			w := g.Rule(func(ctx Context, backing Backing) (float64, any) { return -1.0, nil })
 			c := g.Counter(func(ctx Context, backing Backing) (float64, any) { attacked = true; return 1.0, nil })
 			c.Attacks(w)
-			res, err := g.Evaluate(NewContext())
+			_, res, err := g.evaluateRows(NewContext())
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(res) != 0 {
-				t.Fatalf("v = -1 must be inactive (no result), got %+v", res)
+			if len(res) != 1 || res[0].Verdict != -1 {
+				t.Fatalf("expected negative claim, got %+v", res)
 			}
 			if attacked {
 				t.Fatal("attackers must not be evaluated when the rule returns -1")
@@ -59,7 +59,7 @@ func TestGraphEvaluatePartialVerdict(t *testing.T) {
 			w := g.Rule(func(ctx Context, backing Backing) (float64, any) { return -0.5, nil })
 			c := g.Counter(func(ctx Context, backing Backing) (float64, any) { attacked = true; return -1.0, nil })
 			c.Attacks(w)
-			res, err := g.Evaluate(NewContext())
+			_, res, err := g.evaluateRows(NewContext())
 			if err != nil {
 				t.Fatal(err)
 			}

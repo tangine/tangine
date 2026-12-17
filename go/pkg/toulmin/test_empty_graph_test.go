@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestEmptyGraph — tests that empty graph returns no results and no error
+//ff:what TestEmptyGraph — tests that empty graph rejects an absent claim
 package toulmin
 
 import (
@@ -8,11 +8,8 @@ import (
 
 func TestEmptyGraph(t *testing.T) {
 	g := NewGraph("test")
-	results, err := g.Evaluate(NewContext())
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(results) != 0 {
-		t.Fatalf("expected 0 results, got %d", len(results))
+	_, results, err := g.evaluateRows(NewContext())
+	if err == nil || len(results) != 0 {
+		t.Fatal("empty graph accepted")
 	}
 }

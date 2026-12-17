@@ -14,7 +14,8 @@ func buildMemoGraph() *Graph {
 	x.Attacks(w)
 	g.Counter(MemoReadRule).With(key("d")).Attacks(x)
 	v := g.Rule(MemoCountedBoolRule)
-	c2 := g.Counter(MemoReadRule).With(key("c")).With(key("c2"))
+	c2 := g.Counter(MemoReadRule).With(key("c2")).With(key("c"))
 	c2.Attacks(v)
+	v.Attacks(w)
 	return g
 }

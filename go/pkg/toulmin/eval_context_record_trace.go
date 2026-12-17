@@ -29,6 +29,7 @@ func (ec *evalContext) recordTrace(id string, ctx Context, duration bool) {
 		Role:        role,
 		Activated:   ec.active[id],
 		RuleVerdict: v,
+		Verdict:     v,
 		Qualifier:   ec.qualMap[id],
 		Evidence:    ec.evidence[id],
 		Backing:     ec.backingMap[id],

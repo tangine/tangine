@@ -4,11 +4,11 @@ package toulmin
 
 func buildLevelGraph() *Graph {
 	g := NewGraph("level")
-	g.Rule(lvlWarrant)
-	g.Counter(lvlCounter)
-	g.Except(lvlExcept)
-	g.Counter(lvlOverride).Level(Review)
-	g.Counter(lvlOptOut).Level(Unset)
-	g.Rule(lvlFact)
+	w := g.Rule(lvlWarrant)
+	g.Counter(lvlCounter).Attacks(w)
+	g.Except(lvlExcept).Attacks(w)
+	g.Counter(lvlOverride).Level(Review).Attacks(w)
+	g.Counter(lvlOptOut).Level(Unset).Attacks(w)
+	g.Rule(lvlFact).Attacks(w)
 	return g
 }

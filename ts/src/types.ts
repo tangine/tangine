@@ -34,10 +34,15 @@ export enum Strength {
 
 export enum EvalMethod {
   Matrix = 0,
+  Recursive = 1,
 }
 
 export interface EvalOption {
   method?: EvalMethod;
+  /** Rebuttal denominator scale. Zero or omitted selects 1. */
+  alpha?: number;
+  /** Power applied to each normalized rebuttal score. Zero or omitted selects 1. */
+  n?: number;
   trace?: boolean;
   duration?: boolean;
 }

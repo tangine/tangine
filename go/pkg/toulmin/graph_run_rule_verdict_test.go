@@ -25,7 +25,7 @@ func TestGraphRunRuleVerdict(t *testing.T) {
 			t.Errorf("%s (%s): RuleVerdict %v Activated %v", e.Name, e.Role, e.RuleVerdict, e.Activated)
 		}
 	}
-	res, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	_, res, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatal(err)
 	}

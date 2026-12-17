@@ -13,7 +13,7 @@ func TestPanicRecover(t *testing.T) {
 	}
 	g := NewGraph("test")
 	g.Rule(panicRule)
-	results, err := g.Evaluate(NewContext())
+	_, results, err := g.evaluateRows(NewContext())
 	if err == nil {
 		t.Fatalf("expected error from panicking rule, got results: %+v", results)
 	}

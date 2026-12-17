@@ -23,8 +23,12 @@ exempt  := g.Except(isInternalIP)
 blocked.Attacks(auth)
 exempt.Attacks(blocked)
 
-results, _ := g.Evaluate(ctx)
+verdict, evidence, err := g.Evaluate(ctx)
 ```
+
+비순환 그래프 하나는 하나의 주장만 평가한다. `Attacks`를 따라가면 모든 경로가 같은 일반규칙에서 끝나야 한다. 빈 그래프, 서로 독립된 주장, 종점이 여러 개인 그래프는 규칙을 실행하기 전에 오류를 반환한다. `Supersedes`는 보고용 관계이므로 독립된 주장을 연결하지 않는다.
+
+`Evaluate`는 결론의 연속 판정값(`float64`), 결론 규칙이 반환한 근거(`any`), 실행 오류(`error`)를 돌려준다. `EvaluateTrace`는 오류 앞에 이번 호출의 `[]TraceEntry`를 추가한다. 여러 판단은 별도 그래프로 평가한다. 이 판정들로 새로운 결론을 내려면 후속 그래프가 `ctx["judgments"][사안명]["verdict"]`를 근거로 읽어 판단한다.
 
 규칙 함수:
 
@@ -37,12 +41,30 @@ func fn(ctx Context, backing Backing) (float64, any) // v ∈ [-1, +1]. (bool, a
 ```go
 ctx := toulmin.NewContext()
 ctx.Set("req", req)
-results, _ := g.Evaluate(ctx)                                                         // 기본 (h-Categoriser)
-results, _ = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                          // trace 포함
-results, _ = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // 소요시간 측정 (trace 자동 활성화)
+verdict, evidence, err := g.Evaluate(ctx)                                                         // 기본 (h-Categoriser)
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                          // trace 포함
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // 소요시간 측정 (trace 자동 활성화)
 ```
 
-`EvalOption`으로 평가 동작을 제어한다: `Method` (Matrix/Recursive (planned)), `Trace` (TraceEntry 수집), `Duration` (규칙별 실행 시간 측정).
+### 순환 반박과 정규화
+
+기본값 `Matrix`는 DAG만 허용한다. `Evaluate`와 `Run`에서 `Recursive`를 선택하면 자기 반박과 상호 반박을 허용한다. `Trace`는 평가 기록을 남기며 `Duration`은 기록과 실행 시간 측정을 함께 켠다.
+
+```go
+opt := toulmin.EvalOption{Method: toulmin.Recursive, Alpha: 2, N: 1}
+verdict, evidence, err := g.Evaluate(ctx, opt)
+```
+
+```text
+h = (verdict + 1) / 2
+h_i = q_i * a_eff_i / (1 + sum_j(F_ji * h_j^N) / Alpha)
+```
+
+두 방식 모두 평가 단위로 Alpha와 N을 받는다. 생략하거나 0을 주면 각각 1이다. 음수, NaN, 무한대는 오류다. Alpha가 클수록 반박에 둔감해진다. N은 반박자의 0~1 강도에만 적용한다. 예외의 곱셈과 Strict의 동작은 유지한다. 기존 Go 코드가 위치 기반 EvalOption 리터럴을 쓰면 필드명 표기로 바꿔야 한다.
+
+순환하는 강연결요소 안에서만 직전 회차의 값으로 동시에 갱신한다. 내부 반박 강도는 처음에 0으로 두며 규칙 함수나 실행 핸들러를 회차마다 호출하지 않는다. 외부를 공격하지 않는 순환 묶음은 활성 구성원을 등록 순서로 모두 반환한다. 다른 묶음을 공격하는 순환은 내부 근거로 사용한다.
+
+판정값의 최대 변화가 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 해당 그래프는 오류를 반환한다. 특히 N이 1보다 크면 진동할 수 있다. 순환에 포함된 Except, Supersedes 간 순환, Run 하위 그래프의 실행 순환은 계속 금지한다. 순환 밖에서 들어오는 예외는 허용한다.
 
 ## Spec
 
@@ -71,8 +93,8 @@ spec이 `nil`이면 규칙에 판정 기준이 필요 없다는 뜻이다. Spec 
 
 ```go
 ctx := toulmin.NewContext()
-results, _ := g.Evaluate(ctx, toulmin.EvalOption{Trace: true})
-for _, t := range results[0].Trace {
+verdict, evidence, trace, err := g.EvaluateTrace(ctx)
+for _, t := range trace {
     fmt.Printf("%s role=%s activated=%v level=%v excluded=%v evidence=%v\n",
         t.Name, t.Role, t.Activated, t.Level, t.Excluded, t.Evidence)
 }

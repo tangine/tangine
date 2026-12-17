@@ -7,8 +7,8 @@ package toulmin
 // Each explicit defeat edge's force is stored parallel to edges in forces.
 // supersedes populates supersedeBy (target → superseders) for the post-hoc
 // exclusion pass; supersede edges never enter the h-Categoriser traversal.
-// Returns an error if the defeat graph or the supersede graph contains a cycle.
-func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []defeatEdge, roleMap map[string]string) (*evalContext, error) {
+// Recursive permits rebuttal cycles only. Supersedes must remain acyclic.
+func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []defeatEdge, roleMap map[string]string, method ...EvalMethod) (*evalContext, error) {
 	ec := &evalContext{
 		fnMap:         make(map[string]func(Context, Backing) (float64, any)),
 		memoKeys:      make(map[string]uintptr),
@@ -46,7 +46,11 @@ func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []def
 		buildEdgesFromRules(ec.edges, rules)
 	}
 	ec.attackerSet = buildAttackerSet(ec.edges)
-	if err := DetectCycle(ec.edges); err != nil {
+	if len(method) > 0 && method[0] == Recursive {
+		if err := ec.indexCycles(rules); err != nil {
+			return nil, err
+		}
+	} else if err := DetectCycle(ec.edges); err != nil {
 		return nil, err
 	}
 	for _, s := range supersedes {

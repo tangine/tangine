@@ -51,7 +51,7 @@ static toulmin_status vfail_fn(toulmin_context *c, toulmin_spec *const *s, size_
 /* 평가 후 첫 결과를 꺼낸다. 결과 수는 *n_out. 호출자가 *res_out을 해제한다. */
 static const toulmin_eval_result *eval_first(toulmin_graph *g, bool trace, toulmin_results **res_out, size_t *n_out) {
     toulmin_context *ctx = toulmin_map_context_create();
-    toulmin_eval_option opt = { TOULMIN_MATRIX, trace, false };
+    toulmin_eval_option opt = { TOULMIN_MATRIX, trace, false, 0, 0 };
     *res_out = NULL;
     *n_out = 0;
     toulmin_status st = toulmin_graph_evaluate(g, ctx, &opt, res_out);
@@ -133,7 +133,7 @@ static void test_verdict_range(void) {
             toulmin_graph *g = toulmin_graph_create("range");
             toulmin_context *ctx = toulmin_map_context_create();
             ASSERT_NOT_NULL(toulmin_graph_rule_verdict(g, vv_fn, &bad[k]));
-            toulmin_eval_option opt = { TOULMIN_MATRIX, t == 1, false };
+            toulmin_eval_option opt = { TOULMIN_MATRIX, t == 1, false, 0, 0 };
             toulmin_results *res = NULL;
             ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_ERR_RULE);
             ASSERT_NULL(res);
@@ -534,7 +534,79 @@ static void test_verdict_register(void) {
     toulmin_graph_destroy(g);
 }
 
+static void test_recursive(void) {
+    toulmin_eval_option o = {.method=TOULMIN_RECURSIVE, .trace=true, .alpha=1.5, .n=2};
+    toulmin_context *ctx = toulmin_map_context_create();
+    toulmin_graph *g = toulmin_graph_create("mutual");
+    struct probe pa = {1,0}, pb = {.4,0}, pe = {0,0};
+    toulmin_rule *a = toulmin_graph_rule_verdict(g, probe_fn, &pa);
+    toulmin_rule *b = toulmin_graph_rule_verdict(g, probe_fn, &pb);
+    toulmin_rule *e = toulmin_graph_except_verdict(g, probe_fn, &pe);
+    toulmin_rule_attacks_with_force(a, b, .7);
+    toulmin_rule_attacks_with_force(b, a, .3);
+    toulmin_rule_attacks_with_force(e, a, .25);
+    toulmin_results *r = NULL;
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &r) == TOULMIN_ERR_CYCLE);
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &o, &r) == TOULMIN_OK);
+    size_t n;
+    const toulmin_eval_result *v = toulmin_results_items(r, &n);
+    ASSERT_TRUE(n == 2);
+    ASSERT_NEAR(v[0].verdict, .6568494870400758, 1e-11);
+    ASSERT_NEAR(v[1].verdict, .0603911498607137, 1e-11);
+    ASSERT_NEAR(v[0].applicability, .875, 1e-11);
+    ASSERT_NEAR(v[1].applicability, .7, 1e-11);
+    ASSERT_TRUE(v[0].n_trace == 3);
+    ASSERT_NEAR(v[0].trace[0].verdict, v[0].verdict, 1e-11);
+    toulmin_results_destroy(r);
+
+    toulmin_run_result *rr = NULL;
+    pa.calls = pb.calls = pe.calls = 0;
+    ASSERT_TRUE(toulmin_graph_run(g, ctx, &o, &rr) == TOULMIN_OK);
+    ASSERT_TRUE(pa.calls == 1 && pb.calls == 1 && pe.calls == 1);
+    v = toulmin_results_items(toulmin_run_result_results(rr), &n);
+    ASSERT_NEAR(v[0].verdict, .6568494870400758, 1e-11);
+    toulmin_run_result_destroy(rr);
+    toulmin_rule_attacks(a,e);
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &o, &r) == TOULMIN_ERR_CYCLE);
+    toulmin_graph_destroy(g);
+
+    g = toulmin_graph_create("self");
+    a = toulmin_graph_rule_verdict(g, probe_fn, &pa);
+    b = toulmin_graph_rule_verdict(g, probe_fn, &pb);
+    toulmin_rule_attacks(a,a);
+    toulmin_rule_attacks(a,b);
+    o = (toulmin_eval_option){.method=TOULMIN_RECURSIVE};
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_OK);
+    v = toulmin_results_items(r,&n);
+    ASSERT_TRUE(n == 1);
+    ASSERT_NEAR(v[0].verdict, .7*(sqrt(5)-1)-1, 1e-11);
+    toulmin_results_destroy(r);
+    o.n = 5;
+    ASSERT_TRUE(toulmin_graph_run(g,ctx,&o,&rr) == TOULMIN_ERR_CYCLE);
+    ASSERT_NULL(rr);
+    ASSERT_NOT_NULL(strstr(toulmin_graph_last_error(g),"did not converge"));
+    toulmin_graph_destroy(g);
+
+    g = toulmin_graph_create("dag");
+    a = toulmin_graph_rule_verdict(g, probe_fn, &pa);
+    e = toulmin_graph_counter_verdict(g, probe_fn, &pe);
+    toulmin_rule_attacks(e,a);
+    o = (toulmin_eval_option){.alpha=2, .n=2};
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_OK);
+    v = toulmin_results_items(r,&n);
+    ASSERT_NEAR(v[0].verdict, 2/1.125-1, 1e-11);
+    toulmin_results_destroy(r);
+    o.alpha = NAN;
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_ERR_INVALID_ARG);
+    o.alpha = 1;
+    o.n = -1;
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_ERR_INVALID_ARG);
+    toulmin_graph_destroy(g);
+    toulmin_map_context_destroy(ctx);
+}
+
 void test_verdict(void) {
+    test_recursive();
     test_bool_compat();
     test_verdict_range();
     test_partial_verdict();

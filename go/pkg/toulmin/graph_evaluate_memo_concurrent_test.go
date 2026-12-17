@@ -22,7 +22,7 @@ func TestGraphEvaluateMemoConcurrent(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			results[i], errs[i] = g.Evaluate(ctx, EvalOption{Trace: i%2 == 0})
+			_, results[i], errs[i] = g.evaluateRows(ctx, EvalOption{Trace: i%2 == 0})
 		}(i)
 	}
 	wg.Wait()

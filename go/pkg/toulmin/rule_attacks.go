@@ -2,12 +2,19 @@
 //ff:what Attacks — declares that this rule attacks the target rule (optional force, default 1)
 package toulmin
 
+import "fmt"
+
 // Attacks declares a defeat edge: this rule attacks target.
 // The optional force F in [0, 1] (default 1) scales the attack: a rebuttal
 // (Counter or Rule attacker) adds F·(v+1)/2 to the target's denominator, and an
 // exception (Except) multiplies the target's applicability by 1 − F·(v+1)/2.
 // Panics if more than one force is given, or force is NaN or outside [0, 1].
 func (r *Rule) Attacks(target *Rule, force ...float64) {
+	if target == nil || target.graph != r.graph {
+		r.graph.wiringErr = fmt.Errorf("toulmin: attack target must belong to graph %q", r.graph.name)
+		r.graph.touch()
+		return
+	}
 	f := attackForce(force)
 	r.graph.defeats = append(r.graph.defeats, defeatEdge{
 		from:  r.id,

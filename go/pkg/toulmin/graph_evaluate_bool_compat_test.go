@@ -41,11 +41,11 @@ func TestGraphEvaluateBoolCompat(t *testing.T) {
 	vc3 := 2*0.3 - 1
 	legacy := 2*(0.8/(1.0+((vc1+1.0)/2.0+0.0+(vc3+1.0)/2.0))) - 1
 	for _, opt := range []EvalOption{{}, {Trace: true}} {
-		rb, err := build(true).Evaluate(NewContext(), opt)
+		_, rb, err := build(true).evaluateRows(NewContext(), opt)
 		if err != nil {
 			t.Fatal(err)
 		}
-		rf, err := build(false).Evaluate(NewContext(), opt)
+		_, rf, err := build(false).evaluateRows(NewContext(), opt)
 		if err != nil {
 			t.Fatal(err)
 		}

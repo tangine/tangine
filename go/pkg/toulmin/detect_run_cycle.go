@@ -29,6 +29,9 @@ func detectRunCycle(root *Graph) error {
 				return err
 			}
 		}
+		if p := g.plan(); p.static != nil && p.err != nil {
+			return p.err
+		}
 		state[g] = 2
 		return nil
 	}

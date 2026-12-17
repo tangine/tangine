@@ -1,5 +1,7 @@
 from __future__ import annotations
 import time
+import math
+from dataclasses import replace
 from typing import Any
 
 from toulmin.context import _snapshot
@@ -72,7 +74,7 @@ class Graph:
         if err is not None:
             raise RuntimeError(f"toulmin: {err}")
         opt = _resolve_option(option)
-        opt = EvalOption(method=opt.method, trace=False, duration=False)  # 강제 off
+        opt = replace(opt, trace=False, duration=False)  # 강제 off
         return self._run_depth(ctx, opt, 0)
 
     def _run_depth(self, ctx: Context, opt: EvalOption, depth: int) -> RunResult:
@@ -153,7 +155,7 @@ class Graph:
 
         # Cycle detection
         cycle_err = detect_cycle(edges)
-        if cycle_err:
+        if cycle_err and opt.method != EvalMethod.RECURSIVE:
             raise RuntimeError(cycle_err)
 
         # 배제 간선: target → 배제자 목록. 순회에 들어가지 않으며 순환은 작성 오류
@@ -172,6 +174,17 @@ class Graph:
             for a in attackers:
                 attacker_set.add(a)
 
+        cycles = _components(edges, fn_map) if cycle_err else {}
+        if cycles:
+            for name in cycles:
+                if str_map[name] == Strength.DEFEATER or self.roles.get(name) == "except":
+                    raise RuntimeError(f"exception in defeat cycle at {name}")
+            # Only a component attacking another component is internal.
+            internal = {cycles[a] for t, attackers in edges.items() for a in attackers
+                        if a in cycles and cycles[a] is not cycles.get(t)}
+            attacker_set.difference_update(k for k, c in cycles.items() if c not in internal)
+        alpha, exponent = opt.alpha or 1.0, opt.n or 1.0
+
         # Eval state
         ran: set[str] = set()
         active: dict[str, bool] = {}          # 파생값: rule_verdict > -1
@@ -180,7 +193,6 @@ class Graph:
         evidence: dict[str, Any] = {}
         verdict_cache: dict[str, float] = {}
         trace_entries: list[TraceEntry] = []
-        err: list[Exception | None] = [None]  # mutable container for closure
 
         def is_warrant(name: str) -> bool:
             s = str_map.get(name, Strength.DEFEASIBLE)
@@ -202,21 +214,18 @@ class Graph:
                 or self.roles.get(id) == "except"
             )
 
-        def call_rule(id: str) -> bool:
-            """규칙 함수를 실행해 결과를 기록한다. 오류면 err를 세우고 False."""
+        def call_rule(id: str) -> None:
             try:
                 raw_v, ev = fn_map[id](ctx, specs_map.get(id, Specs()))
                 v = to_verdict(raw_v)
             except Exception as e:
-                err[0] = RuntimeError(f'rule "{id}": {e}')
-                return False
+                raise RuntimeError(f'rule "{id}": {e}') from e
             rule_verdict[id] = v
             active[id] = v > -1.0
             evidence[id] = ev
-            return True
 
         def combine(id: str, eval_fn: Any) -> float:
-            # a = (v+1)/2, S = Σ_반박 F·(v_j+1)/2,
+            # a = (v+1)/2, S = Σ_반박 F·((v_j+1)/2)^n / alpha,
             # a_eff = a · Π_예외 (1 − F·(v_j+1)/2), raw = q·a_eff/(1+S)
             a = (rule_verdict[id] + 1.0) / 2.0
             total = 0.0
@@ -225,61 +234,69 @@ class Graph:
                 fs = forces.get(id, [])
                 for i, aid in enumerate(edges.get(id, [])):
                     f = fs[i] if i < len(fs) else 1.0
-                    x = f * (eval_fn(aid) + 1.0) / 2.0
+                    h = (eval_fn(aid) + 1.0) / 2.0
                     if is_except_attacker(aid):
-                        gate *= 1.0 - x
+                        gate *= 1.0 - f * h
                     else:
-                        total += x
+                        total += f * (h if exponent == 1 else h ** exponent)
             a_eff = a * gate
             applicability[id] = a_eff
             q = qual_map.get(id, 1.0)
-            v = 2.0 * (q * a_eff / (1.0 + total)) - 1.0
+            v = 2.0 * (q * a_eff / (1.0 + total / alpha)) - 1.0
             verdict_cache[id] = v
             return v
 
-        def calc(id: str) -> float:
-            if err[0]:
-                return -1.0
-            cached = verdict_cache.get(id)
-            if cached is not None:
-                return cached
-            if fn_map.get(id) is None:
-                return -1.0
-            if id not in ran:
-                ran.add(id)
-                if not call_rule(id):
-                    return -1.0
-            if not active.get(id):
-                return -1.0  # 해당 없음: 공격자 평가를 건너뜀(지연 평가)
-            return combine(id, calc)
-
-        def calc_trace(id: str, with_duration: bool) -> float:
-            if err[0]:
-                return -1.0
-            cached = verdict_cache.get(id)
-            if cached is not None:
-                return cached
-            if fn_map.get(id) is None:
-                return -1.0
-            if id not in ran:
-                ran.add(id)
-                start = time.perf_counter() if with_duration else 0.0
-                if not call_rule(id):
-                    return -1.0
-                elapsed = time.perf_counter() - start if with_duration else None
+        def bind(name: str, trace: bool) -> None:
+            if name in ran:
+                return
+            ran.add(name)
+            start = time.perf_counter() if trace and opt.duration else 0.0
+            call_rule(name)
+            if trace:
+                elapsed = time.perf_counter() - start if opt.duration else None
+                role = infer_role(name)
                 trace_entries.append(TraceEntry(
-                    name=id,
-                    role=infer_role(id),
-                    activated=active.get(id, False),
-                    rule_verdict=rule_verdict[id],
-                    qualifier=qual_map.get(id, 1.0),
-                    evidence=evidence.get(id),
-                    specs=specs_map.get(id, []),
-                    duration=elapsed,
+                    name=name, role=self.roles.get(name, role) if cycles else role,
+                    activated=active[name], rule_verdict=rule_verdict[name],
+                    qualifier=qual_map[name], evidence=evidence[name],
+                    specs=specs_map[name], duration=elapsed,
                 ))
-            if not active.get(id):
-                return -1.0  # 해당 없음: 공격자 평가를 건너뜀(지연 평가)
-            return combine(id, lambda aid: calc_trace(aid, with_duration))
+
+        def solve(group: tuple[str, ...], trace: bool) -> None:
+            # Each pass reads the previous synchronous snapshot. The initial
+            # verdict -1 makes the first pass ignore all internal attacks.
+            prev = dict.fromkeys(group, -1.0)
+            for name in group:
+                bind(name, trace)
+            external = {
+                a: calc(a, trace) for name in group
+                if active[name] and str_map[name] != Strength.STRICT
+                for a in edges[name] if a not in prev
+            }
+
+            def read(a: str) -> float:
+                return prev[a] if a in prev else external[a]
+
+            for _ in range(4096):
+                for name in group:
+                    verdict_cache[name] = combine(name, read) if active[name] else -1.0
+                if max(abs(verdict_cache[k] - prev[k]) for k in group) <= 1e-12:
+                    return
+                prev.update((k, verdict_cache[k]) for k in group)
+            raise RuntimeError(f"rebuttal cycle at {group[0]} did not converge in 4096 rounds")
+
+        def calc(id: str, trace: bool = False) -> float:
+            if id in verdict_cache:
+                return verdict_cache[id]
+            if id in cycles:
+                solve(cycles[id], trace)
+                return verdict_cache[id]
+            if fn_map.get(id) is None:
+                return -1.0
+            bind(id, trace)
+            if not active[id]:
+                return -1.0
+            return combine(id, lambda aid: calc(aid, trace))
 
         def resolve_supersedes() -> set[str]:
             # 보고 전용: 배제자 중 하나라도 a_eff > 0이면 target을 배제한다.
@@ -304,7 +321,6 @@ class Graph:
             evidence.clear()
             verdict_cache.clear()
             trace_entries.clear()
-            err[0] = None
 
         # Main evaluation loop
         results: list[EvalResult] = []
@@ -313,12 +329,7 @@ class Graph:
                 continue
             if opt.trace:
                 reset()
-            verdict = (
-                calc_trace(r.name, opt.duration) if opt.trace
-                else calc(r.name)
-            )
-            if err[0]:
-                raise err[0]
+            verdict = calc(r.name, opt.trace)
             if not active.get(r.name):
                 continue
             result = EvalResult(
@@ -329,12 +340,11 @@ class Graph:
             )
             if opt.trace:
                 excluded = resolve_supersedes()
-                if err[0]:
-                    raise err[0]
                 result.trace = [
                     TraceEntry(
                         name=short_name(t.name),
                         role=t.role,
+                        verdict=verdict_cache.get(t.name, 0.0) if cycles else 0.0,
                         activated=t.activated,
                         rule_verdict=t.rule_verdict,
                         qualifier=t.qualifier,
@@ -351,18 +361,52 @@ class Graph:
             for r in self.rules:
                 if r.name not in ran:
                     calc(r.name)  # 미도달 노드까지 평가
-            if err[0]:
-                raise err[0]
 
         excluded = resolve_supersedes() if full else set()
-        if err[0]:
-            raise err[0]
         return results, active, verdict_cache, evidence, rule_verdict, excluded
 
 
 def _resolve_option(opt: EvalOption | None) -> EvalOption:
     if opt is None:
         return EvalOption()
+    if opt.method not in (EvalMethod.MATRIX, EvalMethod.RECURSIVE):
+        raise ValueError(f"unsupported evaluation method {opt.method}")
+    if any(not math.isfinite(x) or x < 0 for x in (opt.alpha, opt.n)):
+        raise ValueError("alpha and n must be finite and positive or zero for defaults")
     if opt.duration:
-        opt = EvalOption(method=opt.method, trace=True, duration=True)
+        opt = replace(opt, trace=True)
     return opt
+
+
+def _components(edges: dict[str, list[str]], nodes: dict[str, Any]) -> dict[str, tuple[str, ...]]:
+    # Tarjan SCCs. A singleton needs the solver only for a self-attack.
+    index: dict[str, int] = {}
+    low: dict[str, int] = {}
+    stack: list[str] = []
+    pending: set[str] = set()
+    cycles: dict[str, tuple[str, ...]] = {}
+
+    def visit(v: str) -> None:
+        index[v] = low[v] = len(index)
+        stack.append(v)
+        pending.add(v)
+        for w in edges.get(v, []):
+            if w not in index:
+                visit(w)
+                low[v] = min(low[v], low[w])
+            elif w in pending:
+                low[v] = min(low[v], index[w])
+        if low[v] != index[v]:
+            return
+        members = []
+        while v in pending:
+            w = stack.pop()
+            pending.remove(w)
+            members.append(w)
+        if len(members) > 1 or v in edges.get(v, []):
+            cycles.update(dict.fromkeys(members, tuple(members)))
+
+    for name in nodes:
+        if name not in index:
+            visit(name)
+    return cycles

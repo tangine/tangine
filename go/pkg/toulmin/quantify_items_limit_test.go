@@ -24,13 +24,13 @@ func TestStreamLimits(t *testing.T) {
 		return nil
 	}
 	ctx.Set("xs", stream)
-	if _, err := g.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "65536 judgments") || count != 65537 {
+	if _, _, err := g.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "65536 judgments") || count != 65537 {
 		t.Fatal(err, count)
 	}
 	count = 0
 	ev = strings.Repeat("x", 1<<20)
 	ctx.Set("xs", stream)
-	if _, err := g.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "16 MiB") || count != 16 {
+	if _, _, err := g.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "16 MiB") || count != 16 {
 		t.Fatal(err, count)
 	}
 }

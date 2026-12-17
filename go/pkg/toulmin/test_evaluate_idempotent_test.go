@@ -8,14 +8,14 @@ import (
 
 func TestEvaluateIdempotent(t *testing.T) {
 	g := NewGraph("test")
-	g.Rule(WarrantA)
-	g.Counter(RebuttalB)
+	w := g.Rule(WarrantA)
+	g.Counter(RebuttalB).Attacks(w)
 
-	r1, err1 := g.Evaluate(NewContext())
+	_, r1, err1 := g.evaluateRows(NewContext())
 	if err1 != nil {
 		t.Fatalf("first evaluate error: %v", err1)
 	}
-	r2, err2 := g.Evaluate(NewContext())
+	_, r2, err2 := g.evaluateRows(NewContext())
 	if err2 != nil {
 		t.Fatalf("second evaluate error: %v", err2)
 	}

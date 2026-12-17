@@ -6,8 +6,9 @@ import "testing"
 
 func TestLevelEvaluateTracePath(t *testing.T) {
 	g := NewGraph("level-eval")
-	g.Counter(lvlCounter)
-	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	w := g.Rule(WarrantA)
+	g.Counter(lvlCounter).Attacks(w)
+	_, results, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatalf("Evaluate error: %v", err)
 	}

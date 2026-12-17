@@ -6,7 +6,11 @@ package toulmin
 func (c *MapContext) Get(key string) (any, bool) {
 	if key == "judgments" {
 		values := map[string]any{}
-		c.judgments.Range(func(k, v any) bool { values[k.(string)] = judgmentRecord(v.([]EvalResult)); return true })
+		c.judgments.Range(func(k, v any) bool {
+			record := v.(map[string]any)
+			values[k.(string)] = judgmentRecord(record["verdict"].(float64), record["results"].([]EvalResult))
+			return true
+		})
 		if len(values) == 0 {
 			return nil, false
 		}

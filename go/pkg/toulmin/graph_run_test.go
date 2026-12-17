@@ -30,12 +30,12 @@ func TestGraphRun(t *testing.T) {
 		{"ResolveOptionError", func(t *testing.T) {
 			g := NewGraph("test")
 			g.Rule(WarrantA)
-			_, _, err := g.Run(NewContext(), EvalOption{Method: Recursive})
+			_, _, err := g.Run(NewContext(), EvalOption{Method: EvalMethod(99)})
 			if err == nil {
-				t.Fatal("expected resolveOption error for Recursive method")
+				t.Fatal("expected resolveOption error for unknown method")
 			}
-			if !strings.Contains(err.Error(), "not yet implemented") {
-				t.Errorf("expected not yet implemented error, got %v", err)
+			if !strings.Contains(err.Error(), "unsupported evaluation method") {
+				t.Errorf("expected unsupported evaluation method error, got %v", err)
 			}
 		}},
 		{"Success", func(t *testing.T) {

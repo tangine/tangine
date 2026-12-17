@@ -13,6 +13,7 @@ func checkVIPSupersede(t *testing.T, wire func(g *Graph, vip *Rule), vipVerdict,
 	general := g.Rule(generalDiscount)
 	vip := g.Rule(vipDiscount)
 	vip.Supersedes(general)
+	general.Attacks(vip, 0)
 	wire(g, vip)
 
 	results, tr, err := g.Run(NewContext())
@@ -34,11 +35,11 @@ func checkVIPSupersede(t *testing.T, wire func(g *Graph, vip *Rule), vipVerdict,
 		t.Fatalf("vipDiscount a_eff = %v, want %v", got, vipAEff)
 	}
 
-	traced, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	_, traced, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatalf("Evaluate: %v", err)
 	}
-	if ex, ok := excludedIn(traced, "generalDiscount", "generalDiscount"); !ok || ex != wantExcluded {
+	if ex, ok := excludedIn(traced, "vipDiscount", "generalDiscount"); !ok || ex != wantExcluded {
 		t.Fatalf("Evaluate trace: generalDiscount Excluded = %v (ok=%v), want %v", ex, ok, wantExcluded)
 	}
 }

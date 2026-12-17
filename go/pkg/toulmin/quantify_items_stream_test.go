@@ -29,12 +29,12 @@ func TestStreamQuantifiers(t *testing.T) {
 	compare := func(g *Graph) {
 		t.Helper()
 		ctx.Set("xs", rows)
-		want, err := g.Evaluate(ctx, EvalOption{Trace: true})
+		_, want, err := g.evaluateRows(ctx, EvalOption{Trace: true})
 		if err != nil {
 			t.Fatal(err)
 		}
 		ctx.Set("xs", stream)
-		got, err := g.Evaluate(ctx, EvalOption{Trace: true})
+		_, got, err := g.evaluateRows(ctx, EvalOption{Trace: true})
 		if err != nil || !reflect.DeepEqual(got, want) {
 			t.Fatalf("got %+v %v want %+v", got, err, want)
 		}
@@ -49,13 +49,13 @@ func TestStreamQuantifiers(t *testing.T) {
 	compare(anyGraph)
 	rows = append(rows, 2)
 	ctx.Set("xs", stream)
-	if _, err := anyGraph.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "xs[3]") {
+	if _, _, err := anyGraph.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "xs[3]") {
 		t.Fatal(err)
 	}
 	rows = rows[:3]
 	sourceErr = errors.New("read failure")
 	ctx.Set("xs", stream)
-	if _, err := all.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "read failure") {
+	if _, _, err := all.Evaluate(ctx); err == nil || !strings.Contains(err.Error(), "read failure") {
 		t.Fatal(err)
 	}
 }

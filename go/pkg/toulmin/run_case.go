@@ -11,9 +11,17 @@ func runCase(t *testing.T, g *Graph, tc TestCase) {
 	if ctx == nil {
 		ctx = NewContext()
 	}
-	results, err := g.Evaluate(ctx, tc.Option)
+	opt := tc.Option
+	opt.Trace = true
+	_, results, err := g.evaluateRows(ctx, opt)
 	if err != nil {
 		t.Fatalf("evaluate error: %v", err)
+	}
+	if len(results) == 1 && len(results[0].Trace) > 0 && !results[0].Trace[0].Activated {
+		results = nil
+	}
+	if !tc.Option.Trace && !tc.Option.Duration && len(results) == 1 {
+		results[0].Trace = nil
 	}
 	if err := tc.Expect(results); err != nil {
 		t.Errorf("%v", err)

@@ -18,6 +18,7 @@ void toulmin__eval_state_free(toulmin_eval_state *es) {
     free(es->forces);
     free(es->n_attackers);
     free(es->is_attacker);
+    free(es->cycles);
     free(es->ran);
     free(es->active);
     free(es->has_verdict);

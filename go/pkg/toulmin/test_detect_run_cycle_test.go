@@ -20,8 +20,8 @@ func TestDetectRunCycle(t *testing.T) {
 	child := NewGraph("child")
 	child.Rule(f1)
 	acyclic := NewGraph("acyclic")
-	acyclic.Rule(f1) // no RunGraph -> continue branch
-	acyclic.Rule(f2).Run(child)
+	root := acyclic.Rule(f1) // no RunGraph -> continue branch
+	acyclic.Rule(f2).Run(child).Attacks(root, 0.5)
 
 	// self-loop: root → root.
 	selfLoop := NewGraph("self")
@@ -38,8 +38,8 @@ func TestDetectRunCycle(t *testing.T) {
 	shared := NewGraph("shared")
 	shared.Rule(f1)
 	diamond := NewGraph("diamond")
-	diamond.Rule(f1).Run(shared)
-	diamond.Rule(f2).Run(shared)
+	diamondRoot := diamond.Rule(f1).Run(shared)
+	diamond.Rule(f2).Run(shared).Attacks(diamondRoot, 0.5)
 
 	cases := []struct {
 		name      string

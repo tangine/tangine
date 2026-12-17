@@ -28,7 +28,7 @@ func TestGraphEvaluateInternal(t *testing.T) {
 		{"WarrantsOnlyAndInactiveSkipped", func(t *testing.T) {
 			g := NewGraph("w")
 			w := g.Rule(ok)
-			g.Rule(func(ctx Context, backing Backing) (float64, any) { return -1, nil }) // inactive warrant (bool rule)
+			g.Rule(func(ctx Context, backing Backing) (float64, any) { return -1, nil }).Attacks(w)
 			g.Counter(off).Attacks(w)
 			res, ec, err := g.evaluate(NewContext(), EvalOption{Trace: true}, false)
 			if err != nil || ec == nil {
@@ -49,7 +49,9 @@ func TestGraphEvaluateInternal(t *testing.T) {
 			// W is evaluated first; its trace pass forces the superseder S, which panics.
 			g := NewGraph("s")
 			w := g.Rule(ok)
-			g.Rule(boom).Supersedes(w)
+			sup := g.Rule(boom)
+			sup.Supersedes(w)
+			sup.Attacks(w)
 			if _, _, err := g.evaluate(NewContext(), EvalOption{Trace: true}, false); err == nil || !strings.Contains(err.Error(), "boom") {
 				t.Fatalf("expected superseder panic error, got %v", err)
 			}

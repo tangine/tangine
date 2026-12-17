@@ -10,7 +10,7 @@ func TestRunNoHandler(t *testing.T) {
 	r := g.Counter(RebuttalB)
 	r.Attacks(w)
 
-	evalResults, err1 := g.Evaluate(NewContext())
+	_, evalResults, err1 := g.evaluateRows(NewContext())
 	if err1 != nil {
 		t.Fatalf("evaluate error: %v", err1)
 	}

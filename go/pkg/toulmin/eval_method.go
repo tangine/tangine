@@ -8,6 +8,6 @@ type EvalMethod int
 const (
 	// Matrix uses lazy recursive h-Categoriser for verdict computation (default).
 	Matrix EvalMethod = iota
-	// Recursive is not yet implemented.
+	// Recursive allows fixed-point evaluation of rebuttal cycles.
 	Recursive
 )

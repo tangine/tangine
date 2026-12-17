@@ -14,9 +14,9 @@ func TestRunOrder(t *testing.T) {
 		}
 	}
 	g := NewGraph("order")
-	g.Rule(authenticate).RunOn(rec("authenticate"))
-	g.Rule(WarrantA).RunOn(rec("WarrantA"))
-	g.Rule(RebuttalB).RunOn(rec("RebuttalB"))
+	w := g.Rule(authenticate).RunOn(rec("authenticate"))
+	g.Rule(WarrantA).RunOn(rec("WarrantA")).Attacks(w, 0.25)
+	g.Rule(RebuttalB).RunOn(rec("RebuttalB")).Attacks(w, 0.25)
 
 	ctx := NewContext()
 	ctx.Set("authenticated", true)

@@ -78,7 +78,7 @@ exempt  := g.Except(isInternalIP)
 blocked.Attacks(auth)
 exempt.Attacks(blocked)
 
-results, _ := g.Evaluate(ctx)
+verdict, evidence, err := g.Evaluate(ctx)
 ```
 
 ### C
@@ -239,6 +239,21 @@ expunged.Attacks(criminal)  // expungement neutralizes criminal record
 **Supersedes is a crisp override.** `Attacks` weighs into the h-Categoriser; `winner.Supersedes(loser)` doesn't. While `winner`'s applicability `a_eff > 0`, `loser` is dropped from the tally outright — marked `Excluded` in the trace, never traversed — instead of merely having its verdict lowered. Use it when one rule must flatly take precedence over another rather than weigh against it.
 
 `a_eff` is `winner`'s own `(v+1)/2` after its `Except` gates (see below); `Counter` rebuttals do not count, and a `Strict` winner keeps `(v+1)/2`. Any positive `a_eff`, even 0.3, excludes the whole loser. Example: a VIP discount supersedes the general discount. If a "suspended VIP" exception fully gates the VIP discount, the general discount is no longer excluded, so the customer still gets it; an exception with force 0.5 or a rebuttal against the VIP discount keeps the exclusion. An excluded rule keeps its own power to exclude (`X > Y > Z`: `Z` stays excluded even though `Y` is). Available in all four ports (`supersedes` in TS/Python, `toulmin_rule_supersedes` in C).
+
+### Rebuttal cycles and normalization
+
+The default mode rejects cycles. Select Recursive at evaluation time to allow self-attacks and mutual rebuttals. Each cyclic strongly connected component updates synchronously from the preceding round. A component attacking no other component returns its active members in registration order. Other cycles contribute to downstream verdicts.
+
+Both modes accept Alpha and N. Each defaults to 1 when omitted or zero. Negative and nonfinite values are invalid. The rebuttal sum uses the attacker's strength after its own attackers have been accounted for.
+
+```
+h_j = (verdict_j + 1) / 2
+S   = (Σ F_ji · h_j^N) / Alpha
+```
+
+Increasing Alpha reduces sensitivity to rebuttals. Increasing N attenuates partial rebuttals. Neither affects exception gates. Internal attack strengths start at zero. The maximum absolute verdict change must reach 1e-12 or less within 4,096 rounds or evaluation fails. Exception cycles, supersede cycles and execution cycles remain invalid.
+
+In the shared test, rules A and B return 1 and 0.4. A attacks B with force 0.7 and B attacks A with force 0.3. Exception E returns 0 and attacks A with force 0.25. With Alpha 1.5 and N 2, applicability is 0.875 for A and 0.7 for B. Their verdicts are 0.65684948704 and 0.06039114986.
 
 ### Verdict
 

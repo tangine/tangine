@@ -26,12 +26,14 @@ func TestGraphEvaluateAttackForce(t *testing.T) {
 		opt := EvalOption{Trace: i%2 == 1}
 		g := NewGraph("force")
 		w := g.Rule(WarrantA)
-		a := g.Counter(RebuttalB)
+		var a *Rule
 		if c.except {
 			a = g.Except(DefeaterC)
+		} else {
+			a = g.Counter(RebuttalB)
 		}
 		a.Attacks(w, c.force)
-		res, err := g.Evaluate(NewContext(), opt)
+		_, res, err := g.evaluateRows(NewContext(), opt)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

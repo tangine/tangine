@@ -10,7 +10,7 @@ func TestMultipleWith(t *testing.T) {
 	fn := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 	g := NewGraph("test")
 	g.Rule(fn).With(&testSpec{Value: "a"}).With(&testSpec{Value: "b"})
-	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	_, results, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatal(err)
 	}

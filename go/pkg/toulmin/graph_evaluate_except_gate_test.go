@@ -37,7 +37,7 @@ func TestGraphEvaluateExceptGate(t *testing.T) {
 		{"InactiveExcept", -1.0, true, 1.0, 1.0, "inactive exception leaves the gate at 1"},
 	}
 	for _, c := range cases {
-		res, err := build(c.v, c.except, 3).Evaluate(NewContext())
+		_, res, err := build(c.v, c.except, 3).evaluateRows(NewContext())
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

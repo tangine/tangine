@@ -6,6 +6,7 @@ import "sync/atomic"
 
 // Graph accumulates rules and defeat edges for graph construction and evaluation.
 type Graph struct {
+	wiringErr  error
 	name       string
 	rules      []RuleMeta
 	roles      map[string]string

@@ -19,11 +19,11 @@ func runEvaluate(cmd *cobra.Command, args []string) error {
 		With(&demoSpec{Value: "test files conventionally group multiple test funcs"}).
 		Attacks(warrant)
 	ctx := toulmin.NewContext()
-	results, err := g.Evaluate(ctx)
+	verdict, evidence, err := g.Evaluate(ctx)
 	if err != nil {
 		return err
 	}
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
-	return enc.Encode(results)
+	return enc.Encode(map[string]any{"verdict": verdict, "evidence": evidence})
 }

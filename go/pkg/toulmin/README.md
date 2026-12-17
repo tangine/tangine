@@ -37,7 +37,8 @@ engine cannot detect this, because 0 is a legal value; you must watch for it you
 | `rule.Supersedes(target)` | rule_supersedes.go | Declare supersede edge: when this rule's applicability `a_eff > 0` (Except gates count, Counter rebuttals do not), target is crisply excluded from the tally (sets `TraceEntry.Excluded`); never enters the h-Categoriser traversal |
 | `rule.With(spec)` | rule_with.go | Attach a Spec to the rule (additive, supports chaining) |
 | `rule.Level(l)` | rule_level.go | Set the crisp reporting `Level` (`Unset`/`Fail`/`Review`); the explicit value (including `Unset`) overrides the role-based default (method on `*Rule`, chains) |
-| `g.Evaluate(ctx, opt ...EvalOption)` | graph_evaluate.go | Run evaluation, return verdicts (ctx is Context, opt controls Trace/Duration) |
+| `g.Evaluate(ctx, opt ...EvalOption)` | graph_evaluate.go | Return one verdict, its evidence, and an error |
+| `g.EvaluateTrace(ctx, opt ...EvalOption)` | graph_evaluate_trace.go | Also return the trace before the error |
 | `g.Run(ctx, opt ...EvalOption)` | graph_run.go | Pre-evaluate (full pass), fire each Active node's `RunOn` handler with the whole-graph `Trace`, and Run any Active node's sub-graph; returns `([]EvalResult, Trace, error)` |
 | `rule.RunOn(h)` | rule_run_on.go | Register the handler fired when this node is Active (rule `v > -1` && verdict > 0) |
 | `rule.Run(g)` | rule_run.go | Declare execution edge: when this node is Active, Run sub-graph `g` (graph-of-graphs; panics on nil) |

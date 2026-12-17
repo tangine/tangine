@@ -93,7 +93,15 @@ A return value that is neither a number nor a boolean (`undefined`) is an error,
 | context | `newContext()` |
 | expectations | `verdictAbove(v)`, `verdictAtMost(v)`, `verdictBetween(lo, hi)`, `noResult` |
 
-`EvalOption` takes `method`, `trace` and `duration`. A `NodeHandler` is `(self: TraceEntry, t: Trace) => void`; `t` exposes `all()`, `get(name)` and `ctx()`.
+`EvalOption` takes `method`, `alpha`, `n`, `trace` and `duration`. A `NodeHandler` is `(self: TraceEntry, t: Trace) => void`; `t` exposes `all()`, `get(name)` and `ctx()`.
+
+### Rebuttal cycles
+
+The default `EvalMethod.Matrix` requires a DAG. Pass `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }` to `evaluate` or `run` to allow self-attacks and mutual rebuttals. A cycle attacking another component supplies internal evidence. Otherwise its active members appear in registration order.
+
+Both modes compute the rebuttal sum as `Σ(force × ((verdict + 1) / 2)^n) / alpha`. Each option defaults to 1 when omitted or zero. Negative and nonfinite values are invalid. Exception gates are unaffected.
+
+Internal attack scores start at zero. Each cyclic component updates synchronously until the maximum absolute verdict change reaches 1e-12 or less. Failure to converge within 4,096 rounds throws before that graph dispatches handlers. Cycles involving exceptions, supersede cycles and execution cycles remain invalid.
 
 There is no table-driven test runner: `TestCase` and the expectation helpers are exported, and the loop over the cases is yours to write.
 

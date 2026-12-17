@@ -15,6 +15,8 @@ func TestRunSupersedesChain(t *testing.T) {
 		x := g.Rule(WarrantA)
 		x.Supersedes(y)
 		y.Supersedes(z)
+		x.Attacks(z)
+		y.Attacks(z)
 		if gateX {
 			g.Except(suspendedVIP).Attacks(x)
 		}

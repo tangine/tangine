@@ -1,20 +1,22 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestRecursiveRejected — tests that Recursive eval method returns not-yet-implemented error
+//ff:what TestRecursiveRejected — cycles through exception gates and priorities remain invalid
 package toulmin
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
 func TestRecursiveRejected(t *testing.T) {
-	g := NewGraph("test")
-	g.Rule(WarrantA)
-	_, err := g.Evaluate(NewContext(), EvalOption{Method: Recursive})
-	if err == nil {
-		t.Fatal("expected error for Recursive method")
+	g := NewGraph("blocked")
+	a, b := g.Rule(WarrantA), g.Except(RebuttalB)
+	a.Attacks(b)
+	b.Attacks(a)
+	if _, _, err := g.Evaluate(NewContext(), EvalOption{Method: Recursive}); err == nil {
+		t.Fatal("exception cycle accepted")
 	}
-	if !strings.Contains(err.Error(), "not yet implemented") {
-		t.Errorf("expected 'not yet implemented' in error, got: %v", err)
+	g = NewGraph("priority")
+	a, b = g.Rule(WarrantA), g.Rule(RebuttalB)
+	a.Supersedes(b)
+	b.Supersedes(a)
+	if _, _, err := g.Evaluate(NewContext(), EvalOption{Method: Recursive}); err == nil {
+		t.Fatal("priority cycle accepted")
 	}
 }

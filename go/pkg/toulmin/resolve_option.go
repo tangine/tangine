@@ -2,7 +2,10 @@
 //ff:what resolveOption — resolves EvalOption from variadic args with defaults
 package toulmin
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // resolveOption returns the first option or a zero-value default.
 // Duration implies Trace.
@@ -12,8 +15,11 @@ func resolveOption(opts []EvalOption) (EvalOption, error) {
 		return EvalOption{}, nil
 	}
 	opt := opts[0]
-	if opt.Method == Recursive {
-		return EvalOption{}, fmt.Errorf("toulmin: EvalMethod Recursive is not yet implemented")
+	if opt.Method != Matrix && opt.Method != Recursive {
+		return EvalOption{}, fmt.Errorf("toulmin: unsupported evaluation method %d", opt.Method)
+	}
+	if !(opt.Alpha >= 0 && opt.Alpha < math.Inf(1)) || !(opt.N >= 0 && opt.N < math.Inf(1)) {
+		return EvalOption{}, fmt.Errorf("toulmin: Alpha and N must be finite and positive or zero for defaults")
 	}
 	if opt.Duration {
 		opt.Trace = true

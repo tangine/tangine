@@ -23,7 +23,7 @@ func TestDiamondDAG(t *testing.T) {
 	defeater.Attacks(rebuttal1)
 	defeater.Attacks(rebuttal2)
 
-	results, err := g.Evaluate(NewContext())
+	_, results, err := g.evaluateRows(NewContext())
 	if err != nil {
 		t.Fatal(err)
 	}

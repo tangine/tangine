@@ -148,3 +148,154 @@ fn test_evaluate_idempotent() {
     let r2 = g.evaluate(&ctx(), None).unwrap();
     assert_eq!(r1[0].verdict, r2[0].verdict);
 }
+
+use toulmin::{EvalMethod, EvalOption};
+
+fn recursive() -> EvalOption {
+    EvalOption {
+        method: EvalMethod::Recursive,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn go_weighted_cycle_parity() {
+    let g = Graph::new("weighted");
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((1.0, None)))
+        .unwrap();
+    let b = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.4, None)))
+        .unwrap();
+    let e = g
+        .except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.0, None)))
+        .unwrap();
+    a.attacks_with_force(&b, 0.7).unwrap();
+    b.attacks_with_force(&a, 0.3).unwrap();
+    e.attacks_with_force(&a, 0.25).unwrap();
+    let opt = EvalOption {
+        alpha: 1.5,
+        n: 2.,
+        trace: true,
+        ..recursive()
+    };
+    let r = g.evaluate(&ctx(), Some(&opt)).unwrap();
+    assert_eq!(r.len(), 2);
+    let run = g.run(&ctx(), Some(&opt)).unwrap();
+    for (i, (want, app)) in [(0.6568494870400758, 0.875), (0.0603911498607137, 0.7)]
+        .into_iter()
+        .enumerate()
+    {
+        assert!((r[i].verdict - want).abs() < 1e-11);
+        assert_eq!(r[i].applicability, app);
+        assert_eq!(run.results[i].verdict, r[i].verdict);
+        assert_eq!(r[i].trace.len(), 3);
+        assert!(r[i].trace.iter().any(|t| (t.verdict - want).abs() < 1e-11));
+    }
+    assert!(g.evaluate(&ctx(), None).is_err());
+}
+
+#[test]
+fn terminal_and_nested_rebuttals() {
+    let g = Graph::new("cycle");
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    let b = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    a.attacks(&b).unwrap();
+    b.attacks(&a).unwrap();
+    let r = g.evaluate(&ctx(), Some(&recursive())).unwrap();
+    let want = 5f64.sqrt() - 2.;
+    assert_eq!(r.len(), 2);
+    assert!(r.iter().all(|x| (x.verdict - want).abs() < 1e-11));
+    let c = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    a.attacks_with_force(&c, 0.5).unwrap();
+    let nested = g.evaluate(&ctx(), Some(&recursive())).unwrap();
+    assert_eq!(nested.len(), 1);
+    assert!((nested[0].verdict - (2. / (1. + 0.25 * (want + 1.)) - 1.)).abs() < 1e-11);
+}
+
+#[test]
+fn recursive_guardrails() {
+    let g = Graph::new("self");
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    a.attacks(&a).unwrap();
+    let opt = EvalOption {
+        alpha: 2.,
+        n: 2.,
+        ..recursive()
+    };
+    let h = (g.evaluate(&ctx(), Some(&opt)).unwrap()[0].verdict + 1.) / 2.;
+    assert!((h - 1. / (1. + h * h / 2.)).abs() < 1e-11);
+    let err = g
+        .run(
+            &ctx(),
+            Some(&EvalOption {
+                n: 5.,
+                ..recursive()
+            }),
+        )
+        .err()
+        .unwrap();
+    assert!(err.to_string().contains("did not converge"));
+    let e = g
+        .except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    e.attacks(&a).unwrap();
+    a.attacks(&e).unwrap();
+    assert_eq!(
+        g.evaluate(&ctx(), Some(&opt)).err().unwrap().kind(),
+        ErrorKind::Cycle
+    );
+}
+
+#[test]
+fn dag_normalization_and_validation() {
+    let g = Graph::new("dag");
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    g.counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0., None)))
+        .unwrap()
+        .attacks_with_force(&a, 0.5)
+        .unwrap();
+    g.except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap()
+        .attacks_with_force(&a, 0.25)
+        .unwrap();
+    for method in [EvalMethod::Matrix, EvalMethod::Recursive] {
+        let opt = EvalOption {
+            alpha: 2.,
+            n: 2.,
+            method,
+            ..Default::default()
+        };
+        assert_eq!(
+            g.evaluate(&ctx(), Some(&opt)).unwrap()[0].verdict,
+            1.5 / 1.0625 - 1.
+        );
+    }
+    for v in [-1., f64::INFINITY, f64::NAN] {
+        for opt in [
+            EvalOption {
+                alpha: v,
+                ..Default::default()
+            },
+            EvalOption {
+                n: v,
+                ..recursive()
+            },
+        ] {
+            assert_eq!(
+                g.evaluate(&ctx(), Some(&opt)).err().unwrap().kind(),
+                ErrorKind::InvalidArg
+            );
+        }
+    }
+}

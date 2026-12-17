@@ -11,6 +11,8 @@ TSRC := $(wildcard tests/*.c)
 
 build: libtoulmin.a
 
+$(OBJ): include/toulmin/toulmin.h src/internal.h
+
 libtoulmin.a: $(OBJ)
 	$(AR) rcs $@ $^
 

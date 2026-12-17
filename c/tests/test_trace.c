@@ -20,7 +20,7 @@ static void test_trace_entries(void) {
     toulmin_rule *r = toulmin_graph_counter(g, tr_fn, NULL);
     ASSERT_TRUE(toulmin_rule_attacks(r, w) == TOULMIN_OK);
 
-    toulmin_eval_option opt = { TOULMIN_MATRIX, true, false };
+    toulmin_eval_option opt = { TOULMIN_MATRIX, true, false, 0, 0 };
     toulmin_results *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
     size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
@@ -61,7 +61,7 @@ static void test_trace_duration(void) {
     toulmin_context *ctx = toulmin_map_context_create();
     toulmin_graph_rule(g, tw_fn, NULL);
 
-    toulmin_eval_option opt = { TOULMIN_MATRIX, false, true };   /* duration → trace 함의 */
+    toulmin_eval_option opt = { TOULMIN_MATRIX, false, true, 0, 0 };   /* duration → trace 함의 */
     toulmin_results *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
     size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
@@ -101,7 +101,7 @@ static void test_trace_shared_evidence(void) {
     ASSERT_TRUE(toulmin_rule_attacks(r, w1) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_rule_attacks(r, w2) == TOULMIN_OK);
 
-    toulmin_eval_option opt = { TOULMIN_MATRIX, true, false };
+    toulmin_eval_option opt = { TOULMIN_MATRIX, true, false, 0, 0 };
     toulmin_results *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
     size_t n; toulmin_results_items(res, &n);

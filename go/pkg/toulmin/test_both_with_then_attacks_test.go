@@ -11,7 +11,7 @@ func TestBothWithThenAttacks(t *testing.T) {
 	r := g.Counter(RebuttalB)
 	r.With(&testSpec{Value: "b"})
 	r.Attacks(w)
-	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	_, results, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

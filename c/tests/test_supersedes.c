@@ -50,7 +50,7 @@ static void check_vip(enum vip_wire wire, double vip_verdict, double vip_a_eff, 
     toulmin_run_result_destroy(rr);
 
     toulmin_results *res = NULL;
-    toulmin_eval_option opt = { TOULMIN_MATRIX, true, false };
+    toulmin_eval_option opt = { TOULMIN_MATRIX, true, false, 0, 0 };
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
     items = toulmin_results_items(res, &nr);
     ASSERT_TRUE(nr == 2 && items[0].n_trace == 1);

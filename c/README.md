@@ -8,7 +8,7 @@ verdict는 h-Categoriser로 계산하는 연속값 `[-1, +1]`이다:
 
 ```
 a       = (v + 1) / 2                              자기 적용도 (v = 규칙 함수의 verdict)
-S       = Σ_반박  F · (v_j + 1) / 2                 반박(Counter): 분모
+S       = Σ_반박 F · ((v_j + 1) / 2)^n / alpha      반박(Counter): 분모
 a_eff   = a · Π_예외 (1 − F · (v_j + 1) / 2)        예외(Except): 곱셈 게이트
 raw     = q · a_eff / (1 + S)
 verdict = 2 × raw − 1
@@ -17,6 +17,24 @@ verdict = 2 × raw − 1
 `+1.0` 확정 · `0.0` 미결 · `-1.0` 완전 반박. 이진값이 아니며 프레임워크가 해석한다
 (예: 보안 `verdict ≤ 0` → deny). `v_j`는 공격자의 verdict, `F`는 간선 강도(기본 1),
 `q`는 Qualifier다. 자세한 내용은 아래 [등급 규칙, 예외, 공격 강도](#등급-규칙-예외-공격-강도-020)를 본다.
+
+## 순환 반박과 정규화
+
+기본값은 DAG 전용 `TOULMIN_MATRIX`다. 자기 반박과 상호 반박은 다음과 같이 선택한다.
+
+```c
+toulmin_eval_option opt = {
+    .method = TOULMIN_RECURSIVE, .alpha = 1.5, .n = 2, .trace = true
+};
+toulmin_results *results = NULL;
+toulmin_status status = toulmin_graph_evaluate(g, ctx, &opt, &results);
+```
+
+- 두 평가 방식에서 `alpha`와 `n`은 각각 유한한 양수이며 생략하거나 0으로 지정하면 1이다. 예외 게이트에는 적용하지 않는다. 그 밖의 값은 `TOULMIN_ERR_INVALID_ARG`다.
+- 순환 묶음 안에서만 내부 반박 강도를 0으로 시작해 직전 회차의 값으로 동시에 갱신한다. 외부를 공격하지 않는 묶음은 활성 구성원의 판정을 등록 순서로 반환한다. 상위 주장을 공격하는 묶음은 내부 근거로 사용한다.
+- 판정값 최대 변화가 1e-12 이하면 종료한다. 4,096회 안에 수렴하지 않거나 예외가 순환에 포함되면 `TOULMIN_ERR_CYCLE`을 반환한다. 외부 예외는 허용한다. 배제 및 실행 순환 금지는 유지한다.
+- `toulmin_graph_run`에도 같은 옵션을 전달할 수 있다. 반복 중에는 규칙을 다시 호출하지 않으며 실행 핸들러는 수렴 후에만 호출한다.
+- 옵션 구조체 크기가 변경되므로 라이브러리와 호출자를 함께 다시 빌드한다. 지정 초기화 또는 `{0}`으로 모든 필드를 초기화한다.
 
 ## 빌드
 
@@ -380,7 +398,7 @@ toulmin_status st = toulmin_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | 보상 체인, 예외 강도 0.5 | 1/3 | 1/3 | 1/3 | 1/3 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 |
 | 비활성 규칙 | 결과 없음 | 결과 없음 | 결과 없음 | 결과 없음 |
-| defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` |
+| 기본 모드의 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` |
 | run 순환 / 깊이 초과 | error | throw | raise | `TOULMIN_ERR_RUN_CYCLE` / `TOULMIN_ERR_RUN_DEPTH` |
 | Run: Active만 발화, 핸들러→하위그래프, verdict 격리 | 동일 | 동일 | 동일 | 동일 |
 

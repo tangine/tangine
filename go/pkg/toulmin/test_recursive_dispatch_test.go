@@ -1,0 +1,29 @@
+//ff:func feature=engine type=engine control=sequence
+//ff:what TestRecursiveDispatch — solve before dispatch, evaluate external gates just once
+package toulmin
+
+import (
+	"math"
+	"testing"
+)
+
+func TestRecursiveDispatch(t *testing.T) {
+	calls, fired := 0, 0
+	g := NewGraph("dispatch")
+	a := g.Rule(func(Context, Backing) (float64, any) { calls++; return 1, nil })
+	a.RunOn(func(TraceEntry, Trace) error { fired++; return nil })
+	a.Attacks(a)
+	_, _, err := g.Run(NewContext(), EvalOption{Method: Recursive, N: 5})
+	if err == nil || calls != 1 || fired != 0 {
+		t.Fatal(err, calls, fired)
+	}
+	g.Except(RebuttalB).Attacks(a, .1)
+	r, _, err := g.Run(NewContext(), EvalOption{Method: Recursive})
+	if err != nil || calls != 2 || fired != 1 || len(r) != 1 {
+		t.Fatal(err, calls, fired, r)
+	}
+	h := (r[0].Verdict + 1) / 2
+	if math.Abs(h-.9/(1+h)) > 1e-11 {
+		t.Fatal(h)
+	}
+}

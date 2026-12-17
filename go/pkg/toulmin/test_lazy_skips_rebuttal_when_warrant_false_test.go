@@ -17,12 +17,12 @@ func TestLazySkipsRebuttalWhenWarrantFalse(t *testing.T) {
 	w := g.Rule(falseWarrant)
 	r := g.Counter(trackedRebuttal)
 	r.Attacks(w)
-	results, err := g.Evaluate(NewContext())
+	v, _, err := g.Evaluate(NewContext())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(results) != 0 {
-		t.Fatalf("expected 0 results (warrant false), got %d", len(results))
+	if v != -1 {
+		t.Fatalf("expected -1, got %v", v)
 	}
 	if rebuttalCalled {
 		t.Error("rebuttal func should not be called when warrant is false")

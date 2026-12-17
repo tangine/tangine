@@ -7,7 +7,7 @@ use crate::error::{Error, ErrorKind};
 use crate::format_float::format_float;
 use crate::graph::{Edge, RuleFn};
 use crate::rule_id::short_name;
-use crate::types::{Context, EvalOption, EvalResult, Spec, Strength, TraceEntry};
+use crate::types::{Context, EvalMethod, EvalOption, EvalResult, Spec, Strength, TraceEntry};
 
 /// 평가에 필요한 그래프 상태의 사본. 규칙 함수를 부르는 동안 그래프를 빌려 두지 않으려고 만든다.
 pub(crate) struct Snapshot {
@@ -37,6 +37,9 @@ struct Engine<'a> {
     /// edges[to] = (공격자, force) 목록, 간선 선언 순서
     edges: Vec<Vec<(usize, f64)>>,
     attacker: Vec<bool>,
+    cycles: Vec<Option<Rc<[usize]>>>,
+    alpha: f64,
+    exponent: f64,
     /// target → 배제자 목록, target이 처음 나온 순서
     supersede_by: Vec<(usize, Vec<usize>)>,
 
@@ -73,10 +76,31 @@ pub(crate) fn evaluate(
 ) -> Result<Outcome, Error> {
     let n = s.names.len();
 
+    if [opt.alpha, opt.n]
+        .iter()
+        .any(|x| *x < 0.0 || !x.is_finite())
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidArg,
+            "toulmin: Alpha and N must be finite and positive or zero for defaults",
+        ));
+    }
+    let mut cycles = Vec::new();
     // 순환 검출: to → 공격자
     let (order, adj) = group(s.defeats.iter().map(|d| (d.to, d.from)), n);
     if let Some(e) = detect_cycle(&order, &adj, &s.names) {
-        return Err(Error::new(ErrorKind::Cycle, e));
+        if opt.method == EvalMethod::Matrix {
+            return Err(Error::new(ErrorKind::Cycle, e));
+        }
+        cycles = cyclic_components(&adj);
+        for (v, c) in cycles.iter().enumerate() {
+            if c.is_some() && (s.strengths[v] == Strength::Defeater || s.roles[v] == "except") {
+                return Err(Error::new(
+                    ErrorKind::Cycle,
+                    format!("toulmin: exception in defeat cycle at {:?}", s.names[v]),
+                ));
+            }
+        }
     }
 
     // 배제 간선: 순회에 들어가지 않으며 순환은 작성 오류
@@ -100,7 +124,26 @@ pub(crate) fn evaluate(
         attacker[d.from] = true;
     }
 
+    // SCC 바깥을 공격하는 구성원이 하나라도 있으면 전체를 내부 근거로 둔다.
+    if !cycles.is_empty() {
+        let mut internal = vec![false; n];
+        for d in &s.defeats {
+            if let Some(from) = &cycles[d.from] {
+                if !cycles[d.to].as_ref().is_some_and(|to| Rc::ptr_eq(from, to)) {
+                    internal[from[0]] = true;
+                }
+            }
+        }
+        for (v, c) in cycles.iter().enumerate() {
+            if let Some(ids) = c {
+                attacker[v] = internal[ids[0]];
+            }
+        }
+    }
     let e = Engine {
+        cycles,
+        alpha: if opt.alpha == 0.0 { 1.0 } else { opt.alpha },
+        exponent: if opt.n == 0.0 { 1.0 } else { opt.n },
         s,
         ctx,
         edges,
@@ -179,8 +222,21 @@ impl Engine<'_> {
         if let Some(v) = self.verdict_cache[id] {
             return v;
         }
-        let Some(f) = self.s.funcs[id].clone() else {
+        if let Some(Some(ids)) = self.cycles.get(id) {
+            return self.solve_cycle(id, ids.clone(), trace);
+        }
+        self.bind(id, trace);
+        if !self.active[id] {
             return -1.0;
+        }
+        let v = self.combine(id, trace);
+        self.verdict_cache[id] = Some(v);
+        v
+    }
+
+    fn bind(&mut self, id: usize, trace: Option<bool>) {
+        let Some(f) = self.s.funcs[id].clone() else {
+            return;
         };
         if !self.ran[id] {
             self.ran[id] = true;
@@ -189,12 +245,16 @@ impl Engine<'_> {
                 _ => None,
             };
             if !self.call_rule(id, &f) {
-                return -1.0;
+                return;
             }
             if trace.is_some() {
                 let entry = TraceEntry {
                     name: self.s.names[id].clone(),
-                    role: self.infer_role(id).to_string(),
+                    role: if self.cycles.is_empty() {
+                        self.infer_role(id).to_string()
+                    } else {
+                        self.s.roles[id].clone()
+                    },
                     activated: self.active[id],
                     rule_verdict: self.rule_verdict[id].unwrap_or(-1.0),
                     qualifier: self.s.quals[id],
@@ -206,14 +266,47 @@ impl Engine<'_> {
                 self.trace_entries.push((id, entry));
             }
         }
-        if !self.active[id] {
-            return -1.0; // 해당 없음: 공격자 평가를 건너뜀(지연 평가)
-        }
-        self.combine(id, trace)
     }
 
-    // a = (v+1)/2, S = Σ_반박 F·(v_j+1)/2,
-    // a_eff = a · Π_예외 (1 − F·(v_j+1)/2), raw = q·a_eff/(1+S)
+    // 한 회차의 모든 내부 간선은 같은 이전 값을 읽는다. 외부 근거는
+    // 기존 지연 평가와 캐시를 공유하고 함수 호출은 반복하지 않는다.
+    fn solve_cycle(&mut self, id: usize, ids: Rc<[usize]>, trace: Option<bool>) -> f64 {
+        for &v in ids.iter() {
+            self.bind(v, trace);
+            if self.err.is_some() {
+                return -1.0;
+            }
+            self.verdict_cache[v] = Some(-1.0);
+        }
+        let mut next = vec![-1.0; ids.len()];
+        for _ in 0..4096 {
+            let mut delta = 0.0_f64;
+            for (&v, value) in ids.iter().zip(&mut next) {
+                if self.active[v] {
+                    *value = self.combine(v, trace);
+                    if self.err.is_some() {
+                        return -1.0;
+                    }
+                }
+                delta = delta.max((*value - self.verdict_cache[v].unwrap()).abs());
+            }
+            for (&v, &value) in ids.iter().zip(&next) {
+                self.verdict_cache[v] = Some(value);
+            }
+            if delta <= 1e-12 {
+                return self.verdict_cache[id].unwrap();
+            }
+        }
+        self.err = Some(Error::new(
+            ErrorKind::Cycle,
+            format!(
+                "toulmin: rebuttal cycle at {:?} did not converge in 4096 rounds",
+                self.s.names[id]
+            ),
+        ));
+        -1.0
+    }
+
     fn combine(&mut self, id: usize, trace: Option<bool>) -> f64 {
         let a = (self.rule_verdict[id].unwrap_or(-1.0) + 1.0) / 2.0;
         let mut total = 0.0;
@@ -222,20 +315,22 @@ impl Engine<'_> {
             // strict는 공격을 모두 무시
             for k in 0..self.edges[id].len() {
                 let (aid, f) = self.edges[id][k];
-                let x = f * (self.calc(aid, trace) + 1.0) / 2.0;
+                let h = (self.calc(aid, trace) + 1.0) / 2.0;
                 if self.is_except_attacker(aid) {
-                    gate *= 1.0 - x;
+                    gate *= 1.0 - f * h;
                 } else {
-                    total += x;
+                    total += f * if self.exponent == 1.0 {
+                        h
+                    } else {
+                        h.powf(self.exponent)
+                    };
                 }
             }
         }
         let a_eff = a * gate;
         self.applicability[id] = Some(a_eff);
         let q = self.s.quals[id];
-        let v = 2.0 * (q * a_eff / (1.0 + total)) - 1.0;
-        self.verdict_cache[id] = Some(v);
-        v
+        2.0 * (q * a_eff / (1.0 + total / self.alpha)) - 1.0
     }
 
     /// 보고 전용: 배제자 중 하나라도 a_eff > 0이면 target을 배제한다.
@@ -309,6 +404,11 @@ impl Engine<'_> {
                     .map(|(id, t)| TraceEntry {
                         name: short_name(&t.name),
                         excluded: excluded[*id],
+                        verdict: if self.cycles.is_empty() {
+                            t.verdict
+                        } else {
+                            self.verdict_cache[*id].unwrap_or_default()
+                        },
                         ..t.clone()
                     })
                     .collect();
@@ -341,4 +441,66 @@ impl Engine<'_> {
             excluded,
         })
     }
+}
+
+// Tarjan DFS. 순환 SCC에만 공유 구성원 목록을 배정한다.
+fn cyclic_components(adj: &[Vec<usize>]) -> Vec<Option<Rc<[usize]>>> {
+    struct Search {
+        index: Vec<usize>,
+        low: Vec<usize>,
+        pending: Vec<bool>,
+        stack: Vec<usize>,
+        clock: usize,
+        cycles: Vec<Option<Rc<[usize]>>>,
+    }
+    impl Search {
+        fn visit(&mut self, v: usize, adj: &[Vec<usize>]) {
+            self.clock += 1;
+            self.index[v] = self.clock;
+            self.low[v] = self.clock;
+            self.stack.push(v);
+            self.pending[v] = true;
+            for &w in &adj[v] {
+                if self.index[w] == 0 {
+                    self.visit(w, adj);
+                    self.low[v] = self.low[v].min(self.low[w]);
+                } else if self.pending[w] {
+                    self.low[v] = self.low[v].min(self.index[w]);
+                }
+            }
+            if self.low[v] != self.index[v] {
+                return;
+            }
+            let mut ids = Vec::new();
+            loop {
+                let w = self.stack.pop().unwrap();
+                self.pending[w] = false;
+                ids.push(w);
+                if w == v {
+                    break;
+                }
+            }
+            if ids.len() > 1 || adj[v].contains(&v) {
+                let members: Rc<[usize]> = ids.into();
+                for &w in members.iter() {
+                    self.cycles[w] = Some(members.clone());
+                }
+            }
+        }
+    }
+    let n = adj.len();
+    let mut search = Search {
+        index: vec![0; n],
+        low: vec![0; n],
+        pending: vec![false; n],
+        stack: Vec::new(),
+        clock: 0,
+        cycles: vec![None; n],
+    };
+    for v in 0..n {
+        if search.index[v] == 0 {
+            search.visit(v, adj);
+        }
+    }
+    search.cycles
 }

@@ -9,11 +9,12 @@ func TestGraphEvaluateMemoResolved(t *testing.T) {
 	ctx.Set("user", map[string]any{"id": "u1"})
 	ctx.Set("same", "u1")
 	g := NewGraph("resolved")
-	g.Rule(MemoCountedRule).With(InSpec{Name: "opts", Value: map[string]any{"user-id": CtxRef{Path: []string{"user", "id"}}}})
-	g.Rule(MemoCountedRule).With(InSpec{Name: "opts", Value: map[string]any{"user-id": CtxRef{Path: []string{"same"}}}})
-	g.Rule(MemoCountedRule).With(InSpec{Name: "opts", Value: map[string]any{"user-id": "u1"}})
+	root := g.Rule(WarrantA)
+	g.Rule(MemoCountedRule).With(InSpec{Name: "opts", Value: map[string]any{"user-id": CtxRef{Path: []string{"user", "id"}}}}).Attacks(root)
+	g.Rule(MemoCountedRule).With(InSpec{Name: "opts", Value: map[string]any{"user-id": CtxRef{Path: []string{"same"}}}}).Attacks(root)
+	g.Rule(MemoCountedRule).With(InSpec{Name: "opts", Value: map[string]any{"user-id": "u1"}}).Attacks(root)
 	memoCalls.Store(0)
-	if _, err := g.Evaluate(ctx); err != nil {
+	if _, _, err := g.Evaluate(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if memoCalls.Load() != 1 {

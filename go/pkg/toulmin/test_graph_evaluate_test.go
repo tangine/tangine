@@ -10,10 +10,11 @@ func TestGraphEvaluate(t *testing.T) {
 	// Lazy pass: WarrantA active (result), InactiveR inactive (skipped),
 	// counter attacks the inactive warrant so it is never reached lazily.
 	g := NewGraph("eval")
-	g.Rule(WarrantA)
+	root := g.Rule(WarrantA)
 	w := g.Rule(InactiveR)
 	c := g.Counter(blockIP)
 	c.Attacks(w)
+	w.Attacks(root)
 
 	lazy, ecLazy, err := g.evaluate(ctx, EvalOption{}, false)
 	if err != nil {

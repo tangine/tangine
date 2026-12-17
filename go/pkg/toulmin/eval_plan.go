@@ -11,7 +11,10 @@ import "sync"
 // if any. pool keeps the states whose per-evaluation maps were cleared after
 // an evaluation that handed nothing of them out.
 type evalPlan struct {
-	static *evalContext
-	err    error
-	pool   sync.Pool
+	claim         int // index of the single sink in a validated DAG
+	static        *evalContext
+	err           error
+	pool          sync.Pool
+	recurrentOnce sync.Once
+	recurrent     *evalPlan
 }

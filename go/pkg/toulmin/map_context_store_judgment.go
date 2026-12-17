@@ -2,6 +2,6 @@
 //ff:what storeJudgment — publish an independent snapshot without changing input generation
 package toulmin
 
-func (c *MapContext) storeJudgment(name string, results []EvalResult) {
-	c.judgments.Store(name, judgmentRecord(results)["results"])
+func (c *MapContext) storeJudgment(name string, verdict float64, results []EvalResult) {
+	c.judgments.Store(name, judgmentRecord(verdict, results))
 }

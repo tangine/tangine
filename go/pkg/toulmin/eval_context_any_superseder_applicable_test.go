@@ -11,6 +11,8 @@ func TestAnySupersederApplicable(t *testing.T) {
 	r := g.Counter(InactiveR) // inactive (returns false) → a_eff 0
 	x := g.Rule(RebuttalB)    // active, but fully gated by an exception → a_eff 0
 	g.Except(DefeaterC).Attacks(x)
+	r.Attacks(w)
+	x.Attacks(w)
 	_, ec, err := g.evaluate(ctx, EvalOption{}, true)
 	if err != nil {
 		t.Fatalf("evaluate: %v", err)

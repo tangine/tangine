@@ -36,6 +36,7 @@ class Strength(IntEnum):
 
 class EvalMethod(IntEnum):
     MATRIX = 0
+    RECURSIVE = 1
 
 
 @dataclass
@@ -43,6 +44,8 @@ class EvalOption:
     method: EvalMethod = EvalMethod.MATRIX
     trace: bool = False
     duration: bool = False
+    alpha: float = 0.0
+    n: float = 0.0
 
 
 @dataclass

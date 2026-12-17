@@ -11,7 +11,7 @@ func TestDuration(t *testing.T) {
 	w := g.Rule(WarrantA)
 	r := g.Counter(RebuttalB).Qualifier(0.8)
 	r.Attacks(w)
-	results, err := g.Evaluate(NewContext(), EvalOption{Duration: true})
+	_, results, err := g.evaluateRows(NewContext(), EvalOption{Duration: true})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

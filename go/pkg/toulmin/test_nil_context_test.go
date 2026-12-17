@@ -10,7 +10,7 @@ import (
 func TestNilContext(t *testing.T) {
 	g := NewGraph("test")
 	g.Rule(WarrantA)
-	_, err := g.Evaluate(nil)
+	_, _, err := g.Evaluate(nil)
 	if err == nil {
 		t.Fatal("expected error for nil context")
 	}

@@ -141,6 +141,24 @@ partial.attacks_with_force(&rule, 0.5)?;    // 적용도를 최대 절반만 깎
 않고 `ErrorKind::InvalidArg` 오류(`toulmin: force must be between 0.0 and 1.0`)를 돌려준다.
 다른 그래프의 규칙을 공격해도 `ErrorKind::InvalidArg`다(C 포트와 같다).
 
+### 순환 반박과 정규화
+
+기본 `EvalMethod::Matrix`는 순환을 거부한다. 아래 옵션을 `evaluate`, `evaluate_ref`, `run`에 전달하면 자기 반박과 상호 반박을 허용한다.
+
+```rust
+use toulmin::{EvalMethod, EvalOption};
+let opt = EvalOption {
+    method: EvalMethod::Recursive,
+    alpha: 1.5,
+    n: 2.0,
+    ..Default::default()
+};
+```
+
+두 방식 모두 내부 강도 `h = (verdict + 1) / 2`를 사용한다. 반박 합은 `Σ(F × hⁿ) / alpha`다. 예외의 곱셈과 Strict의 동작은 그대로다. 각 옵션은 0이나 생략 시 1이며 음수와 비유한 값은 `InvalidArg`다. 필드 전체를 나열하던 코드에는 새 필드를 추가하거나 `..Default::default()`를 사용한다. 실수 필드가 추가되어 옵션은 `PartialEq`만 지원한다.
+
+순환 강연결요소 내부의 초기 반박 강도는 0이다. 매 회차 직전 값을 읽어 동시에 갱신하며 규칙 함수와 핸들러는 회차마다 호출하지 않는다. 최대 판정 변화가 1e-12 이하면 종료한다. 4,096회 내에 수렴하지 않거나 예외가 순환에 참여하면 `ErrorKind::Cycle`을 반환한다. 외부로 나가는 공격이 없는 순환 묶음은 활성 구성원 모두를 등록 순서로 반환하고 다른 묶음은 내부 근거로 둔다. Supersedes와 실행 합성의 순환은 계속 금지한다.
+
 ### 판정 기록
 
 `Graph::evaluate`와 `Graph::evaluate_ref`가 성공하면 현재 맥락의
@@ -320,7 +338,7 @@ for c in &cases {
 | 보상 체인, 예외 강도 0.5 | 1/3 | 1/3 | 1/3 | 1/3 | 1/3 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 | -1.0 |
 | 비활성 규칙 | 결과 없음 | 결과 없음 | 결과 없음 | 결과 없음 | 결과 없음 |
-| defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` | `ErrorKind::Cycle` |
+| 허용되지 않은 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` | `ErrorKind::Cycle` |
 | run 순환 / 깊이 초과 | error | throw | raise | `TOULMIN_ERR_RUN_CYCLE` / `TOULMIN_ERR_RUN_DEPTH` | `ErrorKind::RunCycle` / `ErrorKind::RunDepth` |
 | Run: Active만 발화, 핸들러→하위그래프, verdict 격리 | 동일 | 동일 | 동일 | 동일 | 동일 |
 

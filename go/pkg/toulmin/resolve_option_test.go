@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what TestResolveOption — tests resolveOption for empty opts, Recursive error, Duration-forces-Trace, and pass-through branches
+//ff:what TestResolveOption — tests resolveOption for empty opts, unknown method error, Duration-forces-Trace, and pass-through branches
 package toulmin
 
 import "testing"
@@ -18,10 +18,10 @@ func TestResolveOption(t *testing.T) {
 				t.Fatalf("expected zero-value EvalOption, got %+v", opt)
 			}
 		}},
-		{"RecursiveError", func(t *testing.T) {
-			_, err := resolveOption([]EvalOption{{Method: Recursive}})
+		{"UnknownMethod", func(t *testing.T) {
+			_, err := resolveOption([]EvalOption{{Method: EvalMethod(99)}})
 			if err == nil {
-				t.Fatal("expected error for Recursive method")
+				t.Fatal("expected error for unknown method")
 			}
 		}},
 		{"DurationForcesTrace", func(t *testing.T) {

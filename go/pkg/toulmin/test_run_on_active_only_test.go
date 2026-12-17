@@ -19,12 +19,14 @@ func TestRunOnActiveOnly(t *testing.T) {
 
 	g := NewGraph("active-only")
 	// Active: unattacked warrant → verdict 1 → Active.
-	g.Rule(WarrantA).RunOn(mark("WarrantA"))
+	root := g.Rule(WarrantA).RunOn(mark("WarrantA"))
 	// Defeated: target attacked by an equal-strength active counter → verdict 0 → Defeated.
 	w := g.Rule(target).RunOn(mark("target"))
 	g.Counter(attacker).RunOn(mark("attacker")).Attacks(w)
 	// Inactive: rule fn returns false → Inactive.
-	g.Rule(InactiveR).RunOn(mark("InactiveR"))
+	off := g.Rule(InactiveR).RunOn(mark("InactiveR"))
+	off.Attacks(root)
+	w.Attacks(root)
 
 	if _, _, err := g.Run(NewContext()); err != nil {
 		t.Fatalf("run error: %v", err)

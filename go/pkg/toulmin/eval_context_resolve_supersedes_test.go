@@ -12,6 +12,7 @@ func TestResolveSupersedes(t *testing.T) {
 	w := g.Rule(WarrantA)
 	s := g.Counter(RebuttalB)
 	s.Supersedes(w)
+	s.Attacks(w)
 	_, ec, err := g.evaluate(ctx, EvalOption{}, true)
 	if err != nil {
 		t.Fatalf("evaluate: %v", err)
@@ -26,6 +27,7 @@ func TestResolveSupersedes(t *testing.T) {
 	w2 := g2.Rule(WarrantA)
 	s2 := g2.Counter(InactiveR)
 	s2.Supersedes(w2)
+	s2.Attacks(w2)
 	_, ec2, err := g2.evaluate(ctx, EvalOption{}, true)
 	if err != nil {
 		t.Fatalf("evaluate: %v", err)

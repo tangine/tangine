@@ -88,8 +88,8 @@ func TestGraphRunDepth(t *testing.T) {
 				return nil
 			})
 			parent := NewGraph("parent")
-			parent.Rule(active).Run(sub) // Active + RunGraph -> recursion
-			parent.Rule(active2)         // no handler, no RunGraph -> leaf fall-through
+			w := parent.Rule(active).Run(sub)    // Active + RunGraph -> recursion
+			parent.Rule(active2).Attacks(w, 0.5) // no handler, no RunGraph -> leaf fall-through
 			results, trace, err := parent.runDepth(NewContext(), EvalOption{}, 0)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
@@ -115,10 +115,12 @@ func TestGraphRunDepth(t *testing.T) {
 			attacker := func(ctx Context, backing Backing) (float64, any) { return 1, nil }
 
 			g := NewGraph("skip")
-			g.Rule(InactiveR).RunOn(mark("InactiveR")) // Activated=false -> skip
+			off := g.Rule(InactiveR).RunOn(mark("InactiveR")) // Activated=false -> skip
 			w := g.Rule(target).RunOn(mark("target"))
 			g.Counter(attacker).RunOn(mark("attacker")).Attacks(w) // equal strength -> target verdict 0 -> skip
-			g.Rule(active).RunOn(mark("active"))                   // Activated=true, Verdict>0 -> runs
+			root := g.Rule(active).RunOn(mark("active"))           // Activated=true, Verdict>0 -> runs
+			off.Attacks(root)
+			w.Attacks(root)
 
 			results, trace, err := g.runDepth(NewContext(), EvalOption{}, 0)
 			if err != nil {

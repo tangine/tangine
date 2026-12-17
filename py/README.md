@@ -65,7 +65,21 @@ A return value that is neither a number nor a bool (`None`) is an error, not "fa
 | function inputs / output | `InSpec`, `OutSpec`, `CtxRef`, `Specs.get/set/find`, `arg(ctx, specs, name, typ)`, `opt_arg(...)` |
 | function registry | `Registry({name: FuncEntry(fn, usage)})`, `.validate()`, `.check(dir)`, `parse_usage`, `kind_of`, `WILDCARD_NAME` |
 
-`EvalOption` takes `method`, `trace` and `duration`. A `NodeHandler` is called as `h(self, t)` with the node's `TraceEntry` and a `Trace`; `t` exposes `all()`, `get(name)` and `ctx()`.
+`EvalOption` takes `method`, `trace`, `duration`, `alpha` and `n`. A `NodeHandler` is called as `h(self, t)` with the node's `TraceEntry` and a `Trace`; `t` exposes `all()`, `get(name)` and `ctx()`.
+
+MATRIX rejects cycles by default. Select RECURSIVE for self-attacks and mutual rebuttals in evaluate and run. Both methods accept alpha and n. Omitted or zero values each mean 1. Negative and nonfinite values fail validation.
+
+For normalized attacker strength h = (verdict + 1) / 2 the denominator is 1 + Σ(F × hⁿ) / alpha. Exception gates are unchanged. Cycles through exceptions, priority cycles and execution cycles remain invalid.
+
+Only cyclic strongly connected components iterate synchronously from zero strength. The maximum verdict change must reach 1e-12 or less within 4096 rounds or evaluation raises RuntimeError. Active members of terminal components are returned in registration order. Other cyclic components supply internal evidence.
+
+```python
+from toulmin import EvalMethod, EvalOption
+
+opt = EvalOption(method=EvalMethod.RECURSIVE, alpha=1.5, n=2, trace=True)
+results = g.evaluate(MapContext(), opt)
+```
+
 
 There is no table-driven test runner: `TestCase` and the expectation helpers are exported, and the loop over the cases is yours to write.
 

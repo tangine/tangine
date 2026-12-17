@@ -14,7 +14,7 @@ func TestGraphCompensation(t *testing.T) {
 	d := g.Except(DefeaterC)
 	r.Attacks(w)
 	d.Attacks(r)
-	results, err := g.Evaluate(NewContext(), EvalOption{Trace: true})
+	_, results, err := g.evaluateRows(NewContext(), EvalOption{Trace: true})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

@@ -39,11 +39,11 @@ func TestRunEvaluate(t *testing.T) {
 		t.Fatalf("runEvaluate returned error: %v", runErr)
 	}
 
-	var results []map[string]any
+	var results map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &results); err != nil {
 		t.Fatalf("output is not valid JSON: %v\noutput: %s", err, buf.String())
 	}
-	if len(results) == 0 {
+	if results["verdict"] != -1.0 {
 		t.Error("expected at least one evaluation result")
 	}
 }

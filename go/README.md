@@ -23,8 +23,12 @@ exempt  := g.Except(isInternalIP)
 blocked.Attacks(auth)
 exempt.Attacks(blocked)
 
-results, _ := g.Evaluate(ctx)
+verdict, evidence, err := g.Evaluate(ctx)
 ```
+
+Each acyclic graph evaluates one claim. All attack paths must end at the same general rule. Empty graphs and multiple sinks fail before any rule executes. Supersedes is a reporting relation and does not connect separate claims.
+
+`Evaluate` returns the continuous claim verdict (`float64`), the claim rule's own evidence (`any`), and an `error`. `EvaluateTrace` also returns the current call's `[]TraceEntry` before the error. Evaluate independent claims in separate graphs. A subsequent graph can use `ctx["judgments"][name]["verdict"]` as ground for a new claim.
 
 A rule function:
 
@@ -37,12 +41,30 @@ func fn(ctx Context, backing Backing) (float64, any) // v in [-1, +1]; the (bool
 ```go
 ctx := toulmin.NewContext()
 ctx.Set("req", req)
-results, _ := g.Evaluate(ctx)                                                         // default (matrix)
-results, _ = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                          // with trace
-results, _ = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // with duration (trace auto-enabled)
+verdict, evidence, err := g.Evaluate(ctx)                                                         // default (matrix)
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                          // with trace
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // with duration (trace auto-enabled)
 ```
 
-`EvalOption` controls evaluation behavior: `Method` (Matrix/Recursive (planned)), `Trace` (collect TraceEntry), `Duration` (measure per-rule execution time).
+### Rebuttal cycles and normalization
+
+The default Matrix method requires a DAG. Select Recursive in Evaluate or Run to allow mutual rebuttals and self-attacks. Trace collects rule entries. Duration also enables Trace.
+
+```go
+opt := toulmin.EvalOption{Method: toulmin.Recursive, Alpha: 2, N: 1}
+verdict, evidence, err := g.Evaluate(ctx, opt)
+```
+
+```text
+h = (verdict + 1) / 2
+h_i = q_i * a_eff_i / (1 + sum_j(F_ji * h_j^N) / Alpha)
+```
+
+Both methods take per-evaluation Alpha and N. Each defaults to 1 when omitted or zero. Negative or nonfinite values fail validation. Increasing Alpha weakens rebuttals. N applies only to normalized rebuttal scores. Exception gates and Strict semantics are unchanged. Use keyed EvalOption literals when upgrading.
+
+Only cyclic strongly connected components iterate. Internal attack scores start at zero and update synchronously. Iteration reuses evidence without repeatedly invoking rules or handlers. A component attacking no other component returns its active members in registration order. Other cycles contribute to downstream verdicts.
+
+The solver stops when the maximum absolute verdict change is at most 1e-12. Failure to converge within 4,096 rounds returns an error. N above 1 can cause oscillation. Defeat cycles involving exceptions, supersede cycles and execution cycles remain invalid. External exceptions may gate cyclic nodes.
 
 ## Spec
 
@@ -71,8 +93,8 @@ editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 
 ```go
 ctx := toulmin.NewContext()
-results, _ := g.Evaluate(ctx, toulmin.EvalOption{Trace: true})
-for _, t := range results[0].Trace {
+verdict, evidence, trace, err := g.EvaluateTrace(ctx)
+for _, t := range trace {
     fmt.Printf("%s role=%s activated=%v level=%v excluded=%v evidence=%v\n",
         t.Name, t.Role, t.Activated, t.Level, t.Excluded, t.Evidence)
 }

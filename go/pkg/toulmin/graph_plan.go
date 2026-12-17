@@ -11,6 +11,9 @@ func (g *Graph) plan() *evalPlan {
 	}
 	p := &evalPlan{}
 	p.static, p.err = newEvalContext(g.rules, g.defeats, g.supersedes, g.roles)
+	if p.err == nil {
+		p.claim, p.err = g.validateClaim(p.static.attackerSet)
+	}
 	g.compiled.Store(p)
 	return p
 }

@@ -85,14 +85,15 @@ typedef enum toulmin_strength {
     TOULMIN_DEFEATER   = 2
 } toulmin_strength;
 
-typedef enum toulmin_eval_method { TOULMIN_MATRIX = 0 } toulmin_eval_method;
+typedef enum toulmin_eval_method { TOULMIN_MATRIX = 0, TOULMIN_RECURSIVE = 1 } toulmin_eval_method;
 
 /* --- Options --- */
 typedef struct toulmin_eval_option {
     toulmin_eval_method method;
     bool trace;
     bool duration;
-} toulmin_eval_option; /* evaluate/run에 NULL 전달 시 {TOULMIN_MATRIX, false, false} */
+    double alpha, n; /* Positive finite values. Zero selects 1 independently. */
+} toulmin_eval_option; /* evaluate/run에 NULL 전달 시 {TOULMIN_MATRIX, false, false, 0, 0} */
 
 /* --- Trace --- */
 typedef struct toulmin_trace_entry {
@@ -172,8 +173,8 @@ const char *toulmin_graph_last_error(const toulmin_graph *g);
 /* evidence 소멸자 등록 (선택). 등록 시 결과 객체 해제 때 evidence마다 1회 호출 */
 void toulmin_graph_set_evidence_destructor(toulmin_graph *g, void (*dtor)(void *));
 
-/* 그래프를 평가한다(h-Categoriser). opt=NULL이면 기본 {TOULMIN_MATRIX,false,false}.
-     a = (v+1)/2,  S = Σ_반박 F·(v_j+1)/2,  a_eff = a·Π_예외 (1 − F·(v_j+1)/2)
+/* 그래프를 평가한다(h-Categoriser). opt=NULL이면 기본 {TOULMIN_MATRIX,false,false,0,0}.
+     a = (v+1)/2,  S = Σ_반박 F·((v_j+1)/2)^n / alpha,  a_eff = a·Π_예외 (1 − F·(v_j+1)/2)
      raw = q·a_eff/(1+S),  verdict = 2·raw − 1    (Strict는 반박·예외를 모두 무시)
    예외(Except) 여부는 공격자 노드의 strength(TOULMIN_DEFEATER) 또는 등록 role("except")로 판정한다.
    규칙 함수가 실패(TOULMIN_OK 외)하거나 범위 밖·NaN verdict를 내면 TOULMIN_ERR_RULE.

@@ -65,7 +65,21 @@ def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 | 함수 입력 / 출력 | `InSpec`, `OutSpec`, `CtxRef`, `Specs.get/set/find`, `arg(ctx, specs, name, typ)`, `opt_arg(...)` |
 | 함수 목록 | `Registry({name: FuncEntry(fn, usage)})`, `.validate()`, `.check(dir)`, `parse_usage`, `kind_of`, `WILDCARD_NAME` |
 
-`EvalOption`은 `method`, `trace`, `duration`을 받는다. `NodeHandler`는 노드의 `TraceEntry`와 `Trace`를 받아 `h(self, t)`로 불리며, `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
+`EvalOption`은 `method`, `trace`, `duration`, `alpha`, `n`을 받는다. `NodeHandler`는 노드의 `TraceEntry`와 `Trace`를 받아 `h(self, t)`로 불리며, `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
+
+기본 MATRIX는 순환을 거부한다. 아래 옵션으로 evaluate와 run에서 자기 반박과 상호 반박을 허용한다. alpha와 n은 두 평가 방식에 모두 적용되며 생략하거나 0으로 지정하면 각각 1이다. 음수와 비유한 값은 거부한다.
+
+반박자의 강도 h = (verdict + 1) / 2를 사용해 분모를 1 + Σ(F × hⁿ) / alpha로 계산한다. 예외 게이트는 그대로 유지한다. 순환 내부의 예외, 우선권 순환, 실행 순환은 계속 금지한다.
+
+순환하는 강연결요소 내부에서만 강도 0부터 동시에 갱신한다. 최대 판정 변화가 1e-12 이하이면 종료하고 4096회 이내에 수렴하지 않으면 RuntimeError를 발생시킨다. 외부를 공격하지 않는 순환 묶음의 활성 구성원은 등록 순서대로 반환한다. 그 외 순환 묶음은 내부 근거로 평가한다.
+
+```python
+from toulmin import EvalMethod, EvalOption
+
+opt = EvalOption(method=EvalMethod.RECURSIVE, alpha=1.5, n=2, trace=True)
+results = g.evaluate(MapContext(), opt)
+```
+
 
 테이블 주도 러너는 없다. `TestCase` 타입과 기대값 헬퍼만 내보내며, 케이스를 도는 루프는 직접 작성한다.
 

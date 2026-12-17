@@ -21,7 +21,7 @@ func TestGraphTouch(t *testing.T) {
 		func(g *Graph, r map[string]*Rule) { r["x"].With(&testSpec{Value: "a"}) },
 		func(g *Graph, r map[string]*Rule) { r["w"].Qualifier(0.8) },
 		func(g *Graph, r map[string]*Rule) { r["c"].Level(Review) },
-		func(g *Graph, r map[string]*Rule) { r["s"] = g.Rule(low) },
+		func(g *Graph, r map[string]*Rule) { r["s"] = g.Rule(low); r["s"].Attacks(r["w"]) },
 		func(g *Graph, r map[string]*Rule) { r["s"].Supersedes(r["w"]) },
 	}
 	kept, rules := NewGraph("touch"), map[string]*Rule{}
@@ -30,7 +30,13 @@ func TestGraphTouch(t *testing.T) {
 		if kept.compiled.Load() != nil {
 			t.Fatalf("step %d: the plan was not dropped", n)
 		}
-		got, err := kept.Evaluate(NewContext(), EvalOption{Trace: true})
+		_, got, err := kept.evaluateRows(NewContext(), EvalOption{Trace: true})
+		if n == 1 || n == 3 {
+			if err == nil {
+				t.Fatal("unwired node accepted")
+			}
+			continue
+		}
 		if err != nil || kept.compiled.Load() == nil {
 			t.Fatalf("step %d: %v", n, err)
 		}
@@ -38,7 +44,7 @@ func TestGraphTouch(t *testing.T) {
 		for _, step := range steps[:n+1] {
 			step(fresh, again)
 		}
-		want, err := fresh.Evaluate(NewContext(), EvalOption{Trace: true})
+		_, want, err := fresh.evaluateRows(NewContext(), EvalOption{Trace: true})
 		if err != nil || len(want) == 0 || !reflect.DeepEqual(got, want) {
 			t.Fatalf("step %d: got %+v, want %+v (%v)", n, got, want, err)
 		}

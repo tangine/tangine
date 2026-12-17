@@ -18,8 +18,10 @@ static void *toulmin__memdup(const void *src, size_t n) {
 
 /* opt가 NULL이면 기본값. duration은 trace를 함의(Go/TS/Py와 동일). */
 toulmin_eval_option toulmin__resolve_option(const toulmin_eval_option *opt) {
-    toulmin_eval_option o = { TOULMIN_MATRIX, false, false };
+    toulmin_eval_option o = {0};
     if (opt) o = *opt;
+    if (!o.alpha) o.alpha = 1;
+    if (!o.n) o.n = 1;
     if (o.duration) o.trace = true;
     return o;
 }
@@ -139,17 +141,67 @@ static double toulmin__settle(toulmin_eval_state *es, size_t i, double a_eff, do
     return v;
 }
 
-/* h-Categoriser 핵심 — 재귀 + verdict 캐시(memoization).
-   trace=true면 첫 방문 노드마다 엔트리를 방문 순서로 남기고, with_duration이면 규칙 함수
-   실행 구간을 ms로 잰다. 규칙 v == -1(해당 없음)이면 공격자를 평가하지 않고 -1.0(캐시 미기록).
-     a = (v+1)/2,  S = Σ_반박 F·(v_j+1)/2,  a_eff = a·Π_예외 (1 − F·(v_j+1)/2)
-     raw = q·a_eff/(1+S),  verdict = 2·raw − 1
-   Strict는 반박·예외를 모두 무시한다. bool 규칙·예외 없음·F=1이면 옛 식
-   raw = q/(1+Σ raw(attackers))와 비트 단위로 같다. */
-static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, bool with_duration) {
-    if (es->err != TOULMIN_OK) return -1.0;
-    if (es->has_verdict[i]) return es->verdict[i];
+/* Tarjan traversal over target -> attacker adjacency. Members form a linked
+   list starting at root, with n_rules as the end marker. */
+struct cycle_node {
+    size_t index, low, root, next;
+    bool stacked, cyclic, internal;
+    double prev;
+};
 
+static void visit(toulmin_eval_state *es, size_t v, size_t *tick, size_t *top) {
+    struct cycle_node *c = es->cycles;
+    c[v].index = c[v].low = ++*tick;
+    c[v].next = *top;
+    *top = v;
+    c[v].stacked = true;
+    bool self = false;
+    for (size_t k = 0; k < es->n_attackers[v]; k++) {
+        size_t w = es->attackers[v][k];
+        if (w == v) self = true;
+        if (!c[w].index) {
+            visit(es, w, tick, top);
+            if (c[w].low < c[v].low) c[v].low = c[w].low;
+        } else if (c[w].stacked && c[w].index < c[v].low) {
+            c[v].low = c[w].index;
+        }
+    }
+    if (c[v].index != c[v].low) return;
+    bool cyclic = self || *top != v;
+    size_t head = es->g->n_rules;
+    do {
+        size_t w = *top;
+        *top = c[w].next;
+        c[w].next = head;
+        c[w].stacked = false;
+        c[w].root = v;
+        c[w].cyclic = cyclic;
+        head = w;
+    } while (head != v);
+}
+
+static toulmin_status index_cycles(toulmin_eval_state *es, size_t *at) {
+    size_t n = es->g->n_rules, tick = 0, top = n;
+    struct cycle_node *c = es->cycles = calloc(n, sizeof *c);
+    if (!c) return TOULMIN_ERR_NOMEM;
+    for (size_t i = 0; i < n; i++)
+        if (!c[i].index) visit(es, i, &tick, &top);
+    for (size_t i = 0; i < n; i++) {
+        if (c[i].cyclic && toulmin__is_except_attacker(es, i)) {
+            *at = i;
+            return TOULMIN_ERR_CYCLE;
+        }
+        for (size_t k = 0; k < es->n_attackers[i]; k++) {
+            size_t j = es->attackers[i][k];
+            if (c[i].root != c[j].root) c[c[j].root].internal = true;
+        }
+    }
+    for (size_t i = 0; i < n; i++)
+        if (c[i].cyclic) es->is_attacker[i] = c[c[i].root].internal;
+    return TOULMIN_OK;
+}
+
+static double bind_rule(toulmin_eval_state *es, size_t i, bool trace, bool with_duration) {
     toulmin_rule_meta *m = &es->g->rules[i];
 
     if (!es->ran[i]) {
@@ -166,7 +218,7 @@ static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, b
             double elapsed = with_duration ? toulmin__now_ms() - start : 0.0;
             toulmin_trace_entry entry = {
                 .name         = m->short_name,          /* graph 소유 문자열 차용 */
-                .role         = toulmin__infer_role(es, i),  /* 구조 기반 판정 */
+                .role         = es->cycles && m->role ? m->role : toulmin__infer_role(es, i),
                 .activated    = es->active[i],
                 .qualifier    = m->qualifier,
                 .verdict      = 0.0,                     /* 기록 시점엔 미확정 */
@@ -186,6 +238,13 @@ static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, b
         }
     }
 
+    return es->rule_verdict[i];
+}
+
+static double toulmin__calc_node(toulmin_eval_state *, size_t, bool, bool);
+
+static double combine(toulmin_eval_state *es, size_t i, bool trace, bool with_duration, bool cyclic) {
+    toulmin_rule_meta *m = &es->g->rules[i];
     if (!es->active[i]) return -1.0;
 
     double a = (es->rule_verdict[i] + 1.0) / 2.0;
@@ -194,13 +253,51 @@ static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, b
     double sum = 0.0, gate = 1.0;
     for (size_t k = 0; k < es->n_attackers[i]; k++) {
         size_t j = es->attackers[i][k];
-        double vj = toulmin__calc_node(es, j, trace, with_duration);
+        double vj = cyclic && es->cycles[i].root == es->cycles[j].root
+                    ? es->cycles[j].prev : toulmin__calc_node(es, j, trace, with_duration);
         if (es->err != TOULMIN_OK) return -1.0;
-        double x = es->forces[i][k] * (vj + 1.0) / 2.0;
-        if (toulmin__is_except_attacker(es, j)) gate *= 1.0 - x;   /* 예외: 곱셈 게이트 */
-        else                               sum  += x;         /* 반박: 분모 */
+        double h = (vj + 1.0) / 2.0;
+        if (toulmin__is_except_attacker(es, j)) gate *= 1 - es->forces[i][k] * h;
+        else sum += es->forces[i][k] * (es->exponent == 1 ? h : pow(h, es->exponent));
     }
-    return toulmin__settle(es, i, a * gate, sum);
+    return toulmin__settle(es, i, a * gate, sum / es->alpha);
+}
+
+/* Read only previous-round values inside the component. External inputs
+   come from the normal lazy cache. Never re-run callbacks during iteration. */
+static double solve(toulmin_eval_state *es, size_t id, bool trace, bool duration) {
+    struct cycle_node *c = es->cycles;
+    size_t root = c[id].root, n = es->g->n_rules;
+    for (size_t v = root; v < n; v = c[v].next) {
+        bind_rule(es, v, trace, duration);
+        if (es->err) return -1;
+        c[v].prev = -1;
+    }
+    for (size_t round = 0; round < 4096; round++) {
+        double delta = 0;
+        for (size_t v = root; v < n; v = c[v].next) {
+            double value = combine(es, v, trace, duration, true);
+            if (es->err) return -1;
+            es->verdict[v] = value;
+            es->has_verdict[v] = true;
+            delta = fmax(delta, fabs(value - c[v].prev));
+        }
+        if (delta <= 1e-12) return es->verdict[id];
+        for (size_t v = root; v < n; v = c[v].next) c[v].prev = es->verdict[v];
+    }
+    es->err = TOULMIN_ERR_CYCLE;
+    toulmin__set_error(es->g, es->err, "rebuttal cycle at %s did not converge in 4096 rounds",
+                        es->g->rules[id].name);
+    return -1;
+}
+
+static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, bool duration) {
+    if (es->err) return -1;
+    if (es->has_verdict[i]) return es->verdict[i];
+    if (es->cycles && es->cycles[i].cyclic) return solve(es, i, trace, duration);
+    bind_rule(es, i, trace, duration);
+    if (es->err) return -1;
+    return combine(es, i, trace, duration, false);
 }
 
 /* trace 모드에서 워런트마다 상태를 비운다. evidence 배열은 0으로 클리어하되
@@ -240,8 +337,10 @@ static void toulmin__mark_trace_excluded(toulmin_eval_state *es) {
     for (size_t k = 0; k < es->n_trace; k++) {
         es->trace[k].excluded = false;
         for (size_t t = 0; t < es->g->n_rules; t++)
-            if (es->excluded[t] && es->trace[k].name == es->g->rules[t].short_name)
-                es->trace[k].excluded = true;
+            if (es->trace[k].name == es->g->rules[t].short_name) {
+                es->trace[k].excluded = es->excluded[t];
+                if (es->cycles) es->trace[k].verdict = es->has_verdict[t] ? es->verdict[t] : 0;
+            }
     }
 }
 
@@ -261,11 +360,20 @@ toulmin_status toulmin__evaluate_internal(toulmin_graph *g, toulmin_context *ctx
     *out_res = NULL;
     if (g->builder_err != TOULMIN_OK) return g->builder_err;   /* 지연 빌더 오류 */
 
+    if ((o.method != TOULMIN_MATRIX && o.method != TOULMIN_RECURSIVE) ||
+        !isfinite(o.alpha) || !isfinite(o.n) || o.alpha <= 0 || o.n <= 0) {
+        toulmin__set_error(g, TOULMIN_ERR_INVALID_ARG, "invalid method, alpha or n");
+        return TOULMIN_ERR_INVALID_ARG;
+    }
     toulmin_status st = toulmin__eval_state_init(es, g, ctx);
     if (st != TOULMIN_OK) return st;
 
+    es->alpha = o.alpha;
+    es->exponent = o.n;
     size_t cycle_at = 0;
     st = toulmin__detect_cycle(es, &cycle_at);
+    if (st == TOULMIN_ERR_CYCLE && o.method == TOULMIN_RECURSIVE)
+        st = index_cycles(es, &cycle_at);
     if (st != TOULMIN_OK) {
         if (st == TOULMIN_ERR_CYCLE)
             toulmin__set_error(g, TOULMIN_ERR_CYCLE, "cycle detected at %s",

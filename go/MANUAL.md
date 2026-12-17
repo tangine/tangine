@@ -124,11 +124,15 @@ r := g.Counter(HasCriminalRecord)
 r.Attacks(w)
 
 ctx := toulmin.NewContext()
-results, err := g.Evaluate(ctx)                                                          // default (matrix)
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Method: toulmin.Recursive})             // not yet implemented — returns error
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                           // with trace
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                        // with duration (trace auto-enabled)
+verdict, evidence, err := g.Evaluate(ctx)                                                          // default (matrix)
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Method: toulmin.Recursive})             // opt-in cycle solver
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                           // with trace
+verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                        // with duration (trace auto-enabled)
 ```
+
+Each acyclic graph evaluates one claim. All attack paths must end at the same general rule. Empty graphs and multiple sinks fail before any rule executes. Supersedes is a reporting relation and does not connect separate claims.
+
+`Evaluate` returns the continuous claim verdict (`float64`), the claim rule's own evidence (`any`), and an `error`. `EvaluateTrace` also returns the current call's `[]TraceEntry` before the error. Evaluate independent claims in separate graphs. A subsequent graph can use `ctx["judgments"][name]["verdict"]` as ground for a new claim.
 
 ### Crisp Edges — Supersedes & Level
 
