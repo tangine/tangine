@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestDuplicateRule — tests duplicate Rule registration panics
+//ff:what TestDuplicateRule — tests duplicate Rule registration returns an evaluation error
 package toulmin
 
 import (
@@ -8,17 +8,10 @@ import (
 )
 
 func TestDuplicateRule(t *testing.T) {
-	defer func() {
-		r := recover()
-		if r == nil {
-			t.Fatal("expected panic")
-		}
-		msg, ok := r.(string)
-		if !ok || !strings.Contains(msg, "duplicate rule registration") {
-			t.Fatalf("unexpected panic: %v", r)
-		}
-	}()
 	g := NewGraph("test")
 	g.Rule(WarrantA)
 	g.Rule(WarrantA)
+	if _, _, err := g.Evaluate(NewContext()); err == nil || !strings.Contains(err.Error(), "duplicate rule registration") {
+		t.Fatalf("expected duplicate registration error, got %v", err)
+	}
 }

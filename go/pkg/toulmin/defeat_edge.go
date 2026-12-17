@@ -3,7 +3,8 @@
 package toulmin
 
 type defeatEdge struct {
-	from  string
-	to    string
-	force float64 // attack force F in [0, 1] (defeat edges only; unused by supersede edges)
+	fromIndex, toIndex int
+	from               string
+	to                 string
+	force              float64 // attack force F in [0, 1] (defeat edges only; unused by supersede edges)
 }

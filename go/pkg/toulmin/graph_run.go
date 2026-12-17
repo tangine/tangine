@@ -11,6 +11,9 @@ import "fmt"
 // full pass runs on shared non-reset state, and delegates the recursive dispatch to runDepth.
 // It returns the active claim result plus the whole graph's Trace (every node, registration order).
 func (g *Graph) Run(ctx Context, opts ...EvalOption) ([]EvalResult, Trace, error) {
+	if g == nil {
+		return nil, Trace{}, fmt.Errorf("toulmin: nil graph")
+	}
 	if ctx == nil {
 		return nil, Trace{}, fmt.Errorf("toulmin: ctx must not be nil")
 	}

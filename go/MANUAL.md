@@ -310,7 +310,7 @@ g.Rule(OrderPlaced).
 - **ctx flows down, verdict isolated.** The same mutable `ctx` is shared with the sub-graph (side effects propagate); the sub-graph's verdicts are *not* merged into the parent — only errors propagate, wrapped as `run "node" → "subgraph": ...`.
 - **Each level gets its own trace.** The `Trace` passed to a sub-graph's handlers covers that sub-graph, not the parent.
 - **DAG, enforced.** Execution composition must be acyclic. `Run` rejects a static cycle once at the top-level entry via `detectRunCycle` — a 3-color DFS over `RunGraph` edges keyed by `*Graph` identity; a shared sub-graph reached by two paths (diamond) is legal. A runtime depth guard (`runMaxDepth = 64`) backstops runaway composition (`run depth exceeded 64`).
-- `Run(nil)` is a registration error and panics.
+- `Run(nil)` causes evaluation to fail.
 
 The `RunOn` handler + `Run(g)` execution composition above is available in the Go, TypeScript, and Python ports.
 

@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestDuplicateCounter — tests duplicate Counter registration panics
+//ff:what TestDuplicateCounter — tests duplicate Counter registration returns an evaluation error
 package toulmin
 
 import (
@@ -8,17 +8,10 @@ import (
 )
 
 func TestDuplicateCounter(t *testing.T) {
-	defer func() {
-		r := recover()
-		if r == nil {
-			t.Fatal("expected panic")
-		}
-		msg, ok := r.(string)
-		if !ok || !strings.Contains(msg, "duplicate rule registration") {
-			t.Fatalf("unexpected panic: %v", r)
-		}
-	}()
 	g := NewGraph("test")
 	g.Counter(RebuttalB)
 	g.Counter(RebuttalB)
+	if _, _, err := g.Evaluate(NewContext()); err == nil || !strings.Contains(err.Error(), "duplicate rule registration") {
+		t.Fatalf("expected duplicate registration error, got %v", err)
+	}
 }

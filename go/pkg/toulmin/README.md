@@ -2,6 +2,13 @@
 
 Toulmin argumentation-based rule engine core. Defeats graph + h-Categoriser verdict.
 
+## Graph Wiring
+
+`Evaluate`, `EvaluateTrace` and `Run` reject invalid graph wiring before executing rules.
+Each final rule identity must be unique after applying backing and quantifiers.
+A directed edge may appear once per kind. Both endpoints must belong to the same graph.
+Nil or unsupported rule functions, invalid attack forces and nil subgraphs also fail evaluation.
+
 ## Rule Function Signature
 
 ```go
@@ -33,7 +40,7 @@ engine cannot detect this, because 0 is a legal value; you must watch for it you
 | `g.Rule(fn)` | graph_rule.go | Register rule, return `*Rule` (builder: `.With(spec)`, `.Qualifier(q)`) |
 | `g.Counter(fn)` | graph_counter.go | Register counter, return `*Rule` (builder: `.With(spec)`, `.Qualifier(q)`) |
 | `g.Except(fn)` | graph_except.go | Register except, return `*Rule` (builder: `.With(spec)`, `.Qualifier(q)`) |
-| `rule.Attacks(target, force ...float64)` | rule_attacks.go | Declare defeat edge (method on `*Rule`). Optional force `F` in `[0, 1]`, default `1`; more than one value, NaN, or out of range panics (like `Qualifier`) |
+| `rule.Attacks(target, force ...float64)` | rule_attacks.go | Declare defeat edge (method on `*Rule`). Optional force `F` in `[0, 1]`, default `1`. Multiple values, NaN, or out-of-range force cause evaluation to fail |
 | `rule.Supersedes(target)` | rule_supersedes.go | Declare supersede edge: when this rule's applicability `a_eff > 0` (Except gates count, Counter rebuttals do not), target is crisply excluded from the tally (sets `TraceEntry.Excluded`); never enters the h-Categoriser traversal |
 | `rule.With(spec)` | rule_with.go | Attach a Spec to the rule (additive, supports chaining) |
 | `rule.Level(l)` | rule_level.go | Set the crisp reporting `Level` (`Unset`/`Fail`/`Review`); the explicit value (including `Unset`) overrides the role-based default (method on `*Rule`, chains) |
@@ -41,7 +48,7 @@ engine cannot detect this, because 0 is a legal value; you must watch for it you
 | `g.EvaluateTrace(ctx, opt ...EvalOption)` | graph_evaluate_trace.go | Also return the trace before the error |
 | `g.Run(ctx, opt ...EvalOption)` | graph_run.go | Pre-evaluate (full pass), fire each Active node's `RunOn` handler with the whole-graph `Trace`, and Run any Active node's sub-graph; returns `([]EvalResult, Trace, error)` |
 | `rule.RunOn(h)` | rule_run_on.go | Register the handler fired when this node is Active (rule `v > -1` && verdict > 0) |
-| `rule.Run(g)` | rule_run.go | Declare execution edge: when this node is Active, Run sub-graph `g` (graph-of-graphs; panics on nil) |
+| `rule.Run(g)` | rule_run.go | Declare execution edge: when this node is Active, Run sub-graph `g` (nil causes evaluation to fail) |
 | `NewContext()` | new_context.go | Create `*MapContext` implementing Context interface |
 
 `Run` forces Trace/Duration off and does a full pass, then fires the `RunOn` handler of every
@@ -82,7 +89,7 @@ The sub-graph's verdicts stay isolated — only errors propagate (wrapped `run "
 — and each level builds its own trace. Execution composition must be a DAG: `Run` rejects
 a static cycle once at the top-level entry via `detectRunCycle` (a shared sub-graph reached by
 two paths is legal), and a runtime depth guard (`runMaxDepth = 64`) backstops runaway recursion.
-`Run(nil)` panics.
+`Run(nil)` causes evaluation to fail.
 
 ### Testing Helper
 

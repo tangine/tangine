@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestRuleAttacksForce — Attacks stores the default force 1, an explicit force, survives With(), and panics on invalid force
+//ff:what TestRuleAttacksForce — Attacks stores the default force 1, an explicit force, survives With(), and rejects invalid force
 package toulmin
 
 import "testing"
@@ -21,13 +21,8 @@ func TestRuleAttacksForce(t *testing.T) {
 	if g.defeats[1].from != d.id || g.defeats[1].force != 0.25 {
 		t.Fatalf("expected With() to rename the edge but keep its force, got %+v", g.defeats[1])
 	}
-	defer func() {
-		if recover() == nil {
-			t.Fatal("expected panic for force > 1")
-		}
-		if len(g.defeats) != 2 {
-			t.Fatalf("invalid force must not append an edge, got %d edges", len(g.defeats))
-		}
-	}()
-	r.Attacks(w, 2.0)
+	r.Attacks(w, 2)
+	if _, _, err := g.Evaluate(NewContext()); err == nil || len(g.defeats) != 2 {
+		t.Fatalf("invalid force: %v", err)
+	}
 }

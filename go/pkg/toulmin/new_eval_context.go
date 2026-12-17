@@ -37,6 +37,12 @@ func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []def
 		ec.levelMap[r.Name] = r.Level
 		ec.levelSetMap[r.Name] = r.LevelSet
 	}
+	if err := validateEdges("attack", defeatEdges, ec.fnMap); err != nil {
+		return nil, err
+	}
+	if err := validateEdges("supersede", supersedes, ec.fnMap); err != nil {
+		return nil, err
+	}
 	if defeatEdges != nil {
 		for _, d := range defeatEdges {
 			ec.edges[d.to] = append(ec.edges[d.to], d.from)

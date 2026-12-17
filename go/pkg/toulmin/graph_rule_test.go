@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestGraphRule — registers the rule with its role and memo key; a duplicate registration panics
+//ff:what TestGraphRule — registers the rule with its role and memo key; a duplicate registration returns an evaluation error
 package toulmin
 
 import "testing"
@@ -11,10 +11,8 @@ func TestGraphRule(t *testing.T) {
 	if g.roles[r.id] != "rule" || meta.memoKey != memoKeyOf(MemoCountedRule) || meta.memoKey == 0 || meta.Qualifier != 1.0 {
 		t.Fatalf("registration: %#v role %q", meta, g.roles[r.id])
 	}
-	defer func() {
-		if recover() == nil {
-			t.Fatal("duplicate registration must panic")
-		}
-	}()
 	g.Rule(MemoCountedRule)
+	if _, _, err := g.Evaluate(NewContext()); err == nil {
+		t.Fatalf("expected duplicate registration error, got %v", err)
+	}
 }

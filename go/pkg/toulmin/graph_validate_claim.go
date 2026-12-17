@@ -10,6 +10,9 @@ func (g *Graph) validateClaim(attackers map[string]bool) (int, error) {
 	if g.wiringErr != nil {
 		return 0, g.wiringErr
 	}
+	if len(g.rules) != len(g.roles) {
+		return 0, fmt.Errorf("toulmin: graph %q contains duplicate rule registration", g.name)
+	}
 	claim, count := 0, 0
 	for i, r := range g.rules {
 		if _, ok := g.roles[r.Name]; !ok {
@@ -19,9 +22,6 @@ func (g *Graph) validateClaim(attackers map[string]bool) (int, error) {
 			claim = i
 			count++
 		}
-	}
-	if len(g.rules) != len(g.roles) {
-		return 0, fmt.Errorf("toulmin: graph %q contains duplicate rule identities", g.name)
 	}
 	if count != 1 {
 		return 0, fmt.Errorf("toulmin: graph %q requires exactly one claim, found %d terminal nodes", g.name, count)

@@ -10,14 +10,21 @@ import "fmt"
 // therefore lifts the exclusion. Unlike Attacks, this edge never enters the
 // h-Categoriser traversal — it only sets target's TraceEntry.Excluded.
 func (r *Rule) Supersedes(target *Rule) {
+	if r == nil || r.graph == nil {
+		if target != nil && target.graph != nil {
+			target.graph.wiringErr = fmt.Errorf("toulmin: invalid edge source")
+			target.graph.touch()
+		}
+		return
+	}
 	if target == nil || target.graph != r.graph {
 		r.graph.wiringErr = fmt.Errorf("toulmin: supersede target must belong to graph %q", r.graph.name)
 		r.graph.touch()
 		return
 	}
 	r.graph.supersedes = append(r.graph.supersedes, defeatEdge{
-		from: r.id,
-		to:   target.id,
+		fromIndex: r.idx, toIndex: target.idx, from: r.graph.rules[r.idx].Name,
+		to: r.graph.rules[target.idx].Name,
 	})
 	r.graph.touch()
 }

@@ -1,9 +1,8 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what TestToRuleFunc — tests toRuleFunc for the verdict signature, the wrapped bool signature, and the default panic branch
+//ff:what TestToRuleFunc — tests toRuleFunc for the verdict signature, the wrapped bool signature, and the invalid signatures
 package toulmin
 
 import (
-	"strings"
 	"testing"
 )
 
@@ -34,21 +33,10 @@ func TestToRuleFunc(t *testing.T) {
 				t.Errorf("expected evidence=%q, got %v", "ev", evidence)
 			}
 		}},
-		{"PanicsOnWrongType", func(t *testing.T) {
-			defer func() {
-				r := recover()
-				if r == nil {
-					t.Fatal("expected panic for wrong function type")
-				}
-				msg, ok := r.(string)
-				if !ok {
-					t.Fatalf("expected string panic, got %T", r)
-				}
-				if !strings.Contains(msg, "toulmin:") || !strings.Contains(msg, "(float64, any)") {
-					t.Errorf("unexpected panic message: %s", msg)
-				}
-			}()
-			toRuleFunc(func() {})
+		{"WrongType", func(t *testing.T) {
+			if toRuleFunc(func() {}) != nil {
+				t.Fatal("accepted invalid signature")
+			}
 		}},
 	}
 	for _, c := range cases {

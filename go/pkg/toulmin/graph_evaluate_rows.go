@@ -5,6 +5,9 @@ package toulmin
 import "fmt"
 
 func (g *Graph) evaluateRows(ctx Context, opts ...EvalOption) (float64, []EvalResult, error) {
+	if g == nil {
+		return 0, nil, fmt.Errorf("toulmin: nil graph")
+	}
 	if ctx == nil {
 		return 0, nil, fmt.Errorf("toulmin: ctx must not be nil")
 	}
