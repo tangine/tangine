@@ -51,11 +51,11 @@ premium.attacks(limited)
 const incident = g.counter(isIncidentMode)   // Thursday: incident override
 incident.attacks(premium)
 
-const results = g.evaluate(newContext())
-// results[0].verdict > 0: allow
+const [verdict, evidence] = g.evaluate(newContext())
+// verdict > 0: allow
 ```
 
-### Python (planned)
+### Python
 
 ```python
 g = Graph("api:access")
@@ -65,7 +65,7 @@ exempt  = g.except_(is_internal_ip)
 blocked.attacks(auth)
 exempt.attacks(blocked)
 
-results = g.evaluate(MapContext())
+verdict, evidence = g.evaluate(MapContext())
 ```
 
 ### Go
@@ -91,8 +91,11 @@ toulmin_rule *exempt  = toulmin_graph_except(g, is_internal_ip, NULL);
 toulmin_rule_attacks(blocked, auth);
 toulmin_rule_attacks(exempt, blocked);
 
-toulmin_results *res = NULL;
-toulmin_graph_evaluate(g, ctx, NULL, &res);   // res[0].verdict > 0: allow
+toulmin_eval_result *res = NULL;
+if (toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK) {
+    bool allowed = res->verdict > 0;
+    toulmin_eval_result_destroy(res);
+}
 ```
 
 Requirements evolve. Each day: 2 lines added, nothing else changes. Now the same evolution with if-else:
@@ -242,7 +245,7 @@ expunged.Attacks(criminal)  // expungement neutralizes criminal record
 
 ### Rebuttal cycles and normalization
 
-The default mode rejects cycles. Select Recursive at evaluation time to allow self-attacks and mutual rebuttals. Each cyclic strongly connected component updates synchronously from the preceding round. In Go, every node must reach the unique claim outside all cycles. A terminal cycle fails validation before rule execution.Other ports still return active members of terminal cycles.
+The default mode rejects cycles. Select Recursive at evaluation time to allow self-attacks and mutual rebuttals. Each cyclic strongly connected component updates synchronously from the preceding round. In all five languages, every node must reach the unique claim outside all cycles. A terminal cycle fails validation before rule execution.
 
 Both modes accept Alpha and N. Each defaults to 1 when omitted or zero. Negative and nonfinite values are invalid. The rebuttal sum uses the attacker's strength after its own attackers have been accounted for.
 
@@ -253,7 +256,7 @@ S   = (Σ F_ji · h_j^N) / Alpha
 
 Increasing Alpha reduces sensitivity to rebuttals. Increasing N attenuates partial rebuttals. Neither affects exception gates. Internal attack strengths start at zero. The maximum absolute verdict change must reach 1e-12 or less within 4,096 rounds or evaluation fails. Exception cycles, supersede cycles and execution cycles remain invalid.
 
-In the shared test, rules A and B return 1 and 0.4. A attacks B with force 0.7 and B attacks A with force 0.3. Exception E returns 0 and attacks A with force 0.25. With Alpha 1.5 and N 2, applicability is 0.875 for A and 0.7 for B. Their verdicts are 0.65684948704 and 0.06039114986.
+In the shared test, rules A and B return 1 and 0.4. A attacks B with force 0.7 and B attacks A with force 0.3. Exception E returns 0 and attacks A with force 0.25. With Alpha 1.5 and N 2, applicability is 0.875 for A and 0.7 for B. A attacks a separate terminal claim. The internal verdicts of A and B are 0.65684948704 and 0.06039114986.
 
 ### Verdict
 
@@ -343,7 +346,7 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 
 ## Run
 
-`Evaluate` judges and returns — pure and idempotent. `Run` judges first, **then acts**: it
+`Evaluate` returns one verdict and its evidence and records the successful judgment in the context. `Run` judges first, **then acts**: it
 does a full pass, then fires one handler per **Active** node. A node is Active when its rule
 applied **and** prevailed (`activated && verdict > 0`) — that is the only event. To inspect
 any other node's outcome, read the returned trace: `verdict > 0` prevailed, `verdict <= 0`

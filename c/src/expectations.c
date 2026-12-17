@@ -32,10 +32,9 @@ toulmin_expectation toulmin_no_result(void) {
 
 /* 통과: TOULMIN_OK. 실패: TOULMIN_ERR_INVALID_ARG + errbuf에 사유(NULL 허용).
    경계 의미는 py expectations.py와 일치: >, <=, lo<v<=hi, 결과 0건. */
-toulmin_status toulmin_expect_check(const toulmin_results *results, toulmin_expectation e,
+toulmin_status toulmin_expect_check(const toulmin_eval_result *results, toulmin_expectation e,
                           char *errbuf, size_t errlen) {
-    size_t n;
-    const toulmin_eval_result *items = toulmin_results_items(results, &n);
+    size_t n = results != NULL;
 
     if (e.kind == TOULMIN_EXPECT_NO_RESULT) {
         if (n == 0) return TOULMIN_OK;
@@ -47,7 +46,7 @@ toulmin_status toulmin_expect_check(const toulmin_results *results, toulmin_expe
         return TOULMIN_ERR_INVALID_ARG;
     }
 
-    double v = items[0].verdict;
+    double v = results->verdict;
     switch (e.kind) {
     case TOULMIN_EXPECT_ABOVE:
         if (v > e.lo) return TOULMIN_OK;

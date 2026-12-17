@@ -24,10 +24,16 @@ def engine(nodes, edges):
         rules.append(reg(fn).qualifier(q))
     for j, i, f in edges:
         rules[j].attacks(rules[i], f)
-    entries = g.run(MapContext()).trace.all()
+    sinks = set(range(len(nodes))) - {j for j, _, _ in edges}
+    if len(sinks) != 1 or nodes[next(iter(sinks))][0] != "rule":
+        root = g.rule(lambda ctx, specs: (1., None))
+        for i in sinks:
+            rules[i].attacks(root)
+    run = g.run(MapContext())
+    entries = run.trace.all()[:len(nodes)]
     verdicts = [e.verdict if e.activated else -1.0 for e in entries]
     names = [e.name for e in entries]
-    applicability = {names.index(r.name): r.applicability for r in g.evaluate(MapContext())}
+    applicability = {names.index(r.name): r.applicability for r in run.results if r.name in names}
     return verdicts, applicability
 
 

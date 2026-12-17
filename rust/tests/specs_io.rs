@@ -301,5 +301,5 @@ fn test_in_spec_as_graph_spec() {
         .unwrap();
     let ctx: Rc<dyn Context> = Rc::new(MapContext::new());
     let res = g.evaluate(&ctx, None).unwrap();
-    assert_eq!(res[0].verdict, 1.0);
+    assert_eq!(res.0, 1.0);
 }

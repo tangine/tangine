@@ -40,6 +40,7 @@ def _vip_graph(wire):
     g = Graph("vip")
     general = g.rule(general_discount)
     vip = g.rule(vip_discount)
+    general.attacks(vip, 0)
     vip.supersedes(general)
     wire(g, vip)
     return g, short_name(general.id), short_name(vip.id)
@@ -67,9 +68,8 @@ def test_vip_supersede(wire, vip_verdict, vip_a_eff, want_excluded):
     vr = next(r for r in rr.results if r.name == vn)
     assert vr.applicability == vip_a_eff
 
-    traced = g.evaluate(MapContext(), EvalOption(trace=True))
-    gw = next(r for r in traced if r.name == gn)
-    assert next(t for t in gw.trace if t.name == gn).excluded is want_excluded
+    _, _, trace = g.evaluate_trace(MapContext())
+    assert next(t for t in trace if t.name == gn).excluded is want_excluded
 
 
 def test_strict_superseder_ignores_exception_gate():
@@ -83,6 +83,8 @@ def _chain(gate_x):
     z = g.rule(_z)
     y = g.rule(_y)
     x = g.rule(_x)
+    z.attacks(y, 0)
+    y.attacks(x, 0)
     x.supersedes(y)
     y.supersedes(z)
     if gate_x:
@@ -121,6 +123,7 @@ def test_with_spec_rewrites_supersede_edges():
     g = Graph("with")
     general = g.rule(general_discount)
     vip = g.rule(vip_discount)
+    general.attacks(vip, 0)
     vip.supersedes(general)
     vip.with_spec(_Spec())
     general.with_spec(_Spec())

@@ -88,13 +88,15 @@ fn test_dispatch_calls_handler_and_skips_handlerless() {
     let g = Graph::new("t");
     let seen = Rc::new(RefCell::new(Vec::new()));
     let s = seen.clone();
-    g.rule(k!(true))
+    let a = g
+        .rule(k!(true))
         .unwrap()
         .run_on(move |node: &TraceEntry, _: &Trace| {
             s.borrow_mut().push(node.verdict);
             Ok(())
         });
-    g.rule(k!(true)).unwrap();
+    let b = g.rule(k!(true)).unwrap();
+    b.attacks_with_force(&a, 0.25).unwrap();
     let res = g.run(&ctx(), None).unwrap();
     assert_eq!(seen.borrow().len(), 1);
     assert!(seen.borrow()[0] > 0.0);
@@ -256,7 +258,7 @@ fn test_duplicate_target_and_attackers() {
     c1.attacks(&w).unwrap();
     c2.attacks(&w).unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
-    assert!(!results.is_empty());
+    assert!(results.0.is_finite());
 }
 
 // test_graph.py EvaluateInternalTest.test_cycle_raises
@@ -328,13 +330,11 @@ fn test_bool_compat_equals_legacy_formula() {
     let legacy = 2.0 * (0.8 / (1.0 + ((vc1 + 1.0) / 2.0 + 0.0 + (vc3 + 1.0) / 2.0))) - 1.0;
     for trace in [false, true] {
         let o = opt(trace);
-        let rb = compat_graph(true, false)
-            .evaluate(&ctx(), Some(&o))
-            .unwrap();
-        let rf = compat_graph(1.0, -1.0).evaluate(&ctx(), Some(&o)).unwrap();
-        assert_eq!(rb[0].verdict, legacy, "trace={trace}");
-        assert_eq!(rf[0].verdict, legacy, "trace={trace}");
-        assert_eq!(rb[0].applicability, 1.0, "trace={trace}");
+        let rb = recorded(&compat_graph(true, false), &ctx(), Some(&o));
+        let rf = recorded(&compat_graph(1.0, -1.0), &ctx(), Some(&o));
+        assert_eq!(rb.verdict, legacy, "trace={trace}");
+        assert_eq!(rf.verdict, legacy, "trace={trace}");
+        assert_eq!(rb.applicability, 1.0, "trace={trace}");
     }
 }
 
@@ -343,27 +343,20 @@ fn test_bool_compat_equals_legacy_formula() {
 fn test_bool_false_is_not_applicable() {
     let g = Graph::new("t");
     g.rule(k!(false)).unwrap();
-    assert!(g.evaluate(&ctx(), None).unwrap().is_empty());
+    assert_eq!(g.evaluate(&ctx(), None).unwrap().0, -1.0);
 }
 
 // test_graph.py test_int_verdict_is_numeric_not_bool
 // Rust has no int verdict; the numeric values 1 and 0 are passed as f64.
 #[test]
 fn test_int_verdict_is_numeric_not_bool() {
-    let g = Graph::new("t");
-    g.rule(konst(1.0))
-        .unwrap()
-        .with_spec(Tag::new("one"))
-        .unwrap();
-    g.rule(konst(0.0))
-        .unwrap()
-        .with_spec(Tag::new("zero"))
-        .unwrap();
-    let res = g.evaluate(&ctx(), None).unwrap();
-    let v: Vec<f64> = res.iter().map(|r| r.verdict).collect();
-    let a: Vec<f64> = res.iter().map(|r| r.applicability).collect();
-    assert_eq!(v, vec![1.0, 0.0]);
-    assert_eq!(a, vec![1.0, 0.5]);
+    for v in [1.0, 0.0] {
+        let g = Graph::new("t");
+        g.rule(konst(v)).unwrap();
+        let r = recorded(&g, &ctx(), None);
+        assert_eq!(r.verdict, v);
+        assert_eq!(r.applicability, (v + 1.) / 2.);
+    }
 }
 
 // ---------------------------------------------------------------- partial verdict
@@ -374,11 +367,11 @@ fn test_zero_means_half_applies() {
     let g = Graph::new("t");
     g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.0, Some(Rc::new("half") as Rc<dyn Any>))))
         .unwrap();
-    let res = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(res.len(), 1);
-    assert_eq!(res[0].verdict, 0.0);
-    assert_eq!(res[0].applicability, 0.5);
-    let ev = res[0].evidence.as_ref().unwrap();
+    let res = recorded(&g, &ctx(), None);
+
+    assert_eq!(res.verdict, 0.0);
+    assert_eq!(res.applicability, 0.5);
+    let ev = res.evidence.as_ref().unwrap();
     assert_eq!(ev.downcast_ref::<&str>(), Some(&"half"));
 }
 
@@ -387,9 +380,9 @@ fn test_zero_means_half_applies() {
 fn test_qualifier_scales_partial_verdict() {
     let g = Graph::new("t");
     g.rule(k!(0.5)).unwrap().qualifier(0.8).unwrap();
-    let res = g.evaluate(&ctx(), None).unwrap();
-    assert!(close_abs(res[0].verdict, 0.2), "{}", res[0].verdict);
-    assert_eq!(res[0].applicability, 0.75);
+    let res = recorded(&g, &ctx(), None);
+    assert!(close_abs(res.verdict, 0.2), "{}", res.verdict);
+    assert_eq!(res.applicability, 0.75);
 }
 
 // test_graph.py test_minus_one_is_inactive_and_lazy
@@ -406,7 +399,7 @@ fn test_minus_one_is_inactive_and_lazy() {
     .unwrap()
     .attacks(&w)
     .unwrap();
-    assert!(g.evaluate(&ctx(), None).unwrap().is_empty());
+    assert_eq!(g.evaluate(&ctx(), None).unwrap().0, -1.0);
     assert!(attacked.borrow().is_empty());
 }
 
@@ -424,9 +417,9 @@ fn test_barely_applies_evaluates_attackers() {
     .unwrap()
     .attacks(&w)
     .unwrap();
-    let res = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(res.len(), 1);
-    assert_eq!(res[0].verdict, -0.5);
+    let res = recorded(&g, &ctx(), None);
+
+    assert_eq!(res.verdict, -0.5);
     assert_eq!(*attacked.borrow(), vec![true]);
 }
 
@@ -470,18 +463,11 @@ fn test_verdict_out_of_range_is_error() {
 // test_graph.py test_verdict_bounds_are_inclusive
 #[test]
 fn test_verdict_bounds_are_inclusive() {
-    let g = Graph::new("t");
-    g.rule(konst(1.0))
-        .unwrap()
-        .with_spec(Tag::new("hi"))
-        .unwrap();
-    g.rule(konst(-1.0))
-        .unwrap()
-        .with_spec(Tag::new("lo"))
-        .unwrap();
-    let res = g.evaluate(&ctx(), None).unwrap();
-    let v: Vec<f64> = res.iter().map(|r| r.verdict).collect();
-    assert_eq!(v, vec![1.0]);
+    for v in [-1.0, 1.0] {
+        let g = Graph::new("t");
+        g.rule(konst(v)).unwrap();
+        assert_eq!(g.evaluate(&ctx(), None).unwrap().0, v);
+    }
 }
 
 // ---------------------------------------------------------------- except gate
@@ -511,19 +497,17 @@ fn test_except_gate() {
     ];
     for (v, as_except, verdict, applic) in cases {
         for trace in [false, true] {
-            let res = gate_graph(v, as_except, 3)
-                .evaluate(&ctx(), Some(&opt(trace)))
-                .unwrap();
-            assert_eq!(res.len(), 1);
+            let res = recorded(&gate_graph(v, as_except, 3), &ctx(), Some(&opt(trace)));
+
             assert!(
-                close_abs(res[0].verdict, verdict),
+                close_abs(res.verdict, verdict),
                 "v={v} except={as_except} trace={trace}: {}",
-                res[0].verdict
+                res.verdict
             );
             assert!(
-                close_abs(res[0].applicability, applic),
+                close_abs(res.applicability, applic),
                 "v={v} except={as_except} trace={trace}: {}",
-                res[0].applicability
+                res.applicability
             );
         }
     }
@@ -536,9 +520,9 @@ fn test_except_gate_and_counter_combine() {
     let w = g.rule(k!(true)).unwrap();
     g.counter(k!(1.0)).unwrap().attacks(&w).unwrap();
     g.except(k!(0.0)).unwrap().attacks(&w).unwrap();
-    let res = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(res[0].applicability, 0.5);
-    assert_eq!(res[0].verdict, -0.5);
+    let res = recorded(&g, &ctx(), None);
+    assert_eq!(res.applicability, 0.5);
+    assert_eq!(res.verdict, -0.5);
 }
 
 // ---------------------------------------------------------------- force
@@ -564,11 +548,11 @@ fn test_attack_force() {
                 g.counter(k!(true)).unwrap()
             };
             a.attacks_with_force(&w, force).unwrap();
-            let res = g.evaluate(&ctx(), Some(&opt(trace))).unwrap();
+            let res = recorded(&g, &ctx(), Some(&opt(trace)));
             assert!(
-                close_abs(res[0].verdict, verdict),
+                close_abs(res.verdict, verdict),
                 "except={as_except} force={force} trace={trace}: {}",
-                res[0].verdict
+                res.verdict
             );
         }
     }
@@ -592,8 +576,8 @@ fn test_qualifier_rejects_nan() {
         "{err}"
     );
     // qualifier stays 1.0: an unattacked true rule keeps verdict 1
-    let res = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(res[0].verdict, 1.0);
+    let res = recorded(&g, &ctx(), None);
+    assert_eq!(res.verdict, 1.0);
 }
 
 // ---------------------------------------------------------------- trace rule_verdict
@@ -624,9 +608,9 @@ fn test_rule_verdict_in_run_and_evaluate_trace() {
         assert_eq!(e.activated, e.rule_verdict > -1.0);
     }
 
-    let res = g.evaluate(&ctx(), Some(&opt(true))).unwrap();
+    let res = recorded(&g, &ctx(), Some(&opt(true)));
     let mut roles: Vec<&str> = Vec::new();
-    for e in &res[0].trace {
+    for e in &res.trace {
         assert_eq!(e.rule_verdict, want(&e.role));
         roles.push(&e.role);
     }
@@ -672,15 +656,15 @@ fn test_shared_attacker_is_cached() {
         r2.attacks(&w).unwrap();
         d.attacks(&r1).unwrap();
         d.attacks(&r2).unwrap();
-        let res = g.evaluate(&ctx(), Some(&opt(trace))).unwrap();
+        let res = recorded(&g, &ctx(), Some(&opt(trace)));
         assert_eq!(*calls.borrow(), 1, "trace={trace}");
         assert!(
-            isclose(res[0].verdict, 2.0 * 3.0 / 7.0 - 1.0),
+            isclose(res.verdict, 2.0 * 3.0 / 7.0 - 1.0),
             "{}",
-            res[0].verdict
+            res.verdict
         );
         if trace {
-            assert_eq!(res[0].trace.len(), 4);
+            assert_eq!(res.trace.len(), 4);
         }
     }
 }
@@ -713,12 +697,12 @@ fn test_shared_inactive_attacker_runs_once() {
         r2.attacks(&w).unwrap();
         d.attacks(&r1).unwrap();
         d.attacks(&r2).unwrap();
-        let res = g.evaluate(&ctx(), Some(&opt(trace))).unwrap();
+        let res = recorded(&g, &ctx(), Some(&opt(trace)));
         assert_eq!(*calls.borrow(), 1, "trace={trace}");
         assert!(
-            isclose(res[0].verdict, 2.0 * (1.0 / 3.0) - 1.0),
+            isclose(res.verdict, 2.0 * (1.0 / 3.0) - 1.0),
             "{}",
-            res[0].verdict
+            res.verdict
         );
     }
 }
@@ -738,9 +722,9 @@ fn test_foreign_attacker_is_not_applicable() {
             err.to_string(),
             "toulmin: attacks target belongs to a different graph"
         );
-        let res = g.evaluate(&ctx(), Some(&opt(trace))).unwrap();
-        assert_eq!(res[0].verdict, 1.0);
-        assert_eq!(res[0].applicability, 1.0);
+        let res = recorded(&g, &ctx(), Some(&opt(trace)));
+        assert_eq!(res.verdict, 1.0);
+        assert_eq!(res.applicability, 1.0);
     }
 }
 
@@ -776,7 +760,7 @@ fn test_run_full_pass_surfaces_error_in_unreached_node() {
     let g = Graph::new("t");
     let w = g.rule(k!(false)).unwrap();
     g.counter(k!(2.0)).unwrap().attacks(&w).unwrap();
-    assert!(g.evaluate(&ctx(), None).unwrap().is_empty());
+    assert_eq!(g.evaluate(&ctx(), None).unwrap().0, -1.0);
     let err = g.run(&ctx(), None).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Rule);
     assert!(
@@ -784,4 +768,28 @@ fn test_run_full_pass_surfaces_error_in_unreached_node() {
             .contains("rule verdict 2 out of range [-1, 1]"),
         "{err}"
     );
+}
+
+// Verify that the trace and applicability snapshot describes the returned claim.
+fn recorded(
+    g: &toulmin::Graph,
+    ctx: &std::rc::Rc<dyn toulmin::Context>,
+    opt: Option<&toulmin::EvalOption>,
+) -> toulmin::EvalResult {
+    type Map = std::collections::HashMap<String, std::rc::Rc<dyn std::any::Any>>;
+    let (v, ev) = g.evaluate(ctx, opt).unwrap();
+    let index = ctx.get("judgments").unwrap().downcast::<Map>().unwrap();
+    let record = index
+        .values()
+        .next()
+        .unwrap()
+        .downcast_ref::<Map>()
+        .unwrap();
+    let rows = record["results"]
+        .downcast_ref::<Vec<toulmin::EvalResult>>()
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].verdict, v);
+    assert_eq!(rows[0].evidence.is_some(), ev.is_some());
+    rows[0].clone()
 }

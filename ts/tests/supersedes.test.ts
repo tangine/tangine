@@ -20,6 +20,7 @@ function vipGraph(wire: (g: Graph, vip: Rule) => void): Graph {
   const general = g.rule(generalDiscount);
   const vip = g.rule(vipDiscount);
   vip.supersedes(general);
+  general.attacks(vip, 0);
   wire(g, vip);
   return g;
 }
@@ -45,9 +46,8 @@ describe("Supersedes — superseder excludes only while a_eff > 0", () => {
       expect(ve.verdict).toBe(vipVerdict);
       expect(results.find(r => r.name.startsWith("vipDiscount"))!.applicability).toBe(vipAEff);
 
-      const traced = g.evaluate(newContext(), { trace: true });
-      const gw = traced.find(r => r.name.startsWith("generalDiscount"))!;
-      expect(entry(gw.trace!, "generalDiscount").excluded).toBe(wantExcluded);
+      const [, , traceEntries] = g.evaluateTrace(newContext());
+      expect(entry(traceEntries, "generalDiscount").excluded).toBe(wantExcluded);
     });
   }
 
@@ -70,6 +70,8 @@ describe("Supersedes — chain and cycle", () => {
     const ry = g.rule(y);
     const rx = g.rule(x);
     rx.supersedes(ry);
+    ry.attacks(rx, 0);
+    rz.attacks(rx, 0);
     ry.supersedes(rz);
     if (gateX) g.except(suspendedVIP).attacks(rx);
     return g.run(newContext()).trace.all();
@@ -100,6 +102,7 @@ describe("Supersedes — chain and cycle", () => {
     const general = g.rule(generalDiscount);
     const vip = g.rule(vipDiscount);
     vip.supersedes(general);
+  general.attacks(vip, 0);
     vip.with(spec);
     general.with(spec);
     expect(g.supersedes).toEqual([{ from: vip.id, to: general.id }]);

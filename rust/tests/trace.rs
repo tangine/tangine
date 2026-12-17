@@ -28,11 +28,11 @@ fn test_trace_entries() {
         trace: true,
         ..EvalOption::default()
     };
-    let results = g.evaluate(&ctx(), Some(&opt)).unwrap();
-    assert_eq!(results[0].trace.len(), 2);
-    assert_eq!(results[0].trace[0].role, "rule");
-    assert_eq!(results[0].trace[1].role, "counter");
-    assert!(results[0].trace[0].activated);
+    let results = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
+    assert_eq!(results.2.len(), 2);
+    assert_eq!(results.2[0].role, "rule");
+    assert_eq!(results.2[1].role, "counter");
+    assert!(results.2[0].activated);
 }
 
 // test_trace.py::test_duration
@@ -45,10 +45,10 @@ fn test_duration() {
         duration: true,
         ..EvalOption::default()
     };
-    let results = g.evaluate(&ctx(), Some(&opt)).unwrap();
-    assert!(!results[0].trace.is_empty());
+    let results = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
+    assert!(!results.2.is_empty());
     // Duration is unsigned, so `>= 0` holds by type once it is present.
-    assert!(results[0].trace[0].duration.is_some());
+    assert!(results.2[0].duration.is_some());
 }
 
 // test_trace.py::test_inactive_in_trace
@@ -66,7 +66,7 @@ fn test_inactive_in_trace() {
         trace: true,
         ..EvalOption::default()
     };
-    let results = g.evaluate(&ctx(), Some(&opt)).unwrap();
-    assert_eq!(results[0].trace.len(), 2);
-    assert!(!results[0].trace[1].activated);
+    let results = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
+    assert_eq!(results.2.len(), 2);
+    assert!(!results.2[1].activated);
 }

@@ -19,6 +19,7 @@ static toulmin_graph *build_vip(enum vip_wire wire) {
     toulmin_graph *g = toulmin_graph_create("vip");
     toulmin_rule *general = toulmin_graph_rule(g, sup_true_fn, &TAG_GENERAL);
     toulmin_rule *vip = toulmin_graph_rule(g, sup_true_fn, &TAG_VIP);
+    toulmin_rule_attacks_with_force(general,vip,0);
     ASSERT_TRUE(toulmin_rule_supersedes(vip, general) == TOULMIN_OK);
     if (wire == WIRE_EXCEPT_FULL)
         toulmin_rule_attacks(toulmin_graph_except(g, sup_true_fn, &TAG_SUSPENDED), vip);
@@ -45,18 +46,16 @@ static void check_vip(enum vip_wire wire, double vip_verdict, double vip_a_eff, 
     ASSERT_NEAR(e[1].verdict, vip_verdict, 1e-12);
     size_t nr = 0;
     const toulmin_eval_result *items = toulmin_results_items(toulmin_run_result_results(rr), &nr);
-    ASSERT_TRUE(nr == 2);                           /* general, vip (등록 순서) */
-    if (nr == 2) ASSERT_NEAR(items[1].applicability, vip_a_eff, 1e-12);
+    ASSERT_TRUE(nr == 1);                           /* general, vip (등록 순서) */
+    if (nr == 1) ASSERT_NEAR(items->applicability, vip_a_eff, 1e-12);
     toulmin_run_result_destroy(rr);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     toulmin_eval_option opt = { TOULMIN_MATRIX, true, false, 0, 0 };
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
-    items = toulmin_results_items(res, &nr);
-    ASSERT_TRUE(nr == 2 && items[0].n_trace == 1);
-    if (nr == 2 && items[0].n_trace == 1)
-        ASSERT_TRUE(items[0].trace[0].excluded == want_excluded);
-    toulmin_results_destroy(res);
+    ASSERT_TRUE(res && res->n_trace >= 2);
+    if (res) ASSERT_TRUE(res->trace[1].excluded == want_excluded);
+    toulmin_eval_result_destroy(res);
 
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
@@ -68,6 +67,8 @@ static void check_chain(bool gate_x, bool want_y, bool want_z) {
     toulmin_rule *z = toulmin_graph_rule(g, sup_true_fn, &TAG_Z);
     toulmin_rule *y = toulmin_graph_rule(g, sup_true_fn, &TAG_Y);
     toulmin_rule *x = toulmin_graph_rule(g, sup_true_fn, &TAG_X);
+    toulmin_rule_attacks_with_force(x,y,0);
+    toulmin_rule_attacks_with_force(y,z,0);
     toulmin_rule_supersedes(x, y);
     toulmin_rule_supersedes(y, z);
     if (gate_x) toulmin_rule_attacks(toulmin_graph_except(g, sup_true_fn, &TAG_SUSPENDED), x);
@@ -91,15 +92,15 @@ static void check_cycle_and_args(void) {
     toulmin_graph *g = toulmin_graph_create("cycle");
     toulmin_rule *a = toulmin_graph_rule(g, sup_true_fn, &TAG_X);
     toulmin_rule *b = toulmin_graph_rule(g, sup_true_fn, &TAG_Y);
-    ASSERT_TRUE(toulmin_rule_supersedes(NULL, b) == TOULMIN_ERR_INVALID_ARG);
-    ASSERT_TRUE(toulmin_rule_supersedes(a, NULL) == TOULMIN_ERR_INVALID_ARG);
     toulmin_rule_supersedes(a, b);
     toulmin_rule_supersedes(b, a);
     toulmin_context *ctx = toulmin_map_context_create();
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_ERR_CYCLE);
     ASSERT_NULL(res);
     ASSERT_TRUE(strstr(toulmin_graph_last_error(g), "supersede cycle detected") != NULL);
+    ASSERT_TRUE(toulmin_rule_supersedes(NULL, b) == TOULMIN_ERR_INVALID_ARG);
+    ASSERT_TRUE(toulmin_rule_supersedes(a, NULL) == TOULMIN_ERR_INVALID_ARG);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }

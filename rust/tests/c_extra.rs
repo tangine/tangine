@@ -144,10 +144,10 @@ fn except_gate_bool_except_force() {
         } else {
             d.attacks_with_force(&c, 0.5).unwrap();
         }
-        let r = g.evaluate(&new_ctx(), None).unwrap();
-        assert_eq!(r.len(), 1);
-        near(r[0].verdict, if full { 1.0 } else { 1.0 / 3.0 }, 1e-12);
-        assert_eq!(r[0].applicability, 1.0); // w 자신은 예외에 맞지 않음
+        let r = recorded(&g, &new_ctx(), None);
+
+        near(r.verdict, if full { 1.0 } else { 1.0 / 3.0 }, 1e-12);
+        assert_eq!(r.applicability, 1.0); // w 자신은 예외에 맞지 않음
     }
 }
 
@@ -176,8 +176,8 @@ fn attack_force_default_equals_explicit() {
             c.attacks_with_force(&w, 1.0).unwrap();
             d.attacks_with_force(&w, 1.0).unwrap();
         }
-        let r = g.evaluate(&new_ctx(), None).unwrap();
-        *slot = r[0].verdict;
+        let r = recorded(&g, &new_ctx(), None);
+        *slot = r.verdict;
     }
     assert_eq!(got[0].to_bits(), got[1].to_bits());
     // d: q 0.3 → v_d = -0.4 → x = 0.3; c: x = 0.75. a_eff 0.7, raw 0.7/1.75 = 0.4 → -0.2
@@ -203,10 +203,7 @@ fn attack_force_rejects_bad() {
         assert!(err
             .to_string()
             .contains("force must be between 0.0 and 1.0"));
-        let r = g.evaluate(&new_ctx(), None).unwrap();
-        assert_eq!(r.len(), 2);
-        assert_eq!(r[0].verdict, 1.0);
-        assert_eq!(r[1].verdict, 1.0);
+        assert!(g.evaluate(&new_ctx(), None).is_err());
     }
 }
 
@@ -230,8 +227,7 @@ fn attack_force_bounds_and_cross_graph() {
         x.attacks_with_force(&w, 0.5).unwrap_err().kind(),
         ErrorKind::InvalidArg
     );
-    let r = g.evaluate(&new_ctx(), None).unwrap();
-    assert_eq!(r.len(), 1);
+    assert!(g.evaluate(&new_ctx(), None).is_err());
 }
 
 // c/tests/test_verdict.c test_trace_rule_verdict: Evaluate trace w(v 0.5) ← c(v 0).
@@ -246,15 +242,15 @@ fn trace_rule_verdict_evaluate() {
         .counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.0, None)))
         .unwrap();
     c.attacks(&w).unwrap();
-    let r = g.evaluate(&new_ctx(), Some(&trace_opt())).unwrap();
-    assert_eq!(r.len(), 1);
-    let t = &r[0].trace;
+    let r = recorded(&g, &new_ctx(), Some(&trace_opt()));
+
+    let t = &r.trace;
     assert_eq!(t.len(), 2);
     assert_eq!(t[0].rule_verdict, 0.5);
     assert!(t[0].activated);
     assert_eq!(t[1].rule_verdict, 0.0);
     assert!(t[1].activated);
-    near(r[0].verdict, 0.0, 1e-12);
+    near(r.verdict, 0.0, 1e-12);
 }
 
 // c/tests/test_verdict.c test_trace_rule_verdict: Run trace는 전 노드 rule_verdict,
@@ -264,24 +260,29 @@ fn trace_rule_verdict_run() {
     let fired = Rc::new(Cell::new(0));
     let g = Graph::new("run-v");
     let (f1, f2, f3) = (fired.clone(), fired.clone(), fired.clone());
-    g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.5, None)))
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.5, None)))
         .unwrap()
         .run_on(move |_: &TraceEntry, _: &Trace| {
             f1.set(f1.get() + 1);
             Ok(())
         });
-    g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.0, None)))
+    let b = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.0, None)))
         .unwrap()
         .run_on(move |_: &TraceEntry, _: &Trace| {
             f2.set(f2.get() + 1);
             Ok(())
         });
-    g.except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((-1.0, None)))
+    let c = g
+        .except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((-1.0, None)))
         .unwrap()
         .run_on(move |_: &TraceEntry, _: &Trace| {
             f3.set(f3.get() + 1);
             Ok(())
         });
+    b.attacks_with_force(&a, 0.25).unwrap();
+    c.attacks_with_force(&a, 0.25).unwrap();
     let rr = g.run(&new_ctx(), None).unwrap();
     assert_eq!(fired.get(), 1);
     let all = rr.trace.all();
@@ -292,9 +293,9 @@ fn trace_rule_verdict_run() {
     assert_eq!(all[2].rule_verdict, -1.0);
     assert!(!all[2].activated);
     assert_eq!(all[2].role, "except");
-    assert_eq!(rr.results.len(), 2);
+    assert_eq!(rr.results.len(), 1);
     assert_eq!(rr.results[0].applicability, 0.75);
-    assert_eq!(rr.results[1].applicability, 0.5);
+    assert_eq!(all[1].verdict, 0.0);
 }
 
 // c/tests/test_verdict.c test_verdict_register: 같은 함수를 역할만 바꿔 다시 등록하면
@@ -303,7 +304,8 @@ fn trace_rule_verdict_run() {
 fn verdict_register_duplicate_across_roles() {
     let g = Graph::new("reg");
     g.rule(vv_one).unwrap();
-    let err = g.counter(vv_one).err().unwrap();
+    g.counter(vv_one).unwrap();
+    let err = g.evaluate(&new_ctx(), None).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Duplicate);
     assert!(err.to_string().contains("duplicate"));
     g.rule(vb_true).unwrap();
@@ -363,7 +365,8 @@ impl Spec for BadSpec {
 fn register_and_duplicate() {
     let g = Graph::new("test");
     g.rule(always_true).unwrap();
-    let err = g.rule(always_true).err().unwrap();
+    g.rule(always_true).unwrap();
+    let err = g.evaluate(&new_ctx(), None).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Duplicate);
     assert!(err.to_string().contains("duplicate"));
     // 원본은 user_data를 달리해 counter로 등록한다. Rust에서는 같은 함수 타입이 같은
@@ -430,10 +433,10 @@ fn trace_entries_fields() {
         .counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
     r.attacks(&w).unwrap();
-    let res = g.evaluate(&new_ctx(), Some(&trace_opt())).unwrap();
-    assert_eq!(res.len(), 1);
-    near(res[0].verdict, 0.0, 1e-9);
-    let t = &res[0].trace;
+    let res = recorded(&g, &new_ctx(), Some(&trace_opt()));
+
+    near(res.verdict, 0.0, 1e-9);
+    let t = &res.trace;
     assert_eq!(t.len(), 2);
     assert_eq!(t[0].role, "rule");
     assert_eq!(t[1].role, "counter");
@@ -484,6 +487,7 @@ fn run_on_active_only() {
     let w2 = g.rule(rb_fn).unwrap();
     let c = g.counter(toulmin_fn).unwrap();
     c.attacks(&w2).unwrap();
+    w2.attacks_with_force(&w, 0.0).unwrap();
     w.run_on(move |_: &TraceEntry, _: &Trace| {
         a.set(true);
         Ok(())
@@ -506,6 +510,7 @@ fn run_trace_fields() {
     let w2 = g.rule(rb_fn).unwrap();
     let c = g.counter(toulmin_fn).unwrap();
     c.attacks(&w2).unwrap();
+    w2.attacks_with_force(&w, 0.0).unwrap();
     let ctx = new_ctx();
     let rr = g.run(&ctx, None).unwrap();
     let tr = &rr.trace;
@@ -578,7 +583,7 @@ fn expectations_on_graph_results() {
 
     let g1 = Graph::new("v1");
     g1.rule(ew_fn).unwrap();
-    let res_v1 = g1.evaluate(&ctx, None).unwrap();
+    let res_v1 = g1.run(&ctx, None).unwrap().results;
     assert!(verdict_above(0.5)(&res_v1).is_ok());
     assert!(verdict_at_most(0.5)(&res_v1).is_err());
     assert!(verdict_between(0.9, 1.1)(&res_v1).is_ok());
@@ -591,13 +596,37 @@ fn expectations_on_graph_results() {
     let d = g13.except(ed_fn).unwrap();
     r.attacks(&w).unwrap();
     d.attacks_with_force(&r, 0.5).unwrap();
-    let res_v13 = g13.evaluate(&ctx, None).unwrap();
+    let res_v13 = g13.run(&ctx, None).unwrap().results;
     assert!(verdict_between(0.0, 0.5)(&res_v13).is_ok());
     assert!(verdict_above(0.5)(&res_v13).is_err());
 
     let ge = Graph::new("empty");
     ge.rule(eoff_fn).unwrap();
-    let res_empty = ge.evaluate(&ctx, None).unwrap();
+    let res_empty = ge.run(&ctx, None).unwrap().results;
     assert!(no_result()(&res_empty).is_ok());
     assert!(verdict_above(0.0)(&res_empty).is_err());
+}
+
+// Verify that the trace and applicability snapshot describes the returned claim.
+fn recorded(
+    g: &toulmin::Graph,
+    ctx: &std::rc::Rc<dyn toulmin::Context>,
+    opt: Option<&toulmin::EvalOption>,
+) -> toulmin::EvalResult {
+    type Map = std::collections::HashMap<String, std::rc::Rc<dyn std::any::Any>>;
+    let (v, ev) = g.evaluate(ctx, opt).unwrap();
+    let index = ctx.get("judgments").unwrap().downcast::<Map>().unwrap();
+    let record = index
+        .values()
+        .next()
+        .unwrap()
+        .downcast_ref::<Map>()
+        .unwrap();
+    let rows = record["results"]
+        .downcast_ref::<Vec<toulmin::EvalResult>>()
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].verdict, v);
+    assert_eq!(rows[0].evidence.is_some(), ev.is_some());
+    rows[0].clone()
 }

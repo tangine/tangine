@@ -137,24 +137,15 @@ toulmin__any_fn toulmin__meta_fn(const toulmin_rule_meta *m) {
 }
 
 /* 규칙을 등록한다. fn(bool)과 vfn(verdict) 중 정확히 하나만 non-NULL로 넘긴다.
-   실패(NULL 인자/중복/메모리) 시 NULL + last_error 기록. */
+   실패(NULL 인자/메모리) 시 NULL + last_error 기록. */
 static toulmin_rule *toulmin__register(toulmin_graph *g, toulmin_rule_func fn, toulmin_verdict_func vfn,
                              void *user_data, toulmin_strength strength, const char *role) {
     if (!g) return NULL;
-    if (!fn && !vfn) { toulmin__set_error(g, TOULMIN_ERR_INVALID_ARG, "fn must not be NULL"); return NULL; }
+    if (!fn && !vfn) { toulmin__builder_fail(g, TOULMIN_ERR_INVALID_ARG, "fn must not be NULL"); return NULL; }
 
     toulmin__any_fn key = fn ? (toulmin__any_fn)fn : (toulmin__any_fn)vfn;
     char *rid = toulmin__rule_id(g, key, user_data, NULL, 0);
     if (!rid) { toulmin__set_error(g, TOULMIN_ERR_NOMEM, "out of memory"); return NULL; }
-
-    /* 중복 검출: 같은 (fn, user_data) 쌍 → 같은 funcID → 이름 충돌 */
-    for (size_t i = 0; i < g->n_rules; i++) {
-        if (strcmp(g->rules[i].name, rid) == 0) {
-            toulmin__set_error(g, TOULMIN_ERR_DUPLICATE, "duplicate rule registration: %s", rid);
-            free(rid);
-            return NULL;
-        }
-    }
 
     if (!toulmin__rules_reserve(g, g->n_rules + 1)) { free(rid); return NULL; }
     size_t idx = g->n_rules++;

@@ -310,9 +310,10 @@ fn diamond_dag_runs_shared_sub_twice() {
         });
 
     let root = Graph::new("root-diamond");
-    root.rule(left_rule).unwrap().run(&shared);
-    root.rule(right_rule).unwrap().run(&shared);
+    let a = root.rule(left_rule).unwrap().run(&shared);
+    let b = root.rule(right_rule).unwrap().run(&shared);
 
+    b.attacks_with_force(&a, 0.25).unwrap();
     root.run(&new_ctx(), None).unwrap(); // must not fail (legal DAG)
     assert_eq!(counter.get(), 2);
 }
@@ -359,4 +360,15 @@ fn sub_handler_error_wrapped_and_propagated() {
     assert_eq!(inner_err.kind(), ErrorKind::Handler);
     let root = inner.source().expect("root cause");
     assert!(root.downcast_ref::<Boom>().is_some());
+}
+
+#[test]
+fn invalid_descendant_rejected_before_execution() {
+    let bad = Graph::new("empty");
+    let parent = Graph::new("parent");
+    parent
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| -> RuleOut { panic!("ran before validation") })
+        .unwrap()
+        .run(&bad);
+    assert!(parent.run(&new_ctx(), None).is_err());
 }

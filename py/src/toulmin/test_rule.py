@@ -62,7 +62,7 @@ def test_attack_force_default_is_one():
     c = g.counter(_const(True))
     c.attacks(w)
     assert g.defeats[0].force == 1.0
-    assert g.evaluate(MapContext())[0].verdict == 0.0
+    assert g.evaluate(MapContext())[0] == 0.0
 
 
 @pytest.mark.parametrize("bad", [-0.1, 1.1, float("nan"), float("inf")])
@@ -82,7 +82,7 @@ def test_attack_force_survives_with_spec_rename():
     c.attacks(w, 0.5)
     c.with_spec(Tag("x"))
     assert g.defeats[0].force == 0.5
-    assert math.isclose(g.evaluate(MapContext())[0].verdict, 1.0 / 3.0)
+    assert math.isclose(g.evaluate(MapContext())[0], 1.0 / 3.0)
 
 
 if __name__ == "__main__":

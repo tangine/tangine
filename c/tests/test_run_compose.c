@@ -140,7 +140,44 @@ static void test_run_nil_subgraph(void) {
     toulmin_map_context_destroy(ctx);
 }
 
+static toulmin_status counted(toulmin_context *c,toulmin_spec *const *s,size_t n,void *ud,bool *act,void **ev) {
+    (void)c;(void)s;(void)n;
+    ++*(int *)ud;
+    *act=true;
+    *ev=NULL;
+    return TOULMIN_OK;
+}
+
+static void test_invalid_descendant(void) {
+    int calls=0;
+    bool fired=false;
+    toulmin_graph *g=toulmin_graph_create("parent"), *child=toulmin_graph_create("child"), *leaf=toulmin_graph_create("leaf");
+    toulmin_context *ctx=toulmin_map_context_create();
+    toulmin_rule *root=toulmin_graph_rule(g,counted,&calls);
+    toulmin_rule_run_on(root,mark_ran,&fired);
+    toulmin_rule_run(root,child);
+    toulmin_rule_run(toulmin_graph_rule(child,sub_fn,NULL),leaf);
+    toulmin_rule *a=toulmin_graph_rule(leaf,g1_fn,NULL);
+    toulmin_rule *b=toulmin_graph_rule(leaf,g2_fn,NULL);
+    toulmin_run_result *rr=NULL;
+    ASSERT_TRUE(toulmin_graph_run(g,ctx,NULL,&rr)==TOULMIN_ERR_BUILDER);
+    ASSERT_TRUE(!calls && !fired && !rr);
+    toulmin_rule_attacks(b,a);
+    toulmin_rule_attacks(b,b);
+    ASSERT_TRUE(toulmin_graph_run(g,ctx,NULL,&rr)==TOULMIN_ERR_CYCLE);
+    ASSERT_TRUE(!calls && !fired && !rr);
+    toulmin_eval_option opt={.method=TOULMIN_RECURSIVE};
+    ASSERT_TRUE(toulmin_graph_run(g,ctx,&opt,&rr)==TOULMIN_OK);
+    ASSERT_TRUE(calls==1 && fired && rr);
+    toulmin_run_result_destroy(rr);
+    toulmin_graph_destroy(g);
+    toulmin_graph_destroy(child);
+    toulmin_graph_destroy(leaf);
+    toulmin_map_context_destroy(ctx);
+}
+
 void test_run_compose(void) {
+    test_invalid_descendant();
     test_run_compose_basic();
     test_run_compose_verdict_isolation();
     test_run_compose_handler_then_sub();

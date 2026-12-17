@@ -74,6 +74,18 @@ pub(crate) fn evaluate(
     opt: EvalOption,
     full: bool,
 ) -> Result<Outcome, Error> {
+    prepare(s, ctx, opt)?.run(opt, full)
+}
+
+pub(crate) fn validate(s: &Snapshot, ctx: &dyn Context, opt: EvalOption) -> Result<(), Error> {
+    prepare(s, ctx, opt).map(drop)
+}
+
+fn prepare<'a>(
+    s: &'a Snapshot,
+    ctx: &'a dyn Context,
+    opt: EvalOption,
+) -> Result<Engine<'a>, Error> {
     let n = s.names.len();
 
     if [opt.alpha, opt.n]
@@ -84,6 +96,24 @@ pub(crate) fn evaluate(
             ErrorKind::InvalidArg,
             "toulmin: Alpha and N must be finite and positive or zero for defaults",
         ));
+    }
+    let mut ids = std::collections::HashSet::new();
+    if s.names.iter().any(|id| !ids.insert(id)) {
+        return Err(Error::new(
+            ErrorKind::Duplicate,
+            "duplicate final rule identity",
+        ));
+    }
+    for group in [&s.defeats, &s.supersedes] {
+        let mut seen = std::collections::HashSet::new();
+        for e in group {
+            if e.from >= n || e.to >= n {
+                return Err(Error::new(ErrorKind::InvalidArg, "unknown endpoint"));
+            }
+            if !seen.insert((e.from, e.to)) {
+                return Err(Error::new(ErrorKind::Duplicate, "duplicate directed edge"));
+            }
+        }
     }
     let mut cycles = Vec::new();
     // 순환 검출: to → 공격자
@@ -124,20 +154,30 @@ pub(crate) fn evaluate(
         attacker[d.from] = true;
     }
 
-    // SCC 바깥을 공격하는 구성원이 하나라도 있으면 전체를 내부 근거로 둔다.
+    let mut terminals = (0..n).filter(|&i| !attacker[i]);
+    let claim = terminals
+        .next()
+        .ok_or_else(|| Error::new(ErrorKind::InvalidArg, "missing terminal claim"))?;
+    if terminals.next().is_some()
+        || s.roles[claim] != "rule"
+        || s.strengths[claim] == Strength::Defeater
+    {
+        return Err(Error::new(
+            ErrorKind::InvalidArg,
+            "expected one terminal general rule",
+        ));
+    }
     if !cycles.is_empty() {
-        let mut internal = vec![false; n];
-        for d in &s.defeats {
-            if let Some(from) = &cycles[d.from] {
-                if !cycles[d.to].as_ref().is_some_and(|to| Rc::ptr_eq(from, to)) {
-                    internal[from[0]] = true;
-                }
+        let mut seen = vec![false; n];
+        let mut stack = vec![claim];
+        while let Some(i) = stack.pop() {
+            if !seen[i] {
+                seen[i] = true;
+                stack.extend(adj[i].iter().copied());
             }
         }
-        for (v, c) in cycles.iter().enumerate() {
-            if let Some(ids) = c {
-                attacker[v] = internal[ids[0]];
-            }
+        if seen.contains(&false) {
+            return Err(Error::new(ErrorKind::Cycle, "cycle has no path to claim"));
         }
     }
     let e = Engine {
@@ -158,7 +198,7 @@ pub(crate) fn evaluate(
         trace_entries: Vec::new(),
         err: None,
     };
-    e.run(opt, full)
+    Ok(e)
 }
 
 impl Engine<'_> {
@@ -385,7 +425,7 @@ impl Engine<'_> {
             }
             let verdict = self.calc(r, opt.trace.then_some(opt.duration));
             self.check()?;
-            if !self.active[r] {
+            if full && !self.active[r] {
                 continue;
             }
             let mut result = EvalResult {

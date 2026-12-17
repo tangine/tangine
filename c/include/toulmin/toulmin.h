@@ -136,7 +136,7 @@ typedef struct toulmin_rule  toulmin_rule;
 toulmin_graph *toulmin_graph_create(const char *name);
 void      toulmin_graph_destroy(toulmin_graph *g);
 
-/* 등록: 실패(NULL 인자/중복/메모리) 시 NULL 반환 + last_error 기록 */
+/* 등록: 실패(NULL 인자/메모리) 시 NULL 반환 + last_error 기록 */
 toulmin_rule *toulmin_graph_rule(toulmin_graph *g, toulmin_rule_func fn, void *user_data);
 toulmin_rule *toulmin_graph_counter(toulmin_graph *g, toulmin_rule_func fn, void *user_data);
 toulmin_rule *toulmin_graph_except(toulmin_graph *g, toulmin_rule_func fn, void *user_data);
@@ -178,10 +178,13 @@ void toulmin_graph_set_evidence_destructor(toulmin_graph *g, void (*dtor)(void *
      raw = q·a_eff/(1+S),  verdict = 2·raw − 1    (Strict는 반박·예외를 모두 무시)
    예외(Except) 여부는 공격자 노드의 strength(TOULMIN_DEFEATER) 또는 등록 role("except")로 판정한다.
    규칙 함수가 실패(TOULMIN_OK 외)하거나 범위 밖·NaN verdict를 내면 TOULMIN_ERR_RULE.
-   성공: TOULMIN_OK + *out에 toulmin_results (호출자가 toulmin_results_destroy, graph보다 먼저 해제).
+   성공: TOULMIN_OK + *out에 단일 결론 (호출자가 toulmin_eval_result_destroy, graph보다 먼저 해제).
    실패: toulmin_status 반환 + toulmin_graph_last_error(g)에 메시지, *out은 NULL. */
 toulmin_status toulmin_graph_evaluate(toulmin_graph *g, toulmin_context *ctx,
-                            const toulmin_eval_option *opt, toulmin_results **out);
+                            const toulmin_eval_option *opt, toulmin_eval_result **out);
+toulmin_status toulmin_graph_evaluate_trace(toulmin_graph *g, toulmin_context *ctx,
+                            const toulmin_eval_option *opt, toulmin_eval_result **out);
+void toulmin_eval_result_destroy(toulmin_eval_result *claim);
 
 /* --- Run 엔진 (Phase 005) --- */
 
@@ -242,7 +245,7 @@ toulmin_expectation toulmin_no_result(void);
 
 /* 첫 결과의 verdict를 기대값에 대조한다.
    통과: TOULMIN_OK. 실패: TOULMIN_ERR_INVALID_ARG + errbuf에 사유(errbuf NULL 허용). */
-toulmin_status toulmin_expect_check(const toulmin_results *results, toulmin_expectation e,
+toulmin_status toulmin_expect_check(const toulmin_eval_result *results, toulmin_expectation e,
                           char *errbuf, size_t errlen);
 
 /* --- 테스트 헬퍼: 테이블 주도 케이스 --- */

@@ -6,6 +6,7 @@
 
 /* opaque toulmin_results 실체. */
 struct toulmin_results {
+    toulmin_eval_result claim; /* first member, address shared with the owner */
     toulmin_results *groups, *next;
     bool owns_names;
     toulmin_eval_result *items;
@@ -173,9 +174,7 @@ static toulmin_value *snapshot_rows(const toulmin_results *r) {
    quantified calls and endpoint loops may see a parent map through get. */
 toulmin_status toulmin__record_judgment(toulmin_context *ctx, const char *name, const toulmin_results *r) {
     if (!name || !*name || !ctx->get || !ctx->set) return TOULMIN_OK;
-    double verdict = -1;
-    for (size_t i = 0; i < r->len; i++)
-        if (r->items[i].verdict > verdict) verdict = r->items[i].verdict;
+    double verdict = r->len ? r->items->verdict : -1;
     toulmin_value *record = toulmin_value_map();
     if (!record || !put(record, "verdict", toulmin_value_float(verdict)) ||
         !put(record, "results", snapshot_rows(r))) {
@@ -189,4 +188,18 @@ toulmin_status toulmin__record_judgment(toulmin_context *ctx, const char *name, 
     if (!put(map, name, record)) { toulmin_value_release(map); return TOULMIN_ERR_NOMEM; }
     toulmin__store_judgments(ctx, map);
     return TOULMIN_OK;
+}
+
+toulmin_eval_result *toulmin__detach_claim(toulmin_results *r) {
+    r->claim=*r->items;
+    free(r->items);
+    r->items=NULL;
+    r->len=r->cap=0;
+    return &r->claim;
+}
+
+void toulmin_eval_result_destroy(toulmin_eval_result *claim) {
+    if (!claim) return;
+    free(claim->trace);
+    toulmin_results_destroy((toulmin_results *)claim);
 }

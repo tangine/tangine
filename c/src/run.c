@@ -120,15 +120,29 @@ toulmin_status toulmin_graph_run(toulmin_graph *g, toulmin_context *ctx,
     const toulmin_graph *cyc = NULL;
     toulmin__gcolor_set set = {0};
     toulmin_status st = toulmin__run_cycle_dfs(g, &set, &cyc);
+    toulmin_eval_option o = toulmin__resolve_option(opt);
+    /* The root is prepared by run_depth before any callback. Check every
+       reachable child, even under rules that may turn out to be inactive. */
+    for (size_t i=1; st==TOULMIN_OK && i<set.len; i++) {
+        toulmin_graph *sub=set.items[i].g;
+        toulmin_eval_state es;
+        size_t claim;
+        st=toulmin__prepare(sub,ctx,o,&es,&claim);
+        if (st==TOULMIN_OK) toulmin__eval_state_free(&es);
+        else {
+            const char *why=toulmin_graph_last_error(sub);
+            toulmin__set_error(g,st,"subgraph %s: %s",sub->name?sub->name:"",why?why:"invalid graph");
+        }
+    }
     toulmin__gcolor_set_free(&set);
     if (st == TOULMIN_ERR_RUN_CYCLE) {
         toulmin__set_error(g, st, "run cycle detected at graph \"%s\"",
                       cyc && cyc->name ? cyc->name : "");
         return st;
     }
-    if (st != TOULMIN_OK) return st;   /* 색칠 집합 할당 실패(NOMEM) */
+    if (st != TOULMIN_OK) return st;
 
-    toulmin_eval_option o = toulmin__resolve_option(opt);
+
     o.trace = false;      /* 강제 off — full pass는 공유·비초기화 상태에서만 정확 */
     o.duration = false;
     return toulmin__run_depth(g, ctx, o, 0, out);

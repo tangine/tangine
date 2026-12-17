@@ -9,20 +9,20 @@ describe("Trace", () => {
     const w = g.rule(wFn);
     const r = g.counter(rFn);
     r.attacks(w);
-    const results = g.evaluate(newContext(), { trace: true });
-    expect(results[0].trace).toHaveLength(2);
-    expect(results[0].trace![0].role).toBe("rule");
-    expect(results[0].trace![1].role).toBe("counter");
-    expect(results[0].trace![0].activated).toBe(true);
+    const results = g.evaluateTrace(newContext(), { trace: true });
+    expect(results[2]).toHaveLength(2);
+    expect(results[2]![0].role).toBe("rule");
+    expect(results[2]![1].role).toBe("counter");
+    expect(results[2]![0].activated).toBe(true);
   });
 
   it("duration measures time", () => {
     const g = new Graph("test");
     const fn: RuleFunc = (ctx, specs) => [true, null];
     g.rule(fn);
-    const results = g.evaluate(newContext(), { duration: true });
-    expect(results[0].trace).toBeDefined();
-    expect(results[0].trace![0].duration).toBeGreaterThanOrEqual(0);
+    const results = g.evaluateTrace(newContext(), { duration: true });
+    expect(results[2]).toBeDefined();
+    expect(results[2]![0].duration).toBeGreaterThanOrEqual(0);
   });
 
   it("inactive rule appears in trace", () => {
@@ -32,8 +32,8 @@ describe("Trace", () => {
     const w = g.rule(wFn);
     const r = g.counter(rFn);
     r.attacks(w);
-    const results = g.evaluate(newContext(), { trace: true });
-    expect(results[0].trace).toHaveLength(2);
-    expect(results[0].trace![1].activated).toBe(false);
+    const results = g.evaluateTrace(newContext(), { trace: true });
+    expect(results[2]).toHaveLength(2);
+    expect(results[2]![1].activated).toBe(false);
   });
 });

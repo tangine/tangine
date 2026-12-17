@@ -183,10 +183,7 @@ fn evaluate_pure_and_idempotent() {
     let r2 = g.evaluate(&ctx, None).unwrap();
 
     assert!(fired.borrow().is_empty()); // evaluate never fires handlers
-    assert_eq!(r1.len(), r2.len());
-    let v1: Vec<f64> = r1.iter().map(|x| x.verdict).collect();
-    let v2: Vec<f64> = r2.iter().map(|x| x.verdict).collect();
-    assert_eq!(v1, v2);
+    assert_eq!(r1.0, r2.0);
 }
 
 // test_run.py::test_handler_raise_stops_and_propagates_with_context
@@ -227,6 +224,8 @@ fn handlers_fire_in_registration_order() {
     let c = g
         .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
+    b.attacks_with_force(&a, 0.25).unwrap();
+    c.attacks_with_force(&a, 0.25).unwrap();
     a.run_on(recorder(&order, "a"));
     b.run_on(recorder(&order, "b"));
     c.run_on(recorder(&order, "c"));

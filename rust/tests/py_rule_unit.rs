@@ -117,7 +117,7 @@ fn test_attack_force_default_is_one() {
     let c = g.counter(k!(true)).unwrap();
     c.attacks(&w).unwrap();
     // force 1: S = 1 -> raw 1/2 -> verdict 0
-    assert_eq!(g.evaluate(&ctx(), None).unwrap()[0].verdict, 0.0);
+    assert_eq!(g.evaluate(&ctx(), None).unwrap().0, 0.0);
 }
 
 // test_rule.py test_attack_force_rejects_invalid
@@ -134,12 +134,8 @@ fn test_attack_force_rejects_invalid() {
                 .contains("force must be between 0.0 and 1.0"),
             "{err}"
         );
-        // no edge was added: w is unattacked
-        assert_eq!(
-            g.evaluate(&ctx(), None).unwrap()[0].verdict,
-            1.0,
-            "bad={bad}"
-        );
+        c.attacks_with_force(&w, 0.0).unwrap(); // no edge was added: w is unattacked
+        assert_eq!(g.evaluate(&ctx(), None).unwrap().0, 1.0, "bad={bad}");
     }
 }
 
@@ -151,7 +147,7 @@ fn test_attack_force_survives_with_spec_rename() {
     let c = g.counter(k!(true)).unwrap();
     c.attacks_with_force(&w, 0.5).unwrap();
     c.with_spec(Tag("x".to_string())).unwrap();
-    let v = g.evaluate(&ctx(), None).unwrap()[0].verdict;
+    let v = g.evaluate(&ctx(), None).unwrap().0;
     assert!(isclose(v, 1.0 / 3.0), "{v}");
 }
 
@@ -314,8 +310,9 @@ fn test_diamond_dag_is_acyclic() {
     let shared = Graph::new("shared");
     shared.rule(shared_rule).unwrap();
     let root = Graph::new("root3");
-    root.rule(left_rule).unwrap().run(&shared);
-    root.rule(right_rule).unwrap().run(&shared);
+    let a = root.rule(left_rule).unwrap().run(&shared);
+    let b = root.rule(right_rule).unwrap().run(&shared);
+    b.attacks_with_force(&a, 0.25).unwrap();
     assert!(root.run(&ctx(), None).is_ok());
 }
 

@@ -51,11 +51,11 @@ premium.attacks(limited)
 const incident = g.counter(isIncidentMode)   // 목요일: 장애 대응 제한
 incident.attacks(premium)
 
-const results = g.evaluate(newContext())
-// results[0].verdict > 0: 허용
+const [verdict, evidence] = g.evaluate(newContext())
+// verdict > 0: 허용
 ```
 
-### Python (planned)
+### Python
 
 ```python
 g = Graph("api:access")
@@ -65,7 +65,7 @@ exempt  = g.except_(is_internal_ip)
 blocked.attacks(auth)
 exempt.attacks(blocked)
 
-results = g.evaluate(MapContext())
+verdict, evidence = g.evaluate(MapContext())
 ```
 
 ### Go
@@ -168,7 +168,7 @@ expunged.Attacks(criminal)  // 말소가 전과를 무력화
 
 ### 순환 반박과 정규화
 
-기본 모드에서는 순환을 거부한다. 순환을 허용하려면 평가할 때 `Recursive`를 선택한다. 자기 반박과 상호 반박을 포함한 강연결요소 안에서 이전 회차의 판정값으로 동시에 갱신한다. Go에서는 모든 노드가 순환 밖의 유일한 최종 주장에 도달해야 한다. 순환 자체가 종점이면 규칙을 실행하기 전에 오류를 반환한다. 다른 포트는 아직 말단 순환의 활성 노드들을 반환한다.
+기본 모드에서는 순환을 거부한다. 순환을 허용하려면 평가할 때 `Recursive`를 선택한다. 자기 반박과 상호 반박을 포함한 강연결요소 안에서 이전 회차의 판정값으로 동시에 갱신한다. 다섯 언어에서 각 노드는 순환 밖의 유일한 최종 주장에 도달해야 한다. 순환 자체가 종점이면 규칙을 실행하기 전에 오류를 반환한다.
 
 두 모드 모두 Alpha와 N을 선택할 수 있다. 생략하거나 0을 주면 각각 1이다. 음수와 비유한 값은 오류다. 아래 식에서 h는 반박자가 받은 공격까지 반영한 강도다.
 
@@ -179,7 +179,7 @@ S   = (Σ F_ji · h_j^N) / Alpha
 
 Alpha가 커지면 반박에 덜 민감해지고, N이 커지면 부분적인 반박의 영향이 줄어든다. 예외의 곱셈에는 둘 다 적용하지 않는다. 순환 내부의 최초 반박 강도는 0이다. 최대 판정 변화가 1e-12 이하일 때 끝내며 4,096회 안에 수렴하지 않으면 오류를 반환한다. 예외가 포함된 반박 순환, 우선권 순환, 실행 순환은 허용하지 않는다.
 
-공통 검증 사례에서 A와 B의 규칙 반환값은 1과 0.4이고, 서로를 반박하는 강도는 A→B 0.7, B→A 0.3이다. 반환값 0인 예외 E가 강도 0.25로 A를 공격한다. Alpha 1.5와 N 2를 쓰면 A와 B의 적용도는 0.875와 0.7, 최종 판정은 각각 0.65684948704와 0.06039114986이다.
+공통 검증 사례에서 A와 B의 규칙 반환값은 1과 0.4이고, 서로를 반박하는 강도는 A→B 0.7, B→A 0.3이다. 반환값 0인 예외 E가 강도 0.25로 A를 공격한다. Alpha 1.5와 N 2를 쓰면 A와 B의 적용도는 0.875와 0.7, A가 별도 최종 주장을 공격할 때 두 내부 판정은 각각 0.65684948704와 0.06039114986이다.
 
 ### Verdict
 
@@ -271,7 +271,7 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 
 ## Run
 
-`Evaluate`는 판정하고 반환만 한다 — 순수하고 멱등하다. `Run`은 먼저 판정한 뒤 **행동한다**:
+`Evaluate`는 결론 하나의 판정값과 근거를 돌려주고 성공한 판정을 맥락에 기록한다. `Run`은 먼저 판정한 뒤 **행동한다**:
 전체 패스를 수행하고, **Active** 노드마다 핸들러를 하나 발화한다. 노드는 규칙이 적용되고
 **우세**할 때(`activated && verdict > 0`) Active이며, 이벤트는 이 하나뿐이다. 다른 노드의
 결과가 궁금하면 반환된 trace를 읽는다: `verdict > 0` 우세, `verdict <= 0` 패배,

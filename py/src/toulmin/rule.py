@@ -25,9 +25,11 @@ class Rule:
         target의 분모에 F·(v+1)/2를 더하고, 예외(except)는 target의 적용도에
         1 − F·(v+1)/2를 곱한다. NaN·범위 밖이면 ValueError.
         """
+        if not isinstance(target, Rule) or self._graph is not target._graph:
+            raise ValueError("edge endpoints must belong to the same graph")
         from toulmin.defeat_edge import DefeatEdge
         f = attack_force(force)
-        self._graph.defeats.append(DefeatEdge(from_=self.id, to=target.id, force=f))
+        self._graph.defeats.append(DefeatEdge(from_=self.id, to=target.id, source_index=self._idx, target_index=target._idx, force=f))
 
     def supersedes(self, target: Rule) -> None:
         """이 규칙이 target을 크리스프하게 배제(supersede)한다는 간선을 선언한다.
@@ -37,8 +39,10 @@ class Rule:
         strict 규칙은 a_eff = (v+1)/2다. 예외가 이 규칙을 완전히 막으면 배제도 풀린다.
         간선은 h-Categoriser 순회에 들어가지 않고 TraceEntry.excluded만 정한다.
         """
+        if not isinstance(target, Rule) or self._graph is not target._graph:
+            raise ValueError("edge endpoints must belong to the same graph")
         from toulmin.defeat_edge import DefeatEdge
-        self._graph.supersedes.append(DefeatEdge(from_=self.id, to=target.id))
+        self._graph.supersedes.append(DefeatEdge(from_=self.id, to=target.id, source_index=self._idx, target_index=target._idx))
 
     def with_spec(self, spec: Spec) -> Rule:
         spec.validate()
@@ -89,17 +93,14 @@ class Rule:
 
     def _refresh_id(self) -> Rule:
         meta = self._graph.rules[self._idx]
-        old_id = meta.name
         new_id = rule_id(self._fn, meta.specs) + self._quantifier
         meta.name = new_id
         self.id = new_id
-        role = self._graph.roles.pop(old_id, None)
-        if role is not None:
-            self._graph.roles[new_id] = role
+        self._graph.roles = {r.name: role for r, role in zip(self._graph.rules, self._graph._roles)}
         for edge in [*self._graph.defeats, *self._graph.supersedes]:
-            if edge.from_ == old_id:
+            if edge.source_index == self._idx:
                 edge.from_ = new_id
-            if edge.to == old_id:
+            if edge.target_index == self._idx:
                 edge.to = new_id
         return self
 
@@ -114,7 +115,8 @@ class Rule:
         return self
 
     def run(self, g: Any) -> "Rule":  # g: Graph — Active면 Run할 하위 그래프
-        if g is None:
+        from toulmin.graph import Graph
+        if not isinstance(g, Graph):
             raise ValueError("toulmin: run requires a non-None sub-graph")
         self._graph.rules[self._idx].run_graph = g
         return self

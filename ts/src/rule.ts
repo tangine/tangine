@@ -1,3 +1,4 @@
+import { wiringErrors } from "./rule-meta.js";
 import type { Spec, NodeHandler } from "./types.js";
 import type { Graph } from "./graph.js";
 import { MapContext } from "./map-context.js";
@@ -28,9 +29,11 @@ export class Rule {
   private graph: Graph;
   private idx: number;
   private fn: RuleFunc;
+  private readonly role: string;
   private quantifier = "";
 
   constructor(id: string, graph: Graph, idx: number, fn: RuleFunc) {
+    this.role = graph.roles.get(id)!;
     this.id = id; this.graph = graph; this.idx = idx; this.fn = fn;
   }
 
@@ -39,11 +42,18 @@ export class Rule {
    * The optional force F in [0, 1] (default 1) scales the attack: a rebuttal
    * (counter or rule attacker) adds F·(v+1)/2 to the target's denominator, and an
    * exception (except) multiplies the target's applicability by 1 − F·(v+1)/2.
-   * Throws if more than one force is given, or force is NaN or outside [0, 1].
+   * Evaluation throws if more than one force is given, or force is NaN or outside [0, 1].
    */
   attacks(target: Rule, ...force: number[]): void {
-    const f = attackForce(force);
-    this.graph.defeats.push({ from: this.id, to: target.id, force: f });
+    if (target?.graph !== this.graph) {
+      wiringErrors.set(this.graph, new Error("attack target must belong to same graph"));
+      return;
+    }
+    let f: number;
+    try { f = attackForce(force); }
+    catch (err) { wiringErrors.set(this.graph, err as Error); return; }
+    const source = this;
+    this.graph.defeats.push({ get from() { return source.id; }, get to() { return target.id; }, force: f });
   }
 
   /**
@@ -54,7 +64,12 @@ export class Rule {
    * rule lifts the exclusion. The edge never enters the h-Categoriser traversal.
    */
   supersedes(target: Rule): void {
-    this.graph.supersedes.push({ from: this.id, to: target.id });
+    if (target?.graph !== this.graph) {
+      wiringErrors.set(this.graph, new Error("supersede target must belong to same graph"));
+      return;
+    }
+    const source = this;
+    this.graph.supersedes.push({ get from() { return source.id; }, get to() { return target.id; } });
   }
 
   with(spec: Spec): Rule {
@@ -107,15 +122,10 @@ export class Rule {
     const newID = ruleID(this.fn, meta.specs) + this.quantifier;
     meta.name = newID;
     this.id = newID;
-    const role = this.graph.roles.get(oldID);
-    if (role !== undefined) {
-      this.graph.roles.delete(oldID);
-      this.graph.roles.set(newID, role);
-    }
-    for (const edge of [...this.graph.defeats, ...this.graph.supersedes]) {
-      if (edge.from === oldID) edge.from = newID;
-      if (edge.to === oldID) edge.to = newID;
-    }
+    const other = this.graph.rules.find(r => r.name === oldID);
+    if (other) this.graph.roles.set(oldID, other.role);
+    else this.graph.roles.delete(oldID);
+    this.graph.roles.set(newID, this.role);
     return this;
   }
 
@@ -131,7 +141,10 @@ export class Rule {
   }
 
   run(g: Graph): Rule {
-    if (g == null) throw new Error("toulmin: run requires a non-null sub-graph");
+    if (g == null) {
+      wiringErrors.set(this.graph, new Error("toulmin: run requires a non-null sub-graph"));
+      return this;
+    }
     this.graph.rules[this.idx].runGraph = g;
     return this;
   }

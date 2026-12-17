@@ -21,18 +21,17 @@ static void test_trace_entries(void) {
     ASSERT_TRUE(toulmin_rule_attacks(r, w) == TOULMIN_OK);
 
     toulmin_eval_option opt = { TOULMIN_MATRIX, true, false, 0, 0 };
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
-    size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
-    ASSERT_NEAR(items[0].verdict, 0.0, 1e-9);   /* trace 여부와 무관하게 동일 */
-    ASSERT_TRUE(items[0].n_trace == 2);
-    ASSERT_NOT_NULL(items[0].trace);
+    ASSERT_NOT_NULL(res);
+    ASSERT_NEAR(res->verdict, 0.0, 1e-9);   /* trace 여부와 무관하게 동일 */
+    ASSERT_TRUE(res->n_trace == 2);
+    ASSERT_NOT_NULL(res->trace);
 
     /* role은 등록이 아닌 구조 기반: warrant="rule", 공격자="counter". */
     const toulmin_trace_entry *rule_e = NULL, *cnt_e = NULL;
-    for (size_t k = 0; k < items[0].n_trace; k++) {
-        const toulmin_trace_entry *e = &items[0].trace[k];
+    for (size_t k = 0; k < res->n_trace; k++) {
+        const toulmin_trace_entry *e = &res->trace[k];
         if (strcmp(e->role, "rule") == 0) rule_e = e;
         else if (strcmp(e->role, "counter") == 0) cnt_e = e;
     }
@@ -47,10 +46,10 @@ static void test_trace_entries(void) {
         ASSERT_NEAR(rule_e->duration_ms, 0.0, 1e-9);  /* duration off */
     }
     /* 방문 순서: warrant가 먼저 기록됨. */
-    ASSERT_STR_EQ(items[0].trace[0].role, "rule");
-    ASSERT_STR_EQ(items[0].trace[1].role, "counter");
+    ASSERT_STR_EQ(res->trace[0].role, "rule");
+    ASSERT_STR_EQ(res->trace[1].role, "counter");
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
@@ -62,15 +61,14 @@ static void test_trace_duration(void) {
     toulmin_graph_rule(g, tw_fn, NULL);
 
     toulmin_eval_option opt = { TOULMIN_MATRIX, false, true, 0, 0 };   /* duration → trace 함의 */
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
-    size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
-    ASSERT_NOT_NULL(items[0].trace);            /* duration이 trace를 켬 */
-    ASSERT_TRUE(items[0].n_trace == 1);
-    ASSERT_TRUE(items[0].trace[0].duration_ms >= 0.0);
+    ASSERT_NOT_NULL(res);
+    ASSERT_NOT_NULL(res->trace);            /* duration이 trace를 켬 */
+    ASSERT_TRUE(res->n_trace == 1);
+    ASSERT_TRUE(res->trace[0].duration_ms >= 0.0);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
@@ -100,14 +98,14 @@ static void test_trace_shared_evidence(void) {
     toulmin_rule *r  = toulmin_graph_counter(g, shared_ev_fn, NULL);   /* 두 워런트를 모두 공격 */
     ASSERT_TRUE(toulmin_rule_attacks(r, w1) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_rule_attacks(r, w2) == TOULMIN_OK);
+    toulmin_rule_attacks(w2,w1);
 
     toulmin_eval_option opt = { TOULMIN_MATRIX, true, false, 0, 0 };
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_OK);
-    size_t n; toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 2);   /* 두 워런트 → 공유 규칙은 각 패스에서 재실행 */
+    ASSERT_TRUE(res && res->n_trace == 3);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     ASSERT_TRUE(g_dtor_calls == 1);   /* 공유 포인터는 정확히 1회 해제 */
 
     toulmin_map_context_destroy(ctx);

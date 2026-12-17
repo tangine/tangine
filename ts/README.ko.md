@@ -34,13 +34,13 @@ premium.attacks(limited)
 const incident = g.counter(isIncidentMode)   // 목요일: 장애 대응 제한
 incident.attacks(premium)
 
-const results = g.evaluate(newContext())
-// results[0].verdict > 0: 허용
+const [verdict, evidence] = g.evaluate(newContext())
+// verdict > 0: 허용
 ```
 
 ## 판정 기록
 
-`g.evaluate(ctx)`가 성공하면 `ctx.get("judgments")`의 그래프 이름 아래에 `{ verdict, results }`를 기록한다. `results`는 반환 순서대로 담은 활성 규칙의 평가 결과이며 추적을 켜면 `trace`도 포함한다. `verdict`는 그중 최댓값이며 빈 결과는 -1이다. 같은 그래프가 다시 성공하면 해당 기록을 교체하고 실패하면 기존 기록을 유지한다. `run`은 별도의 실행 API다.
+그래프 하나는 논증 하나다. `evaluate(ctx, opt)`는 `[verdict, evidence]`를 반환하고 `evaluateTrace(ctx, opt)`는 세 번째 항목에 이번 호출의 추적을 반환한다. 비활성 결론도 -1과 근거를 돌려준다. 성공하면 `ctx.get("judgments")`의 그래프 이름 아래에 `{ verdict, results }`를 기록한다. `results`에는 최종 주장 하나의 상세 정보와 요청한 추적이 들어간다. 오류가 발생하면 예외를 던지며 앞선 기록을 유지한다. `run`은 별도 실행 API다.
 
 `MapContext`는 `judgments`에 대한 직접 쓰기를 무시하고 출력 명세는 해당 경로를 거부한다. 기록과 결과 배열은 읽기 전용이다. 호스트가 반환한 근거 객체와 명세는 참조를 공유한다. 사용자 정의 맥락은 엔진의 `set("judgments", records)` 호출을 저장해야 한다.
 
@@ -97,7 +97,7 @@ const isInRole: RuleFunc = (ctx, specs) => {
 
 ### 순환 반박
 
-기본 `EvalMethod.Matrix`는 DAG만 허용한다. `evaluate`와 `run`에서 `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }`를 전달하면 자기 반박과 상호 반박을 평가할 수 있다. 순환 묶음이 다른 묶음을 공격하면 내부 근거로 쓰고, 그 외에는 활성 구성원을 등록 순서대로 반환한다.
+기본 `EvalMethod.Matrix`는 DAG만 허용한다. `evaluate`와 `run`에서 `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }`를 전달하면 자기 반박과 상호 반박을 평가할 수 있다. 모든 규칙은 공격 경로를 따라 순환 밖의 단 하나의 일반 규칙에 도달해야 한다.
 
 두 모드에서 반박 합은 `Σ(force × ((verdict + 1) / 2)^n) / alpha`다. 두 옵션은 생략하거나 0이면 1로 처리한다. 음수와 비유한 값은 오류다. 두 옵션은 예외의 곱셈에 영향을 주지 않는다.
 

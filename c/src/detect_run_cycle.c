@@ -17,7 +17,7 @@ static unsigned char toulmin__gcolor_set_get(const toulmin__gcolor_set *set, con
 }
 
 /* 그래프의 색을 갱신하거나 새로 등록한다. 성장 실패 시 TOULMIN_ERR_NOMEM. */
-static toulmin_status toulmin__gcolor_set_put(toulmin__gcolor_set *set, const toulmin_graph *g,
+static toulmin_status toulmin__gcolor_set_put(toulmin__gcolor_set *set, toulmin_graph *g,
                                     unsigned char color) {
     for (size_t i = 0; i < set->len; i++)
         if (set->items[i].g == g) { set->items[i].color = color; return TOULMIN_OK; }
@@ -41,13 +41,13 @@ void toulmin__gcolor_set_free(toulmin__gcolor_set *set) {
     set->len = set->cap = 0;
 }
 
-toulmin_status toulmin__run_cycle_dfs(const toulmin_graph *g, toulmin__gcolor_set *set,
+toulmin_status toulmin__run_cycle_dfs(toulmin_graph *g, toulmin__gcolor_set *set,
                             const toulmin_graph **cycle_at) {
     toulmin_status st = toulmin__gcolor_set_put(set, g, TOULMIN__G_GRAY);
     if (st != TOULMIN_OK) return st;
 
     for (size_t i = 0; i < g->n_rules; i++) {
-        const toulmin_graph *sub = g->rules[i].run_graph;
+        toulmin_graph *sub = g->rules[i].run_graph;
         if (!sub) continue;
         unsigned char c = toulmin__gcolor_set_get(set, sub);   /* 미등록 → WHITE */
         if (c == TOULMIN__G_GRAY) { *cycle_at = sub; return TOULMIN_ERR_RUN_CYCLE; }

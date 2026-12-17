@@ -1,3 +1,4 @@
+import { newContext } from "../map-context.js";
 import { describe, it, expect } from "vitest";
 import { Graph } from "../graph.js";
 import type { RuleFunc } from "../types.js";
@@ -21,7 +22,8 @@ describe("Rule.run", () => {
     const g = new Graph("null-sub");
     const r = g.rule(always);
     // @ts-expect-error — intentional null to exercise the guard
-    expect(() => r.run(null)).toThrow(/non-null sub-graph/);
+    r.run(null);
+    expect(() => g.run(newContext())).toThrow(/non-null sub-graph/);
   });
 });
 
@@ -40,9 +42,11 @@ describe("Rule.attacks — force", () => {
     const g = new Graph("validate");
     const w = g.rule(warrant);
     const c = g.counter(rebuttal);
-    expect(() => c.attacks(w, 0.5, 0.5)).toThrow("at most one force value");
+    c.attacks(w, 0.5, 0.5);
+    expect(() => g.evaluate(newContext())).toThrow("at most one force value");
     for (const bad of [NaN, -0.1, 1.1]) {
-      expect(() => c.attacks(w, bad)).toThrow("force must be between 0.0 and 1.0");
+      c.attacks(w, bad);
+      expect(() => g.evaluate(newContext())).toThrow("force must be between 0.0 and 1.0");
     }
     expect(g.defeats).toHaveLength(0);
     c.attacks(w, 0);

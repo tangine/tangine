@@ -29,7 +29,7 @@
 //! let ctx: Rc<dyn Context> = Rc::new(MapContext::new());
 //! ctx.set("user", Rc::new("alice"));
 //! let results = g.evaluate(&ctx, None).unwrap();
-//! assert_eq!(results[0].verdict, 1.0);
+//! assert_eq!(results.0, 1.0);
 //! ```
 
 mod arg;

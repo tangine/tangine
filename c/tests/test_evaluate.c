@@ -20,13 +20,12 @@ static void test_single_warrant(void) {
     toulmin_context *ctx = toulmin_map_context_create();
     toulmin_graph_rule(g, w_fn, NULL);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK);
-    size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
-    ASSERT_NEAR(items[0].verdict, 1.0, 1e-9);
+    ASSERT_NOT_NULL(res);
+    ASSERT_NEAR(res->verdict, 1.0, 1e-9);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
@@ -39,13 +38,12 @@ static void test_warrant_counter(void) {
     toulmin_rule *r = toulmin_graph_counter(g, r_fn, NULL);
     ASSERT_TRUE(toulmin_rule_attacks(r, w) == TOULMIN_OK);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK);
-    size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
-    ASSERT_NEAR(items[0].verdict, 0.0, 1e-9);
+    ASSERT_NOT_NULL(res);
+    ASSERT_NEAR(res->verdict, 0.0, 1e-9);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
@@ -61,13 +59,12 @@ static void test_compensation_chain(void) {
     ASSERT_TRUE(toulmin_rule_attacks(r, w) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_rule_attacks(d, r) == TOULMIN_OK);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK);
-    size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
-    ASSERT_NEAR(items[0].verdict, 1.0, 1e-12);
+    ASSERT_NOT_NULL(res);
+    ASSERT_NEAR(res->verdict, 1.0, 1e-12);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
@@ -81,7 +78,7 @@ static void test_cycle_detection(void) {
     ASSERT_TRUE(toulmin_rule_attacks(a, b) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_rule_attacks(b, a) == TOULMIN_OK);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_ERR_CYCLE);
     ASSERT_NULL(res);
     ASSERT_NOT_NULL(strstr(toulmin_graph_last_error(g), "cycle"));
@@ -97,29 +94,27 @@ static void test_qualifier_zero(void) {
     toulmin_rule *w = toulmin_graph_rule(g, w_fn, NULL);
     toulmin_rule_qualifier(w, 0.0);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK);
-    size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
-    ASSERT_NEAR(items[0].verdict, -1.0, 1e-9);
+    ASSERT_NOT_NULL(res);
+    ASSERT_NEAR(res->verdict, -1.0, 1e-9);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
 
-/* 비활성 규칙 → 결과 없음 */
+/* 비활성 결론도 -1을 반환 */
 static void test_inactive_rule(void) {
     toulmin_graph *g = toulmin_graph_create("test");
     toulmin_context *ctx = toulmin_map_context_create();
     toulmin_graph_rule(g, off_fn, NULL);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK);
-    size_t n; toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 0);
+    ASSERT_TRUE(res && res->verdict == -1);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }
@@ -131,7 +126,7 @@ static void test_builder_error_deferred(void) {
     toulmin_rule *w = toulmin_graph_rule(g, w_fn, NULL);
     toulmin_rule_qualifier(w, 1.5);   /* 범위 위반 → builder_err 래치 */
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_ERR_BUILDER);
     ASSERT_NULL(res);
 
@@ -145,7 +140,7 @@ static void test_rule_failure(void) {
     toulmin_context *ctx = toulmin_map_context_create();
     toulmin_graph_rule(g, fail_fn, NULL);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_ERR_RULE);
     ASSERT_NULL(res);
     ASSERT_NOT_NULL(strstr(toulmin_graph_last_error(g), "failed"));
@@ -158,7 +153,7 @@ static void test_rule_failure(void) {
 static void test_null_args(void) {
     toulmin_graph *g = toulmin_graph_create("test");
     toulmin_context *ctx = toulmin_map_context_create();
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(NULL, ctx, NULL, &res) == TOULMIN_ERR_INVALID_ARG);
     ASSERT_TRUE(toulmin_graph_evaluate(g, NULL, NULL, &res) == TOULMIN_ERR_INVALID_ARG);
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, NULL) == TOULMIN_ERR_INVALID_ARG);
@@ -167,7 +162,25 @@ static void test_null_args(void) {
     toulmin_graph_destroy(g);
 }
 
+static void test_wiring(void) {
+    toulmin_context *ctx = toulmin_map_context_create();
+    toulmin_graph *g = toulmin_graph_create("invalid");
+    toulmin_eval_result *out = NULL;
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,NULL,&out)==TOULMIN_ERR_BUILDER);
+    toulmin_rule *a=toulmin_graph_counter(g,fail_fn,NULL);
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,NULL,&out)==TOULMIN_ERR_BUILDER);
+    toulmin_rule *b=toulmin_graph_rule(g,w_fn,NULL);
+    toulmin_rule_attacks(a,b);
+    toulmin_rule_attacks(a,b);
+    ASSERT_TRUE(toulmin_graph_evaluate_trace(g,ctx,NULL,&out)==TOULMIN_ERR_DUPLICATE);
+    ASSERT_NULL(out);
+    ASSERT_NULL(ctx->get(ctx,"judgments"));
+    toulmin_graph_destroy(g);
+    toulmin_map_context_destroy(ctx);
+}
+
 void test_evaluate(void) {
+    test_wiring();
     test_single_warrant();
     test_warrant_counter();
     test_compensation_chain();

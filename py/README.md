@@ -20,8 +20,10 @@ exempt  = g.except_(is_internal_ip)
 blocked.attacks(auth)
 exempt.attacks(blocked)
 
-results = g.evaluate(MapContext())
+verdict, evidence = g.evaluate(MapContext())
 ```
+
+Each graph needs one terminal general claim. evaluate returns (-1, evidence) for inactive claims. evaluate_trace adds a third return value containing trace entries. Successful evaluations store verdict and a single claim detail in results under ctx.get("judgments")[graph_name]. Invalid wiring raises before rule execution.
 
 ## Rule functions
 
@@ -71,13 +73,13 @@ MATRIX rejects cycles by default. Select RECURSIVE for self-attacks and mutual r
 
 For normalized attacker strength h = (verdict + 1) / 2 the denominator is 1 + Σ(F × hⁿ) / alpha. Exception gates are unchanged. Cycles through exceptions, priority cycles and execution cycles remain invalid.
 
-Only cyclic strongly connected components iterate synchronously from zero strength. The maximum verdict change must reach 1e-12 or less within 4096 rounds or evaluation raises RuntimeError. Active members of terminal components are returned in registration order. Other cyclic components supply internal evidence.
+Only cyclic strongly connected components iterate synchronously from zero strength. The maximum verdict change must reach 1e-12 or less within 4096 rounds or evaluation raises RuntimeError. All cycles must reach the single terminal general rule outside the cycle.
 
 ```python
 from toulmin import EvalMethod, EvalOption
 
 opt = EvalOption(method=EvalMethod.RECURSIVE, alpha=1.5, n=2, trace=True)
-results = g.evaluate(MapContext(), opt)
+verdict, evidence, trace = g.evaluate_trace(MapContext(), opt)
 ```
 
 
@@ -110,7 +112,7 @@ Use `g.rule(check).all("files", "file")` for the minimum and `g.except_(blocked)
 
 A successful graph evaluation records the latest result under
 `judgments[graph name]` in the supplied context. The read-only record contains
-`verdict` (maximum active warrant verdict, default −1) and `results` (ordered
-active warrants, including evidence and any requested trace). Failed evaluations
+`verdict` (the claim verdict) and `results` (one detail record
+with claim evidence and any requested trace). Failed evaluations
 preserve the last successful record. Execution via `Run` is separate. Evidence
 payloads remain host-owned and should be treated as immutable.

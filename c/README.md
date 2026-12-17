@@ -20,18 +20,20 @@ verdict = 2 × raw − 1
 
 ## 순환 반박과 정규화
 
+한 그래프는 최종 일반 규칙 하나로 귀결되어야 한다. Run은 상위 규칙이나 핸들러를 호출하기 전에 연결된 모든 하위 그래프의 배선을 검사한다. toulmin_graph_evaluate는 성공 시 단일 결론을 반환하고 toulmin_graph_evaluate_trace는 해당 평가의 추적도 제공한다. 두 함수 모두 호출자가 toulmin_eval_result_destroy로 결과를 해제한다.
+
 기본값은 DAG 전용 `TOULMIN_MATRIX`다. 자기 반박과 상호 반박은 다음과 같이 선택한다.
 
 ```c
 toulmin_eval_option opt = {
     .method = TOULMIN_RECURSIVE, .alpha = 1.5, .n = 2, .trace = true
 };
-toulmin_results *results = NULL;
+toulmin_eval_result *results = NULL;
 toulmin_status status = toulmin_graph_evaluate(g, ctx, &opt, &results);
 ```
 
 - 두 평가 방식에서 `alpha`와 `n`은 각각 유한한 양수이며 생략하거나 0으로 지정하면 1이다. 예외 게이트에는 적용하지 않는다. 그 밖의 값은 `TOULMIN_ERR_INVALID_ARG`다.
-- 순환 묶음 안에서만 내부 반박 강도를 0으로 시작해 직전 회차의 값으로 동시에 갱신한다. 외부를 공격하지 않는 묶음은 활성 구성원의 판정을 등록 순서로 반환한다. 상위 주장을 공격하는 묶음은 내부 근거로 사용한다.
+- 순환 묶음 안에서만 내부 반박 강도를 0으로 시작해 직전 회차의 값으로 동시에 갱신한다. 최종 일반 규칙으로 이어지지 않는 순환은 거부한다. 상위 주장을 공격하는 묶음은 내부 근거로 사용한다.
 - 판정값 최대 변화가 1e-12 이하면 종료한다. 4,096회 안에 수렴하지 않거나 예외가 순환에 포함되면 `TOULMIN_ERR_CYCLE`을 반환한다. 외부 예외는 허용한다. 배제 및 실행 순환 금지는 유지한다.
 - `toulmin_graph_run`에도 같은 옵션을 전달할 수 있다. 반복 중에는 규칙을 다시 호출하지 않으며 실행 핸들러는 수렴 후에만 호출한다.
 - 옵션 구조체 크기가 변경되므로 라이브러리와 호출자를 함께 다시 빌드한다. 지정 초기화 또는 `{0}`으로 모든 필드를 초기화한다.
@@ -128,11 +130,10 @@ int main(void) {
     ctx->set(ctx, "user", (void *)"alice");
     ctx->set(ctx, "ip",   (void *)"10.6.6.6");   /* 차단 + 내부 → except가 차단을 게이트 */
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     if (toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK) {
-        size_t n; const toulmin_eval_result *items = toulmin_results_items(res, &n);
-        if (n > 0) printf("verdict=%+.3f\n", items[0].verdict);  /* +1.000 → allow */
-        toulmin_results_destroy(res);       /* results는 graph보다 먼저 해제 */
+        printf("verdict=%+.3f\n", res->verdict);  /* +1.000 → allow */
+        toulmin_eval_result_destroy(res);       /* results는 graph보다 먼저 해제 */
     }
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
@@ -231,7 +232,7 @@ toulmin_rule_supersedes(vip, general);   /* vip의 a_eff > 0이면 general을 �
   일반 할인은 배제되지 않는다. 예외 force가 0.5면(a_eff 0.5) 배제된다. 반박은 배제를 풀지 않는다.
 - 배제된 노드도 자기 배제권을 유지한다(x ⊐ y ⊐ z에서 y가 배제돼도 z는 배제된다).
 - supersede 간선 순환은 `TOULMIN_ERR_CYCLE`(`supersede cycle detected at …`).
-- Run trace와 Evaluate trace(`opt.trace`, 워런트별) 모두 `excluded`를 채운다.
+- Run trace와 Evaluate trace(`opt.trace`, 결론별) 모두 `excluded`를 채운다.
 
 ### ABI 변경 (0.2.0 → 0.3.0)
 
@@ -271,11 +272,11 @@ toulmin_rule_supersedes(vip, general);   /* vip의 a_eff > 0이면 general을 �
 | `toulmin_spec` | 호출자 | **호출자** | graph는 포인터만 차용. **graph보다 오래 살아야 한다** |
 | `toulmin_context` | 호출자 | 호출자 | `toulmin_map_context_destroy` (또는 사용자 구현의 소멸 함수) |
 | evidence (`void *`) | 규칙 함수 | 기본: 규칙 작성자 (엔진은 free 안 함) / dtor 등록 시: 결과 객체 | dtor 등록 시 결과 해제가 evidence마다 정확히 1회 호출 |
-| `toulmin_results` | `toulmin_graph_evaluate` | 호출자 | `toulmin_results_destroy` |
+| `toulmin_eval_result` | `toulmin_graph_evaluate` | 호출자 | `toulmin_eval_result_destroy` |
 | `toulmin_run_result` | `toulmin_graph_run` | 호출자 | `toulmin_run_result_destroy` — results + trace + evidence 풀 일괄 해제 |
 | 결과/trace 내 `const char *name` | graph | **graph** | 결과는 문자열을 차용 → **results/trace는 graph보다 먼저 해제** |
 
-> **핵심 규칙: `toulmin_results` / `toulmin_run_result`는 그것을 만든 `toulmin_graph`보다 먼저 해제한다.**
+> **핵심 규칙: `toulmin_eval_result` / `toulmin_run_result`는 그것을 만든 `toulmin_graph`보다 먼저 해제한다.**
 > 결과 객체가 graph 소유 문자열을 차용하기 때문이다.
 
 ### 클로저 대체 — `fn + void *user_data`
@@ -284,7 +285,7 @@ C에는 클로저가 없다. 모든 콜백은 **함수 포인터 + `void *user_d
 규칙의 정체성 키도 `(fn, user_data)` 쌍이다:
 
 - 같은 `fn`을 서로 다른 `user_data`로 등록 → **서로 다른 규칙** (다른 ID).
-- 같은 `(fn, user_data)` 쌍을 두 번 등록 → 중복 오류.
+- 기준과 한정사까지 적용한 최종 ID가 같으면 평가 전에 중복 오류를 반환한다.
 
 같은 함수를 다른 기준으로 재사용하려면 `user_data` 또는 `toulmin_rule_with(spec)`로 구분한다
 (클로저 팩토리 불필요).
@@ -397,7 +398,7 @@ toulmin_status st = toulmin_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | 보상 체인 (W←R←D, 예외 게이트) | 1.0 | 1.0 | 1.0 | 1.0 |
 | 보상 체인, 예외 강도 0.5 | 1/3 | 1/3 | 1/3 | 1/3 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 |
-| 비활성 규칙 | 결과 없음 | 결과 없음 | 결과 없음 | 결과 없음 |
+| 비활성 규칙 | −1 | −1 | −1 | −1 |
 | 기본 모드의 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` |
 | run 순환 / 깊이 초과 | error | throw | raise | `TOULMIN_ERR_RUN_CYCLE` / `TOULMIN_ERR_RUN_DEPTH` |
 | Run: Active만 발화, 핸들러→하위그래프, verdict 격리 | 동일 | 동일 | 동일 | 동일 |
@@ -417,7 +418,7 @@ toulmin_status st = toulmin_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | Graph | `toulmin_graph_create/destroy`, `toulmin_graph_rule/counter/except`, `toulmin_graph_rule/counter/except_verdict`, `toulmin_graph_set_evidence_destructor` |
 | 규칙 함수 | `toulmin_rule_func`(bool), `toulmin_verdict_func`(verdict) |
 | Rule 빌더 | `toulmin_rule_attacks`, `toulmin_rule_attacks_with_force`, `toulmin_rule_with`, `toulmin_rule_qualifier`, `toulmin_rule_run_on`, `toulmin_rule_run`, `toulmin_rule_id` |
-| 평가 | `toulmin_graph_evaluate`, `toulmin_results_items`, `toulmin_results_destroy` |
+| 평가 | `toulmin_graph_evaluate`, `toulmin_graph_evaluate_trace`, `toulmin_eval_result_destroy` |
 | Run | `toulmin_graph_run`, `toulmin_run_result_results/trace/destroy`, `toulmin_trace_all/get/ctx`, `toulmin_node_handler` |
 | 테스트 | `toulmin_expectation`, `toulmin_verdict_above/at_most/between`, `toulmin_no_result`, `toulmin_expect_check`, `toulmin_test_case`, `toulmin_run_cases` |
 | 함수 계약 (tangostd용) | 오류 `toulmin_error`, `toulmin_errorf/error_wrap/error_message/error_as/error_is/error_free`; 값(Go `any`) `toulmin_value`, `toulmin_value_*`; `toulmin_map_context_set_value_destructor`; Spec `toulmin_in_spec_value/in_spec_path/out_spec/new_string_list_spec`, `toulmin_string_list_spec_items`, `toulmin_in_spec_name/out_spec_name`, `toulmin_spec_validate_error`, `toulmin_spec_free`; 입출력 `toulmin_arg/opt_arg/specs_get/specs_set`, `toulmin_fact`; do `toulmin_do_func`; 등록 `TOULMIN_WILDCARD_NAME`, `toulmin_func_kind`, `toulmin_func_entry`, `toulmin_registry`, `toulmin_kind_of`, `toulmin_registry_find/validate/check`; Usage `toulmin_param`, `toulmin_usage`, `toulmin_parse_usage`, `toulmin_usage_free` |
@@ -441,6 +442,6 @@ MIT — [`LICENSE`](LICENSE)와 [`NOTICE`](NOTICE) 참조.
 
 ## 판정 기록
 
-이름이 있는 그래프의 `toulmin_graph_evaluate`가 성공하면 `ctx["judgments"][그래프 이름]`에 결과를 기록한다. `verdict`는 반환된 일반 규칙 판정의 최댓값이며 빈 결과에서는 −1이다. `results`에는 순서대로 이름, 판정값, 적용도, 근거와 요청한 경우 추적 정보가 담긴다. 근거 소멸자가 `toulmin_value_release`이면 값의 참조를 보존한다. 수명이 불분명한 원시 포인터는 nil로 기록한다. 한정사 근거는 원소별 결과 목록이다.
+이름이 있는 그래프의 `toulmin_graph_evaluate`가 성공하면 `ctx["judgments"][그래프 이름]`에 결과를 기록한다. `verdict`는 유일한 일반 결론의 판정값이다. 비활성 결론은 −1이다. `results`에는 순서대로 이름, 판정값, 적용도, 근거와 요청한 경우 추적 정보가 담긴다. 근거 소멸자가 `toulmin_value_release`이면 값의 참조를 보존한다. 수명이 불분명한 원시 포인터는 nil로 기록한다. 한정사 근거는 원소별 결과 목록이다.
 
 `judgments`는 맥락이 소유하는 읽기 전용 예약 키다. 사용자 구현 맥락은 이 키에 전달받은 맵을 교체하거나 맥락을 파기할 때 `toulmin_value_release`로 해제해야 한다. 같은 이름으로 다시 평가하면 해당 기록만 교체한다. 실패한 평가는 기존 기록을 교체하지 않는다. `toulmin_graph_run`은 별도 실행 경로이며 이 기록을 쓰지 않는다.

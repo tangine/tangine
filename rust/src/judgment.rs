@@ -4,11 +4,11 @@ use crate::{path::AnyMap, Context, EvalResult};
 
 /// Publish a detached snapshot after successful evaluation. Evidence keeps its
 /// original type and identity. No graph is re-evaluated to obtain this record.
-pub(crate) fn publish(ctx: &dyn Context, name: &str, results: &[EvalResult]) {
-    let verdict = results.iter().map(|r| r.verdict).fold(-1.0, f64::max);
+pub(crate) fn publish(ctx: &dyn Context, name: &str, result: &EvalResult) {
+    let verdict = result.verdict;
     let record = Rc::new(AnyMap::from([
         ("verdict".into(), Rc::new(verdict) as Rc<dyn Any>),
-        ("results".into(), Rc::new(results.to_vec())),
+        ("results".into(), Rc::new(vec![result.clone()])),
     ]));
     if let Some(local) = ctx.judgment_context() {
         local.store_judgment(ctx, name, record);
@@ -27,7 +27,7 @@ pub(crate) fn publish(ctx: &dyn Context, name: &str, results: &[EvalResult]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{path::read_ref, EvalOption, Graph, MapContext, Spec};
+    use crate::{path::read_ref, Graph, MapContext, Spec};
     fn field(ctx: &dyn Context, name: &str, key: &str) -> Rc<dyn Any> {
         read_ref(ctx, &["judgments".into(), name.into(), key.into()]).unwrap()
     }
@@ -41,49 +41,22 @@ mod tests {
                 Ok((0.5, Some(Rc::new("proof") as Rc<dyn Any>)))
             })
             .unwrap();
-        graph
-            .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((1.0, None)))
-            .unwrap();
-        let mut expected = graph
-            .evaluate(
-                &ctx,
-                Some(&EvalOption {
-                    trace: true,
-                    ..Default::default()
-                }),
-            )
-            .unwrap();
-        Graph::new("empty")
+        let (v, evidence, mut trace) = graph.evaluate_trace(ctx.as_ref(), None).unwrap();
+        assert_eq!(v, 0.5);
+        assert_eq!(evidence.unwrap().downcast_ref::<&str>(), Some(&"proof"));
+        assert!(Graph::new("empty")
             .evaluate_ref(ctx.as_ref(), None)
-            .unwrap();
-        assert_eq!(
-            field(ctx.as_ref(), "empty", "verdict").downcast_ref::<f64>(),
-            Some(&-1.0)
-        );
-        assert!(field(ctx.as_ref(), "empty", "results")
-            .downcast_ref::<Vec<EvalResult>>()
-            .unwrap()
-            .is_empty());
-        assert_eq!(
-            field(ctx.as_ref(), "score", "verdict").downcast_ref::<f64>(),
-            Some(&1.0)
-        );
+            .is_err());
         let rows = field(ctx.as_ref(), "score", "results")
             .downcast::<Vec<EvalResult>>()
             .unwrap();
-        assert_eq!(rows.len(), 2);
-        for (row, r) in rows.iter().zip(&expected) {
-            assert_eq!(row.name, r.name);
-            assert_eq!(row.verdict, r.verdict);
-            assert!(!row.trace.is_empty());
-            assert_eq!(row.trace.len(), r.trace.len());
-        }
-        expected[0].evidence = None;
-        expected[0].trace.clear();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].trace.len(), trace.len());
+        trace.clear();
         ctx.set("judgments", Rc::new(()));
         assert_eq!(
             field(ctx.as_ref(), "score", "verdict").downcast_ref::<f64>(),
-            Some(&1.0)
+            Some(&0.5)
         );
         graph.evaluate(&ctx, None).unwrap();
         let now = field(ctx.as_ref(), "score", "results")
@@ -106,6 +79,9 @@ mod tests {
     fn failed_evaluation_and_run_do_not_publish() {
         let ctx: Rc<dyn Context> = Rc::new(MapContext::new());
         let graph = Graph::new("test");
+        graph
+            .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+            .unwrap();
         graph.run(&ctx, None).unwrap();
         assert!(ctx.get("judgments").is_none());
         graph.evaluate(&ctx, None).unwrap();
@@ -120,7 +96,11 @@ mod tests {
     fn nested_quantified_evaluations_are_local() {
         let ctx = MapContext::new();
         ctx.set("xs", Rc::new(vec![0.25, 0.75]));
-        Graph::new("child").evaluate_ref(&ctx, None).unwrap();
+        let initial = Graph::new("child");
+        initial
+            .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((false, None)))
+            .unwrap();
+        initial.evaluate_ref(&ctx, None).unwrap();
         let child = Graph::new("child");
         child
             .rule(|c: &dyn Context, _: &[Rc<dyn Spec>]| {
@@ -133,7 +113,7 @@ mod tests {
                 field(c, "child", "verdict").downcast_ref::<f64>(),
                 Some(&-1.0)
             );
-            let v = child.evaluate_ref(c, None)?[0].verdict;
+            let v = child.evaluate_ref(c, None)?.0;
             assert_eq!(field(c, "child", "verdict").downcast_ref::<f64>(), Some(&v));
             Ok((v, None))
         })

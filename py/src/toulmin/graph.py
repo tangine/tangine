@@ -18,7 +18,7 @@ from toulmin.rule_id import rule_id
 from toulmin.short_name import short_name
 from toulmin.to_verdict import to_verdict
 from toulmin.detect_cycle import detect_cycle
-from toulmin.detect_run_cycle import detect_run_cycle
+from toulmin.detect_run_cycle import _walk_run_graphs
 
 
 run_max_depth = 64  # 깊이 백스톱
@@ -27,6 +27,7 @@ run_max_depth = 64  # 깊이 백스톱
 class Graph:
     def __init__(self, name: str) -> None:
         self.name = name
+        self._roles = []
         self.rules: list[RuleMeta] = []
         self.roles: dict[str, str] = {}
         self.defeats: list[DefeatEdge] = []
@@ -42,9 +43,13 @@ class Graph:
         return self._register(fn, Strength.DEFEATER, "except")
 
     def _register(self, fn: Any, strength: Strength, role: str) -> Rule:
+        import inspect
+        try:
+            inspect.signature(fn).bind(None, None)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("expected a rule callable accepting ctx and backing") from exc
         rid = rule_id(fn, [])
-        if rid in self.roles:
-            raise ValueError(f"duplicate rule registration: {rid}")
+        self._roles.append(role)
         idx = len(self.rules)
         self.rules.append(RuleMeta(
             name=rid, qualifier=1.0, strength=int(strength),
@@ -53,11 +58,21 @@ class Graph:
         self.roles[rid] = role
         return Rule(rid, self, idx, fn)
 
-    def evaluate(self, ctx: Context, option: EvalOption | None = None) -> list[EvalResult]:
+    def evaluate(self, ctx: Context, option: EvalOption | None = None) -> tuple[float, Any]:
+        """Return the single claim verdict and its own evidence."""
+        row = self._claim(ctx, _resolve_option(option))
+        return row.verdict, row.evidence
+
+    def evaluate_trace(self, ctx: Context, option: EvalOption | None = None) -> tuple[float, Any, list[TraceEntry]]:
+        """Return the same claim plus a detached trace of this evaluation."""
+        row = self._claim(ctx, replace(_resolve_option(option), trace=True))
+        return row.verdict, row.evidence, row.trace
+
+    def _claim(self, ctx: Context, option: EvalOption) -> EvalResult:
         if ctx is None:
             raise ValueError("ctx must not be None")
-        results, *_ = self._evaluate(ctx, _resolve_option(option), full=False)
-        verdict = max((row.verdict for row in results), default=-1.0)
+        results, *_ = self._evaluate(ctx, option, full=False)
+        verdict = results[0].verdict
         store = getattr(ctx, "_store_judgment", None)
         if store is not None:
             store(self.name, verdict, results)
@@ -65,15 +80,15 @@ class Graph:
             records = dict(ctx.get("judgments", {}))
             records[self.name] = {"verdict": verdict, "results": _snapshot(results)}
             ctx.set("judgments", records)
-        return results
+        return results[0]
 
     def run(self, ctx: Context, option: EvalOption | None = None) -> RunResult:
         if ctx is None:
             raise ValueError("ctx must not be None")
-        err = detect_run_cycle(self)  # 최상위 1회
+        opt = _resolve_option(option)
+        err = _walk_run_graphs(self, opt)
         if err is not None:
             raise RuntimeError(f"toulmin: {err}")
-        opt = _resolve_option(option)
         opt = replace(opt, trace=False, duration=False)  # 강제 off
         return self._run_depth(ctx, opt, 0)
 
@@ -129,12 +144,8 @@ class Graph:
                     ) from exc
         return RunResult(results=results, trace=tr)
 
-    def _evaluate(
-        self, ctx: Context, opt: EvalOption, full: bool
-    ) -> tuple[
-        list[EvalResult], dict[str, bool], dict[str, float], dict[str, Any],
-        dict[str, float], set[str],
-    ]:
+    def _prepare(self, opt: EvalOption):
+        """Validate the wiring and collect evaluation inputs without invoking rules."""
         # Build eval maps
         fn_map: dict[str, Any] = {}
         qual_map: dict[str, float] = {}
@@ -148,6 +159,18 @@ class Graph:
             qual_map[r.name] = r.qualifier
             str_map[r.name] = r.strength
             specs_map[r.name] = r.specs
+
+        if len(fn_map) != len(self.rules):
+            raise ValueError("duplicate rule registration")
+        for links in (self.defeats, self.supersedes):
+            seen = set()
+            for link in links:
+                key = link.from_, link.to
+                if link.from_ not in fn_map or link.to not in fn_map:
+                    raise ValueError("unknown edge endpoint")
+                if key in seen:
+                    raise ValueError("duplicate directed edge")
+                seen.add(key)
 
         for d in self.defeats:
             edges.setdefault(d.to, []).append(d.from_)
@@ -182,7 +205,24 @@ class Graph:
             # Only a component attacking another component is internal.
             internal = {cycles[a] for t, attackers in edges.items() for a in attackers
                         if a in cycles and cycles[a] is not cycles.get(t)}
-            attacker_set.difference_update(k for k, c in cycles.items() if c not in internal)
+            if any(group not in internal for group in cycles.values()):
+                raise RuntimeError("closed attack cycle without a path to the claim")
+
+        terminals = set(fn_map) - attacker_set
+        if len(terminals) != 1:
+            raise ValueError(f"expected exactly one claim, found {len(terminals)}")
+        claim = terminals.pop()
+        if self.roles.get(claim) != "rule" or str_map[claim] == Strength.DEFEATER:
+            raise ValueError("claim must be a general rule")
+        return fn_map, qual_map, str_map, specs_map, edges, forces, supersede_by, cycles, claim
+
+    def _evaluate(
+        self, ctx: Context, opt: EvalOption, full: bool
+    ) -> tuple[
+        list[EvalResult], dict[str, bool], dict[str, float], dict[str, Any],
+        dict[str, float], set[str],
+    ]:
+        fn_map, qual_map, str_map, specs_map, edges, forces, supersede_by, cycles, claim = self._prepare(opt)
         alpha, exponent = opt.alpha or 1.0, opt.n or 1.0
 
         # Eval state
@@ -193,19 +233,6 @@ class Graph:
         evidence: dict[str, Any] = {}
         verdict_cache: dict[str, float] = {}
         trace_entries: list[TraceEntry] = []
-
-        def is_warrant(name: str) -> bool:
-            s = str_map.get(name, Strength.DEFEASIBLE)
-            if s == Strength.DEFEATER:
-                return False
-            return name not in attacker_set
-
-        def infer_role(id: str) -> str:
-            if str_map.get(id) == Strength.DEFEATER:
-                return "except"
-            if id in attacker_set:
-                return "counter"
-            return "rule"
 
         def is_except_attacker(id: str) -> bool:
             # 예외(Except/Defeater)는 곱셈 게이트, 그 밖의 공격자는 반박(분모)
@@ -254,9 +281,8 @@ class Graph:
             call_rule(name)
             if trace:
                 elapsed = time.perf_counter() - start if opt.duration else None
-                role = infer_role(name)
                 trace_entries.append(TraceEntry(
-                    name=name, role=self.roles.get(name, role) if cycles else role,
+                    name=name, role=self.roles[name],
                     activated=active[name], rule_verdict=rule_verdict[name],
                     qualifier=qual_map[name], evidence=evidence[name],
                     specs=specs_map[name], duration=elapsed,
@@ -313,30 +339,14 @@ class Graph:
                     excluded.add(target)
             return excluded
 
-        def reset() -> None:
-            ran.clear()
-            active.clear()
-            rule_verdict.clear()
-            applicability.clear()
-            evidence.clear()
-            verdict_cache.clear()
-            trace_entries.clear()
-
-        # Main evaluation loop
         results: list[EvalResult] = []
-        for r in self.rules:
-            if not is_warrant(r.name):
-                continue
-            if opt.trace:
-                reset()
-            verdict = calc(r.name, opt.trace)
-            if not active.get(r.name):
-                continue
+        verdict = calc(claim, opt.trace)
+        if not full or active[claim]:
             result = EvalResult(
-                name=short_name(r.name),
+                name=short_name(claim),
                 verdict=verdict,
-                evidence=evidence.get(r.name),
-                applicability=applicability.get(r.name, 0.0),
+                evidence=evidence[claim],
+                applicability=applicability.get(claim, 0.0),
             )
             if opt.trace:
                 excluded = resolve_supersedes()
@@ -344,7 +354,7 @@ class Graph:
                     TraceEntry(
                         name=short_name(t.name),
                         role=t.role,
-                        verdict=verdict_cache.get(t.name, 0.0) if cycles else 0.0,
+                        verdict=verdict_cache.get(t.name, 0.0),
                         activated=t.activated,
                         rule_verdict=t.rule_verdict,
                         qualifier=t.qualifier,

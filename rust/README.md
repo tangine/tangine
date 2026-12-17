@@ -79,8 +79,8 @@ fn main() -> Result<(), toulmin::Error> {
     ctx.set("user", Rc::new("alice"));
     ctx.set("ip", Rc::new("10.6.6.6")); // 차단 + 내부 → except가 차단을 게이트
 
-    let results = g.evaluate(&ctx, None)?;
-    println!("verdict={:+.3}", results[0].verdict); // +1.000 → allow
+    let (verdict, evidence) = g.evaluate(&ctx, None)?;
+    println!("verdict={:+.3}", verdict); // +1.000 → allow
     Ok(())
 }
 ```
@@ -157,16 +157,15 @@ let opt = EvalOption {
 
 두 방식 모두 내부 강도 `h = (verdict + 1) / 2`를 사용한다. 반박 합은 `Σ(F × hⁿ) / alpha`다. 예외의 곱셈과 Strict의 동작은 그대로다. 각 옵션은 0이나 생략 시 1이며 음수와 비유한 값은 `InvalidArg`다. 필드 전체를 나열하던 코드에는 새 필드를 추가하거나 `..Default::default()`를 사용한다. 실수 필드가 추가되어 옵션은 `PartialEq`만 지원한다.
 
-순환 강연결요소 내부의 초기 반박 강도는 0이다. 매 회차 직전 값을 읽어 동시에 갱신하며 규칙 함수와 핸들러는 회차마다 호출하지 않는다. 최대 판정 변화가 1e-12 이하면 종료한다. 4,096회 내에 수렴하지 않거나 예외가 순환에 참여하면 `ErrorKind::Cycle`을 반환한다. 외부로 나가는 공격이 없는 순환 묶음은 활성 구성원 모두를 등록 순서로 반환하고 다른 묶음은 내부 근거로 둔다. Supersedes와 실행 합성의 순환은 계속 금지한다.
+순환 강연결요소 내부의 초기 반박 강도는 0이다. 매 회차 직전 값을 읽어 동시에 갱신하며 규칙 함수와 핸들러는 회차마다 호출하지 않는다. 최대 판정 변화가 1e-12 이하면 종료한다. 4,096회 내에 수렴하지 않거나 예외가 순환에 참여하면 `ErrorKind::Cycle`을 반환한다. 각 순환 묶음은 공격 간선을 통해 유일한 최종 일반 규칙에 도달해야 한다. Supersedes와 실행 합성의 순환은 계속 금지한다.
 
 ### 판정 기록
 
-`Graph::evaluate`와 `Graph::evaluate_ref`가 성공하면 현재 맥락의
+`evaluate`와 `evaluate_ref`는 단일 `(verdict, evidence)`를 반환한다. `evaluate_trace`는 같은 평가의 추적을 세 번째 값으로 돌려준다. 빈 그래프와 독립 결론이 여럿인 그래프는 오류다. 평가에 성공하면 현재 맥락의
 `judgments` 맵에 그래프 이름을 키로 저장한다. 같은 이름으로 다시 평가하면
 해당 항목을 교체한다. 평가 오류와 `run`은 기록하지 않는다.
 
-각 항목은 `HashMap<String, Rc<dyn Any>>`다. `verdict`는 반환된 판정의
-최댓값이며 빈 결과에서는 −1이다. `results`는 평가 순서를 유지한
+각 항목은 `HashMap<String, Rc<dyn Any>>`다. `verdict`는 최종 일반 규칙의 판정값이다. 비활성 결론도 −1과 근거를 반환한다. `results`는 결론 한 건을 담은
 `Vec<EvalResult>`다. 이름과 판정값, 증거 및 요청한 추적을 보존한다.
 증거는 원래의 `Rc`를 공유한다. 반복 항목에서 평가한 결과는 그 항목의
 맥락에만 남는다.
@@ -230,8 +229,7 @@ vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 �
 규칙 정체성은 함수의 **타입**(`TypeId`)이다. ID는 `<타입 이름>_<N>`이고 짧은 이름은 마지막 `::` 뒤다.
 
 - 함수 항목과 클로저 리터럴은 저마다 타입이 달라서 서로 다른 규칙이다.
-- 같은 함수를 한 그래프에 두 번 등록하면 `ErrorKind::Duplicate`
-  (`duplicate rule registration: <id>`)다.
+- 최종 규칙 ID가 중복되면 평가 전에 `ErrorKind::Duplicate`를 반환한다.
 - 한 팩토리 함수가 만든 클로저들은 타입이 같으므로 같은 함수로 본다. 다른 기준으로 재사용하려면
   `with_spec(spec)`으로 구분한다(C의 `user_data`·`toulmin_rule_with`와 같은 역할).
 - `fn` 포인터(`fn(...) -> ...` 타입)로 바꿔 넘기면 모든 함수가 같은 타입이 되므로 쓰지 않는다.
@@ -288,7 +286,7 @@ let cases = vec![
 ];
 for c in &cases {
     let ctx = c.context.clone().unwrap_or_else(|| Rc::new(MapContext::new()));
-    let results = g.evaluate(&ctx, Some(&c.option))?;
+    let results = g.run(&ctx, Some(&c.option))?.results;
     (c.expect)(&results).map_err(|why| format!("[{}] {why}", c.name))?;
 }
 ```
@@ -337,7 +335,7 @@ for c in &cases {
 | 보상 체인 (W←R←D, 예외 게이트) | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | 보상 체인, 예외 강도 0.5 | 1/3 | 1/3 | 1/3 | 1/3 | 1/3 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 | -1.0 |
-| 비활성 규칙 | 결과 없음 | 결과 없음 | 결과 없음 | 결과 없음 | 결과 없음 |
+| 비활성 규칙 | −1 | −1 | −1 | −1 | −1 |
 | 허용되지 않은 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` | `ErrorKind::Cycle` |
 | run 순환 / 깊이 초과 | error | throw | raise | `TOULMIN_ERR_RUN_CYCLE` / `TOULMIN_ERR_RUN_DEPTH` | `ErrorKind::RunCycle` / `ErrorKind::RunDepth` |
 | Run: Active만 발화, 핸들러→하위그래프, verdict 격리 | 동일 | 동일 | 동일 | 동일 | 동일 |

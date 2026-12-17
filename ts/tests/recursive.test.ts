@@ -15,23 +15,19 @@ describe("recursive rebuttals", () => {
     g.except(E).attacks(a, .25);
     expect(() => g.evaluate(newContext())).toThrow(/cycle/);
     const opt = { ...recursive, alpha: 1.5, n: 2, trace: true };
-    const result = g.evaluate(newContext(), opt);
+    expect(() => g.evaluate(newContext(), opt)).toThrow(/claim/);
+    a.attacks(g.rule(() => [1, "road"]), .5);
+    const [v, evidence, trace] = g.evaluateTrace(newContext(), opt);
+    expect(evidence).toBe("road");
     const run = g.run(newContext(), opt);
-    for (const r of [result, run.results]) {
-      expect(r).toHaveLength(2);
-      expect(r[0].verdict).toBeCloseTo(.6568494870400758, 11);
-      expect(r[1].verdict).toBeCloseTo(.0603911498607137, 11);
-      expect(r.map(x => x.applicability)).toEqual([.875, .7]);
+    for (const entries of [trace, run.trace.all()]) {
+      expect(entries).toHaveLength(4);
+      expect(entries.find(t => t.name.startsWith("A"))!.verdict).toBeCloseTo(.6568494870400758, 11);
+      expect(entries.find(t => t.name.startsWith("B"))!.verdict).toBeCloseTo(.0603911498607137, 11);
     }
-    expect(result[0].trace).toHaveLength(3);
-    expect(result[0].trace!.find(t => t.name === result[0].name)!.verdict).toBe(result[0].verdict);
-    expect(run.trace.all()).toHaveLength(3);
+    expect(v).toBeCloseTo(2/(1+.5*((1+.6568494870400758)/2)**2/1.5)-1,11);
+    expect(run.results[0].verdict).toBe(v);
     expect(() => g.run(newContext())).toThrow(/cycle/);
-    const C: RuleFunc = () => [1, null];
-    a.attacks(g.rule(C), .5);
-    const r = g.evaluate(newContext(), opt);
-    expect(r).toHaveLength(1);
-    expect(r[0].verdict).toBeCloseTo(2 / (1 + .5 * ((1 + result[0].verdict) / 2) ** 2 / 1.5) - 1, 11);
   });
 
   it("dispatches only after convergence and binds evidence once", () => {
@@ -40,10 +36,11 @@ describe("recursive rebuttals", () => {
     const self: RuleFunc = () => { calls++; return [1, null]; };
     const a = g.rule(self).runOn(() => { fired++; });
     a.attacks(a);
+    a.attacks(g.rule(A));
     expect(() => g.run(newContext(), { ...recursive, n: 5 })).toThrow(/did not converge/);
     expect([calls, fired]).toEqual([1, 0]);
     const r = g.run(newContext(), recursive);
-    expect(r.results[0].verdict).toBeCloseTo(Math.sqrt(5) - 2, 11);
+    expect(r.trace.all()[0].verdict).toBeCloseTo(Math.sqrt(5) - 2, 11);
     expect([calls, fired]).toEqual([2, 1]);
   });
 
@@ -54,7 +51,7 @@ describe("recursive rebuttals", () => {
     g.except(B).attacks(a, .25);
     for (const method of [EvalMethod.Matrix, EvalMethod.Recursive]) {
       const r = g.evaluate(newContext(), { method, alpha: 2, n: 2 });
-      expect(r[0].verdict).toBeCloseTo(1.65 / 1.0625 - 1, 12);
+      expect(r[0]).toBeCloseTo(1.65 / 1.0625 - 1, 12);
       expect(g.evaluate(newContext(), { method, alpha: 0, n: 0 })).toEqual(g.evaluate(newContext()));
     }
     for (const x of [-1, NaN, Infinity]) {

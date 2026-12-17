@@ -207,8 +207,8 @@ def test_diamond_dag_runs_shared_sub_twice():
     )
 
     root = Graph("root-diamond")
-    root.rule(left_rule).run(shared)
-    root.rule(right_rule).run(shared)
+    left = root.rule(left_rule).run(shared)
+    root.rule(right_rule).run(shared).attacks(left, .5)
 
     root.run(MapContext())  # must not raise (legal DAG)
     assert counter["n"] == 2
@@ -245,3 +245,24 @@ def test_sub_handler_error_wrapped_and_propagated():
     # outer wraps the sub's handler-wrap, which wraps the original cause
     assert isinstance(exc.value.__cause__, RuntimeError)
     assert exc.value.__cause__.__cause__ is cause
+
+
+@pytest.mark.parametrize("active", [False, True])
+def test_invalid_descendant_prevents_all_callbacks(active):
+    from toulmin import EvalMethod, EvalOption
+    calls = []
+    root, branch, leaf = Graph("root"), Graph("branch"), Graph("leaf")
+    parent = root.rule(lambda c, b: (active, calls.append("root")))
+    parent.run_on(lambda *_: calls.append("handler")).run(branch)
+    branch.rule(lambda c, b: (1., calls.append("branch"))).run(leaf)
+    a = leaf.rule(lambda c, b: (1., calls.append("a")))
+    b = leaf.counter(lambda c, b: (.4, calls.append("b")))
+    with pytest.raises(ValueError, match="one claim"):
+        root.run(MapContext())
+    b.attacks(b)
+    b.attacks(a)
+    with pytest.raises(RuntimeError, match="cycle"):
+        root.run(MapContext())
+    assert calls == []
+    root.run(MapContext(), EvalOption(EvalMethod.RECURSIVE))
+    assert calls == (["root", "handler", "branch", "a", "b"] if active else ["root"])

@@ -131,12 +131,13 @@ fn quantifiers() {
     };
     let all = g.rule(score).unwrap().all("xs", "x").unwrap();
     assert!(all.any("xs", "x").is_err());
-    g.rule(score).unwrap().any("xs", "x").unwrap();
+    let any = Graph::new("any");
+    any.rule(score).unwrap().any("xs", "x").unwrap();
     ctx.set("xs", Rc::new(vec![0.25, 0.75]));
     let got = g.evaluate(&ctx, None).unwrap();
-    assert_eq!((got[0].verdict, got[1].verdict), (0.25, 0.75));
-    let ev = got[0]
-        .evidence
+    assert_eq!((got.0, any.evaluate(&ctx, None).unwrap().0), (0.25, 0.75));
+    let ev = got
+        .1
         .as_ref()
         .unwrap()
         .downcast_ref::<Vec<EvalResult>>()
@@ -148,8 +149,8 @@ fn quantifiers() {
     assert_eq!(ctx.get("x").unwrap().downcast_ref::<i32>(), Some(&99));
     ctx.set("xs", Rc::new(Vec::<f64>::new()));
     let got = g.evaluate(&ctx, None).unwrap();
-    assert_eq!(got.len(), 1);
-    assert_eq!(got[0].verdict, 1.0);
+    assert_eq!(any.evaluate(&ctx, None).unwrap().0, -1.0);
+    assert_eq!(got.0, 1.0);
     ctx.set("xs", Rc::new(vec![1.0, 2.0]));
     assert!(g
         .evaluate(&ctx, None)

@@ -7,8 +7,8 @@ describe("Evaluate", () => {
     const fn: RuleFunc = (ctx, specs) => [true, null];
     g.rule(fn);
     const results = g.evaluate(newContext());
-    expect(results).toHaveLength(1);
-    expect(results[0].verdict).toBe(1.0);
+    expect(results[1]).toBeNull();
+    expect(results[0]).toBe(1.0);
   });
 
   it("warrant + counter — verdict 0.0", () => {
@@ -19,7 +19,7 @@ describe("Evaluate", () => {
     const r = g.counter(rFn);
     r.attacks(w);
     const results = g.evaluate(newContext());
-    expect(results[0].verdict).toBe(0.0);
+    expect(results[0]).toBe(0.0);
   });
 
   it("compensation chain — except gates the counter out, verdict 1.0", () => {
@@ -35,7 +35,7 @@ describe("Evaluate", () => {
     const results = g.evaluate(newContext());
     // Except gates the counter's applicability to 0 (verdict -1): full compensation,
     // warrant = 1.0 (was 1/3 when except sat in the counter's denominator).
-    expect(results[0].verdict).toBe(1.0);
+    expect(results[0]).toBe(1.0);
   });
 
   it("diamond DAG — shared attacker", () => {
@@ -55,14 +55,14 @@ describe("Evaluate", () => {
     const results = g.evaluate(newContext());
     // The except gates both counters to -1 (applicability 0), so neither weighs on the
     // warrant: 1.0 (was 0.0 when the except sat in the counters' denominators).
-    expect(results[0].verdict).toBe(1.0);
+    expect(results[0]).toBe(1.0);
   });
 
-  it("inactive rule — no result", () => {
+  it("inactive rule returns -1", () => {
     const g = new Graph("test");
     const fn: RuleFunc = (ctx, specs) => [false, null];
     g.rule(fn);
-    expect(g.evaluate(newContext())).toHaveLength(0);
+    expect(g.evaluate(newContext())).toEqual([-1, null]);
   });
 
   it("cycle detection", () => {
@@ -95,7 +95,7 @@ describe("Evaluate", () => {
     const fn: RuleFunc = (ctx, specs) => [true, null];
     g.rule(fn).qualifier(0.0);
     const results = g.evaluate(newContext());
-    expect(results[0].verdict).toBe(-1.0);
+    expect(results[0]).toBe(-1.0);
   });
 
   it("evaluate twice — idempotent", () => {
@@ -104,6 +104,6 @@ describe("Evaluate", () => {
     g.rule(fn);
     const r1 = g.evaluate(newContext());
     const r2 = g.evaluate(newContext());
-    expect(r1[0].verdict).toBe(r2[0].verdict);
+    expect(r1[0]).toBe(r2[0]);
   });
 });

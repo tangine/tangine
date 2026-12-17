@@ -4,33 +4,27 @@ import { Graph, newContext, InSpec, OutSpec, CtxRef, arg, specsSet } from "../sr
 it("publishes an ordered snapshot after successful evaluate and replaces only that graph", () => {
   const ctx = newContext(), graph = new Graph("approval");
   graph.rule(() => [.25, "first"]);
-  graph.rule(() => [-1, "inactive"]);
-  graph.rule(() => [.75, "second"]);
-  const results = graph.evaluate(ctx, { trace: true });
+  const [v, evidence, trace] = graph.evaluateTrace(ctx);
+  expect([v,evidence]).toEqual([.25,"first"]);
   const initial = ctx.get("judgments");
-  expect(initial).toEqual({ approval: {
-    verdict: .75,
-    results: results,
-  } });
-  expect(results.map(r => r.evidence)).toEqual(["first", "second"]);
   ctx.set("judgments", null);
   expect(ctx.get("judgments")).toBe(initial);
-  results[0].verdict = -1;
-  results[0].trace![0].name = "edited";
-  expect(initial).toMatchObject({ approval: { results: [
-    { verdict: .25, trace: [{ name: expect.not.stringMatching(/^edited$/) }] },
-    { verdict: .75 },
+  trace[0].name = "edited";
+  expect(initial).toMatchObject({ approval: { verdict:v, results: [
+    { verdict: v, evidence, trace: [{ name: expect.not.stringMatching(/^edited$/) }] },
   ] } });
   const failed = new Graph("approval");
   failed.rule(() => { throw new Error("failed rule"); });
   expect(() => failed.evaluate(ctx)).toThrow("failed rule");
   expect(ctx.get("judgments")).toBe(initial);
-  new Graph("__proto__").evaluate(ctx);
-  expect(Object.getOwnPropertyDescriptor(ctx.get("judgments"), "__proto__")?.value.verdict).toBe(-1);
-  new Graph("approval").evaluate(ctx);
-  expect(ctx.get("judgments")).toEqual({
-    ["__proto__"]: { verdict: -1, results: [] }, approval: { verdict: -1, results: [] },
-  });
+  for (const name of ["__proto__", "approval"]) {
+    const inactive = new Graph(name);
+    inactive.rule(()=>[-1,"inactive"]);
+    expect(inactive.evaluate(ctx)).toEqual([-1,"inactive"]);
+    expect(Object.getOwnPropertyDescriptor(ctx.get("judgments"), name)?.value).toMatchObject({
+      verdict:-1, results:[{verdict:-1,evidence:"inactive"}],
+    });
+  }
 });
 
 it("isolates each quantified evaluation and permits reads via CtxRef only", () => {
@@ -50,7 +44,7 @@ it("isolates each quantified evaluation and permits reads via CtxRef only", () =
     seen.push(arg(c, [field], "v"));
     return [1, null];
   }).all("scores", "score");
-  new Graph("earlier").evaluate(ctx);
+  const earlier = new Graph("earlier"); earlier.rule(()=>[1,null]); earlier.evaluate(ctx);
   graph.evaluate(ctx);
   expect(seen).toEqual([.25, .75]);
   expect(ctx.get("judgments")).not.toHaveProperty("check");

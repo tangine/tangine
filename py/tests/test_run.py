@@ -123,7 +123,7 @@ def test_evaluate_pure_and_idempotent():
 
     assert fired == []  # evaluate never fires handlers
     assert len(r1) == len(r2)
-    assert [x.verdict for x in r1] == [x.verdict for x in r2]
+    assert r1 == r2
 
 
 def test_handler_raise_stops_and_propagates_with_context():
@@ -159,6 +159,8 @@ def test_handlers_fire_in_registration_order():
     a = g.rule(lambda ctx, specs: (True, None))
     b = g.rule(lambda ctx, specs: (True, None))
     c = g.rule(lambda ctx, specs: (True, None))
+    c.attacks(b, .5)
+    b.attacks(a, .5)
     a.run_on(make("a"))
     b.run_on(make("b"))
     c.run_on(make("c"))

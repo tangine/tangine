@@ -119,13 +119,16 @@ struct toulmin_run_result {
     toulmin_trace   *trace;     /* 소유 */
 };
 
+toulmin_status toulmin__prepare(toulmin_graph *g, toulmin_context *ctx, toulmin_eval_option o,
+                                toulmin_eval_state *es, size_t *out_claim);
+
 /* 실행 합성 순환 감지용 (graph 포인터 identity 키잉) 동적 색칠 집합. */
-typedef struct toulmin__gcolor     { const toulmin_graph *g; unsigned char color; } toulmin__gcolor;
+typedef struct toulmin__gcolor     { toulmin_graph *g; unsigned char color; } toulmin__gcolor;
 typedef struct toulmin__gcolor_set { toulmin__gcolor *items; size_t len, cap; }     toulmin__gcolor_set;
 
 /* RunGraph 간선을 DFS로 순회해 실행 합성 순환을 감지한다(최상위 1회, DAG 검증).
    순환 시 TOULMIN_ERR_RUN_CYCLE + *cycle_at에 순환 그래프. 할당 실패 시 TOULMIN_ERR_NOMEM. */
-toulmin_status toulmin__run_cycle_dfs(const toulmin_graph *g, toulmin__gcolor_set *set,
+toulmin_status toulmin__run_cycle_dfs(toulmin_graph *g, toulmin__gcolor_set *set,
                             const toulmin_graph **cycle_at);
 /* 색칠 집합의 items 배열을 해제한다. */
 void toulmin__gcolor_set_free(toulmin__gcolor_set *set);
@@ -161,6 +164,7 @@ toulmin_eval_option toulmin__resolve_option(const toulmin_eval_option *opt);
 /* --- toulmin_results 컨테이너 헬퍼 (src/results.c) --- */
 /* graph의 evidence_dtor를 연결한 빈 결과 컨테이너를 만든다. 실패 시 NULL. */
 toulmin_context *toulmin__child(toulmin_context *parent);
+toulmin_eval_result *toulmin__detach_claim(toulmin_results *r);
 toulmin_results *toulmin__results_create(toulmin_graph *g);
 
 /* 결과 항목을 추가한다. 성장 실패 시 false. */

@@ -64,6 +64,7 @@ fn vip_graph(wire: impl Fn(&Graph, &Rule)) -> (Graph, String, String) {
     let general = g.rule(general_discount).unwrap();
     let vip = g.rule(vip_discount).unwrap();
     vip.supersedes(&general).unwrap();
+    general.attacks_with_force(&vip, 0.0).unwrap();
     wire(&g, &vip);
     let gn = short_name(&general.id());
     let vn = short_name(&vip.id());
@@ -96,13 +97,9 @@ fn check_vip_supersede(
         trace: true,
         ..EvalOption::default()
     };
-    let traced = g.evaluate(&ctx(), Some(&opt)).unwrap();
-    let gw = traced
-        .iter()
-        .find(|r| r.name == gn)
-        .expect("general result");
-    let gt = gw
-        .trace
+    let traced = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
+    let gt = traced
+        .2
         .iter()
         .find(|t| t.name == gn)
         .expect("general trace");
@@ -163,6 +160,8 @@ fn chain(gate_x: bool) -> Vec<bool> {
     if gate_x {
         g.except(suspended_vip).unwrap().attacks(&x).unwrap();
     }
+    x.attacks(&y).unwrap();
+    y.attacks(&z).unwrap();
     let tr = g.run(&ctx(), None).unwrap().trace;
     [&x, &y, &z]
         .iter()
@@ -217,6 +216,7 @@ fn test_with_spec_rewrites_supersede_edges() {
     let general = g.rule(general_discount).unwrap();
     let vip = g.rule(vip_discount).unwrap();
     vip.supersedes(&general).unwrap();
+    general.attacks_with_force(&vip, 0.0).unwrap();
     let vip = vip.with_spec(S).unwrap();
     let general = general.with_spec(S).unwrap();
     // Python inspects g.supersedes (not public here); edges are index-based, so check

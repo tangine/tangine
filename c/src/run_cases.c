@@ -16,7 +16,7 @@ toulmin_status toulmin_run_cases(toulmin_graph *g, const toulmin_test_case *case
             return TOULMIN_ERR_NOMEM;
         }
 
-        toulmin_results *res = NULL;
+        toulmin_eval_result *res = NULL;
         toulmin_status st = toulmin_graph_evaluate(g, ctx, tc->opt, &res);
         if (st != TOULMIN_OK) {
             toulmin__fmt(errbuf, errlen, "[%s] evaluate: %s",
@@ -27,7 +27,7 @@ toulmin_status toulmin_run_cases(toulmin_graph *g, const toulmin_test_case *case
             if (st != TOULMIN_OK) toulmin__fmt(errbuf, errlen, "[%s] %s", tc->name, why);
         }
 
-        toulmin_results_destroy(res);
+        toulmin_eval_result_destroy(res);
         if (!tc->ctx) toulmin_map_context_destroy(ctx);
         if (st != TOULMIN_OK) return st;
     }

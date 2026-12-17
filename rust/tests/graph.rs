@@ -44,12 +44,17 @@ fn yes(_: &dyn Context, _: &[Rc<dyn Spec>]) -> Out {
 #[test]
 fn test_register_rule_counter_except() {
     let g = Graph::new("test");
-    g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
-    g.counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let b = g
+        .counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
-    g.except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let c = g
+        .except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
+    b.attacks_with_force(&a, 0.25).unwrap();
+    c.attacks_with_force(&a, 0.25).unwrap();
     let rr = g.run(&ctx(), None).unwrap();
     assert_eq!(rr.trace.all().len(), 3);
 }
@@ -59,7 +64,8 @@ fn test_register_rule_counter_except() {
 fn test_duplicate_registration() {
     let g = Graph::new("test");
     g.rule(yes).unwrap();
-    let err = g.rule(yes).err().expect("duplicate must fail");
+    g.rule(yes).unwrap();
+    let err = g.evaluate(&ctx(), None).unwrap_err();
     assert_eq!(err.kind(), ErrorKind::Duplicate);
     assert!(err.to_string().contains("duplicate"), "{err}");
 }
@@ -79,10 +85,10 @@ fn test_with_spec_updates_defeat_edges() {
     // Python checks `"#" in g.defeats[0].to`; edges are index-based here, so check the
     // renamed id and that the edge still applies to the renamed rule.
     assert!(r1.id().contains('#'), "{}", r1.id());
-    let results = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(results.len(), 1);
-    assert!(results[0].name.contains('#'), "{}", results[0].name);
-    assert_eq!(results[0].verdict, 0.0);
+    let results = g.evaluate_trace(ctx().as_ref(), None).unwrap();
+
+    assert!(results.2[0].name.contains('#'), "{}", results.2[0].name);
+    assert_eq!(results.0, 0.0);
 }
 
 // test_graph.py::test_same_func_different_spec
@@ -91,6 +97,7 @@ fn test_same_func_different_spec() {
     let g = Graph::new("test");
     let a = g.rule(yes).unwrap().with_spec(spec("admin")).unwrap();
     let b = g.rule(yes).unwrap().with_spec(spec("editor")).unwrap();
+    b.attacks_with_force(&a, 0.25).unwrap();
     let rr = g.run(&ctx(), None).unwrap();
     assert_eq!(rr.trace.all().len(), 2);
     assert_ne!(a.id(), b.id());

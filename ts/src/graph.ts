@@ -1,7 +1,7 @@
 import type { Context, RuleFunc, EvalOption, EvalResult, Specs, TraceEntry, RunResult } from "./types.js";
 import { Strength, EvalMethod } from "./types.js";
 import type { DefeatEdge, SupersedeEdge } from "./defeat-edge.js";
-import type { RuleMeta } from "./rule-meta.js";
+import { wiringErrors, type RuleMeta } from "./rule-meta.js";
 import { Rule } from "./rule.js";
 import { ruleID } from "./rule-id.js";
 import { shortName } from "./short-name.js";
@@ -27,19 +27,32 @@ export class Graph {
   except(fn: RuleFunc): Rule { return this._register(fn, Strength.Defeater, "except"); }
 
   private _register(fn: RuleFunc, strength: Strength, role: string): Rule {
+    if (typeof fn !== "function") {
+      wiringErrors.set(this, new Error("expected rule function"));
+      fn = () => [-1, null];
+    }
     const id = ruleID(fn, []);
-    if (this.roles.has(id)) throw new Error(`duplicate rule registration: ${id}`);
     const idx = this.rules.length;
-    this.rules.push({ name: id, qualifier: 1.0, strength, defeats: [], specs: [], fn });
+    this.rules.push({ name: id, role, qualifier: 1.0, strength, defeats: [], specs: [], fn });
     this.roles.set(id, role);
     return new Rule(id, this, idx, fn);
   }
 
-  evaluate(ctx: Context, option?: EvalOption): EvalResult[] {
+  evaluate(ctx: Context, option?: EvalOption): [verdict: number, evidence: unknown] {
+    const result = this.claim(ctx, option);
+    return [result.verdict, result.evidence];
+  }
+
+  evaluateTrace(ctx: Context, option?: EvalOption): [verdict: number, evidence: unknown, trace: TraceEntry[]] {
+    const result = this.claim(ctx, { ...option, trace: true });
+    return [result.verdict, result.evidence, result.trace!];
+  }
+
+  private claim(ctx: Context, option?: EvalOption): EvalResult {
     if (ctx == null) throw new Error("ctx must not be null");
     const { results } = this._evaluate(ctx, resolveOption(option), false);
-    publishJudgment(ctx, this.name, results);
-    return results;
+    publishJudgment(ctx, this.name, results[0]);
+    return results[0];
   }
 
   run(ctx: Context, option?: EvalOption): RunResult {
@@ -47,6 +60,12 @@ export class Graph {
     const err = detectRunCycle(this);       // ★ 최상위 1회
     if (err) throw err;
     const opt = resolveOption(option);
+    // Reject invalid child graphs before running any parent rule or handler.
+    const graphs = new Set<Graph>([this]);
+    for (const graph of graphs) {
+      for (const rule of graph.rules) if (rule.runGraph) graphs.add(rule.runGraph);
+      graph.plan(opt);
+    }
     opt.trace = false;      // 강제 off — full pass는 공유·비초기화 상태에서만 정확
     opt.duration = false;
     return this._runDepth(ctx, opt, 0);
@@ -102,14 +121,9 @@ export class Graph {
     return { results: st.results, trace: tr };
   }
 
-  private _evaluate(ctx: Context, opt: Required<EvalOption>, full: boolean): {
-    results: EvalResult[];
-    active: Map<string, boolean>;
-    ruleVerdict: Map<string, number>;
-    verdictCache: Map<string, number>;
-    evidence: Map<string, unknown>;
-    excluded: Set<string>;
-  } {
+  private plan(opt: Required<EvalOption>) {
+    const error = wiringErrors.get(this);
+    if (error) throw error;
     // Build eval context
     const fnMap = new Map<string, RuleFunc>();
     const qualMap = new Map<string, number>();
@@ -120,12 +134,24 @@ export class Graph {
     const roleMap = new Map(this.roles);
 
     for (const r of this.rules) {
+      if (typeof r.fn !== "function" || !roleMap.has(r.name)) throw new Error("unresolved rule");
       fnMap.set(r.name, r.fn);
       qualMap.set(r.name, r.qualifier);
       strMap.set(r.name, r.strength);
       specsMap.set(r.name, r.specs);
     }
+    if (fnMap.size !== this.rules.length) throw new Error("duplicate rule registration");
+    for (const wires of [this.defeats, this.supersedes]) {
+      const seen = new Set<string>();
+      for (const { from, to } of wires) {
+        if (!fnMap.has(from) || !fnMap.has(to)) throw new Error("unknown edge endpoint");
+        const key = JSON.stringify([from, to]);
+        if (seen.has(key)) throw new Error("duplicate edge " + key);
+        seen.add(key);
+      }
+    }
     for (const d of this.defeats) {
+      if (d.force !== undefined && !(Number.isFinite(d.force) && d.force >= 0 && d.force <= 1)) throw new Error("invalid attack force");
       const list = edges.get(d.to) ?? [];
       list.push(d.from);
       edges.set(d.to, list);
@@ -139,7 +165,7 @@ export class Graph {
     if (cycleErr && opt.method !== EvalMethod.Recursive) throw cycleErr;
     const cycles = cycleErr ? cyclicComponents(fnMap.keys(), edges) : undefined;
     for (const id of cycles?.keys() ?? []) {
-      if (isExceptAttacker(id)) throw new Error(`toulmin: exception in defeat cycle at "${id}"`);
+      if (strMap.get(id) === Strength.Defeater || roleMap.get(id) === "except") throw new Error(`toulmin: exception in defeat cycle at "${id}"`);
     }
 
     // Supersede edges: target → superseders. Never traversed; a cycle is an authoring error.
@@ -158,18 +184,26 @@ export class Graph {
       for (const a of attackers) attackerSet.add(a);
     }
 
-    // Only terminal components contribute warrants, in registration order.
-    if (cycles) {
-      const internal = new Set<string[]>();
-      for (const { from, to } of this.defeats) {
-        const component = cycles.get(from);
-        if (component && component !== cycles.get(to)) internal.add(component);
-      }
-      for (const [id, component] of cycles) {
-        if (!internal.has(component)) attackerSet.delete(id);
-      }
+    const claims = this.rules.filter(r => !attackerSet.has(r.name));
+    if (claims.length !== 1 || roleMap.get(claims[0].name) !== "rule" || claims[0].strength === Strength.Defeater) {
+      throw new Error("graph requires exactly one terminal general claim");
     }
+    const reached = new Set([claims[0].name]);
+    for (const id of reached) for (const a of edges.get(id) ?? []) reached.add(a);
+    if (reached.size !== this.rules.length) throw new Error("cycle has no exit to claim");
 
+    return { fnMap, qualMap, strMap, specsMap, edges, forces, roleMap, cycles, supersedeBy, attackerSet, claims };
+  }
+
+  private _evaluate(ctx: Context, opt: Required<EvalOption>, full: boolean): {
+    results: EvalResult[];
+    active: Map<string, boolean>;
+    ruleVerdict: Map<string, number>;
+    verdictCache: Map<string, number>;
+    evidence: Map<string, unknown>;
+    excluded: Set<string>;
+  } {
+    const { fnMap, qualMap, strMap, specsMap, edges, forces, roleMap, cycles, supersedeBy, attackerSet, claims } = this.plan(opt);
     // Evaluation state
     const ran = new Set<string>();
     const active = new Map<string, boolean>();          // derived: ruleVerdict > -1
@@ -179,12 +213,6 @@ export class Graph {
     const verdictCache = new Map<string, number>();
     let trace: TraceEntry[] = [];
     let err: Error | null = null;
-
-    function isWarrant(name: string): boolean {
-      const str = strMap.get(name) ?? Strength.Defeasible;
-      if (str === Strength.Defeater) return false;
-      return !attackerSet.has(name);
-    }
 
     function inferRole(id: string): string {
       if (strMap.get(id) === Strength.Defeater) return "except";
@@ -311,38 +339,21 @@ export class Graph {
       return excluded;
     }
 
-    function reset(): void {
-      ran.clear();
-      active.clear();
-      ruleVerdict.clear();
-      applicability.clear();
-      evidence.clear();
-      verdictCache.clear();
-      trace = [];
-      err = null;
-    }
-
-    // Main evaluation loop
     const results: EvalResult[] = [];
-    for (const r of this.rules) {
-      if (!isWarrant(r.name)) continue;
-      if (opt.trace) reset();
-
-      const verdict = calc(r.name, opt.trace);
-
-      if (err) throw err;
-      if (!active.get(r.name)) continue;
-
+    const r = claims[0];
+    const verdict = calc(r.name, opt.trace);
+    if (err) throw err;
+    if (!full || active.get(r.name)) {
       const result: EvalResult = {
         name: shortName(r.name),
         verdict,
         evidence: evidence.get(r.name),
-        applicability: applicability.get(r.name)!,   // active warrant → combine ran
+        applicability: applicability.get(r.name) ?? 0,
       };
       if (opt.trace) {
         const excluded = resolveSupersedes();
         if (err) throw err;
-        result.trace = trace.map(t => ({ ...t, verdict: cycles ? verdictCache.get(t.name) ?? 0 : t.verdict, name: shortName(t.name), excluded: excluded.has(t.name) }));
+        result.trace = trace.map(t => ({ ...t, verdict: verdictCache.get(t.name) ?? t.verdict, name: shortName(t.name), excluded: excluded.has(t.name) }));
       }
       results.push(result);
     }

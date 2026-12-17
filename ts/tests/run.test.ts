@@ -115,7 +115,7 @@ describe("Run — node handlers (Active only)", () => {
     const r2 = g.evaluate(ctx);
 
     expect(fired).toHaveLength(0);
-    expect(r1[0].verdict).toBe(r2[0].verdict);
+    expect(r1[0]).toBe(r2[0]);
   });
 
   it("run results match evaluate results", () => {
@@ -129,7 +129,7 @@ describe("Run — node handlers (Active only)", () => {
     const evalResults = g.evaluate(ctx);
     const runResult = g.run(ctx);
 
-    expect(runResult.results.map(r => r.verdict)).toEqual(evalResults.map(r => r.verdict));
+    expect(runResult.results.map(r => r.verdict)).toEqual([evalResults[0]]);
   });
 
   it("handler throw stops & propagates with node + runOn context", () => {
@@ -150,9 +150,9 @@ describe("Run — node handlers (Active only)", () => {
     const ruleC: RuleFunc = () => [true, null];
 
     const g = new Graph("order");
-    g.rule(ruleA);
-    g.rule(ruleB);
-    g.rule(ruleC);
+    const claim = g.rule(ruleA);
+    g.rule(ruleB).attacks(claim, 0);
+    g.rule(ruleC).attacks(claim, 0);
 
     const { trace } = g.run(newContext());
     const order = trace.all().map(e => e.name.replace(/_\d+$/, ""));
@@ -231,6 +231,7 @@ describe("Run — trace argument (node inspection)", () => {
     const g = new Graph("trace-snapshot");
     const a = g.rule(ruleA);
     const b = g.rule(ruleB);
+    b.attacks(a, 0);
 
     const verdictsSeenForA: (number | undefined)[] = [];
     a.runOn((_self, t) => { t.ctx().set("mutated", true); });

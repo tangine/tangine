@@ -17,6 +17,7 @@ use crate::types::{
 /// 깊이 백스톱.
 const RUN_MAX_DEPTH: usize = 64;
 
+type TracedClaim = (f64, Option<Rc<dyn Any>>, Vec<TraceEntry>);
 type BoxError = Box<dyn StdError + 'static>;
 pub(crate) type RuleFn =
     Rc<dyn Fn(&dyn Context, &[Rc<dyn Spec>]) -> Result<(f64, Option<Rc<dyn Any>>), BoxError>>;
@@ -92,12 +93,6 @@ impl Graph {
     ) -> Result<Rule, Error> {
         let fid = func_id::<F>();
         let mut g = self.inner.borrow_mut();
-        if g.rules.iter().any(|m| m.name == fid) {
-            return Err(Error::new(
-                ErrorKind::Duplicate,
-                format!("duplicate rule registration: {fid}"),
-            ));
-        }
         let func: RuleFn = Rc::new(move |ctx, specs| {
             let (v, ev) = f(ctx, specs)?;
             Ok((v.into_verdict(), ev))
@@ -121,12 +116,12 @@ impl Graph {
         })
     }
 
-    /// 적용된 warrant의 결과를 등록 순서로 돌려준다. `option`이 `None`이면 기본값.
+    /// 단일 결론의 판정값과 근거를 반환한다. `option`이 `None`이면 기본값.
     pub fn evaluate(
         &self,
         ctx: &Rc<dyn Context>,
         option: Option<&EvalOption>,
-    ) -> Result<Vec<EvalResult>, Error> {
+    ) -> Result<(f64, Option<Rc<dyn Any>>), Error> {
         self.evaluate_ref(ctx.as_ref(), option)
     }
 
@@ -135,12 +130,33 @@ impl Graph {
         &self,
         ctx: &dyn Context,
         option: Option<&EvalOption>,
-    ) -> Result<Vec<EvalResult>, Error> {
+    ) -> Result<(f64, Option<Rc<dyn Any>>), Error> {
+        let row = self.evaluate_claim(ctx, resolve_option(option))?;
+        Ok((row.verdict, row.evidence))
+    }
+
+    /// Return the claim and its trace from the same evaluation.
+    pub fn evaluate_trace(
+        &self,
+        ctx: &dyn Context,
+        option: Option<&EvalOption>,
+    ) -> Result<TracedClaim, Error> {
+        let mut opt = resolve_option(option);
+        opt.trace = true;
+        let row = self.evaluate_claim(ctx, opt)?;
+        Ok((row.verdict, row.evidence, row.trace))
+    }
+
+    fn evaluate_claim(&self, ctx: &dyn Context, opt: EvalOption) -> Result<EvalResult, Error> {
         let snap = self.snapshot();
-        let results = evaluate(&snap, ctx, resolve_option(option), false)?.results;
+        let results = evaluate(&snap, ctx, opt, false)?.results;
         let name = self.inner.borrow().name.clone();
-        crate::judgment::publish(ctx, &name, &results);
-        Ok(results)
+        let row = results
+            .into_iter()
+            .next()
+            .ok_or_else(|| Error::new(ErrorKind::InvalidArg, "missing claim"))?;
+        crate::judgment::publish(ctx, &name, &row);
+        Ok(row)
     }
 
     /// 전 노드를 평가하고 Active 노드(`activated && verdict > 0`)마다 등록 순서로
@@ -151,14 +167,14 @@ impl Graph {
         ctx: &Rc<dyn Context>,
         option: Option<&EvalOption>,
     ) -> Result<RunResult, Error> {
-        if let Some(e) = detect_run_cycle(self) {
-            return Err(Error::new(ErrorKind::RunCycle, format!("toulmin: {e}")));
-        }
         let opt = EvalOption {
             trace: false,
             duration: false,
             ..resolve_option(option)
         };
+        detect_run_cycle(self, &|g| {
+            crate::evaluate::validate(&g.snapshot(), ctx.as_ref(), opt)
+        })?;
         self.run_depth(ctx, opt, 0)
     }
 
@@ -293,10 +309,11 @@ mod tests {
         c.attacks(&w).unwrap();
         x.attacks(&w).unwrap();
         set_strength(&w, Strength::Strict);
-        let r = g.evaluate(&ctx(), None).unwrap();
-        assert_eq!(r.len(), 1);
-        assert!((r[0].applicability - 0.75).abs() < 1e-12);
-        assert!((r[0].verdict - 0.5).abs() < 1e-12);
+        let r = g
+            .evaluate_claim(ctx().as_ref(), Default::default())
+            .unwrap();
+        assert!((r.applicability - 0.75).abs() < 1e-12);
+        assert!((r.verdict - 0.5).abs() < 1e-12);
     }
 
     // TS: strict + qualifier 0.9 → 0.8, applicability 1.
@@ -313,9 +330,11 @@ mod tests {
             .unwrap();
         c.attacks(&w).unwrap();
         set_strength(&w, Strength::Strict);
-        let r = g.evaluate(&ctx(), None).unwrap();
-        assert!((r[0].verdict - 0.8).abs() < 1e-12);
-        assert!((r[0].applicability - 1.0).abs() < 1e-12);
+        let r = g
+            .evaluate_claim(ctx().as_ref(), Default::default())
+            .unwrap();
+        assert!((r.verdict - 0.8).abs() < 1e-12);
+        assert!((r.applicability - 1.0).abs() < 1e-12);
     }
 
     // TS: role이 except로 등록된 노드는 강도를 바꿔도 게이트로 작동한다.
@@ -330,9 +349,11 @@ mod tests {
             .unwrap();
         x.attacks(&w).unwrap();
         set_strength(&x, Strength::Defeasible);
-        let r = g.evaluate(&ctx(), None).unwrap();
-        assert!((r[0].verdict + 1.0).abs() < 1e-12);
-        assert!(r[0].applicability.abs() < 1e-12);
+        let r = g
+            .evaluate_claim(ctx().as_ref(), Default::default())
+            .unwrap();
+        assert!((r.verdict + 1.0).abs() < 1e-12);
+        assert!(r.applicability.abs() < 1e-12);
     }
 
     // TS: 함수가 없는 노드는 -1, rule_verdict -1.
@@ -347,8 +368,10 @@ mod tests {
             .unwrap();
         c.attacks(&w).unwrap();
         g.inner.borrow_mut().rules[c.idx].func = None;
-        let r = g.evaluate(&ctx(), None).unwrap();
-        assert!((r[0].verdict - 1.0).abs() < 1e-12);
+        let r = g
+            .evaluate_claim(ctx().as_ref(), Default::default())
+            .unwrap();
+        assert!((r.verdict - 1.0).abs() < 1e-12);
         let rr = g.run(&ctx(), None).unwrap();
         let e = &rr.trace.all()[1];
         assert!(!e.activated);
@@ -366,6 +389,7 @@ mod tests {
             .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((1.0, None)))
             .unwrap();
         vip.supersedes(&general).unwrap();
+        vip.attacks(&general).unwrap();
         g.except(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
             .unwrap()
             .attacks(&vip)

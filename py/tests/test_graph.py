@@ -26,8 +26,9 @@ def test_duplicate_registration():
     fn = lambda ctx, specs: (True, None)
     g = Graph("test")
     g.rule(fn)
+    g.rule(fn)
     with pytest.raises(ValueError, match="duplicate"):
-        g.rule(fn)
+        g.evaluate(MapContext())
 
 
 def test_with_spec_updates_defeat_edges():

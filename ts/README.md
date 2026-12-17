@@ -34,13 +34,13 @@ premium.attacks(limited)
 const incident = g.counter(isIncidentMode)   // Thursday: incident override
 incident.attacks(premium)
 
-const results = g.evaluate(newContext())
-// results[0].verdict > 0: allow
+const [verdict, evidence] = g.evaluate(newContext())
+// verdict > 0: allow
 ```
 
 ## Judgment records
 
-A successful `g.evaluate(ctx)` stores `{ verdict, results }` under the graph name in `ctx.get("judgments")`. The snapshot contains the active warrant results in return order, including `trace` when enabled. The verdict is their maximum, or -1 for an empty result. A later success replaces that graph’s record. A failed evaluation leaves its previous record intact. `run` has a separate execution API.
+Each graph represents one claim. `evaluate(ctx, opt)` returns `[verdict, evidence]` and `evaluateTrace(ctx, opt)` adds the trace as a third tuple item. An inactive claim returns -1 and its evidence. Each success publishes `{ verdict, results }` under the graph name in `ctx.get("judgments")`. The single detail row in `results` includes the trace when requested. Errors throw and leave the previous record intact. `run` has a separate execution API.
 
 `MapContext` ignores direct writes to `judgments` and output specs reject that path. Records and result arrays are read-only. Evidence objects and specs retain their original references. Custom contexts must accept the engine’s `set("judgments", records)` call.
 
@@ -97,7 +97,7 @@ A return value that is neither a number nor a boolean (`undefined`) is an error,
 
 ### Rebuttal cycles
 
-The default `EvalMethod.Matrix` requires a DAG. Pass `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }` to `evaluate` or `run` to allow self-attacks and mutual rebuttals. A cycle attacking another component supplies internal evidence. Otherwise its active members appear in registration order.
+The default `EvalMethod.Matrix` requires a DAG. Pass `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }` to `evaluate` or `run` to allow self-attacks and mutual rebuttals. All nodes must reach one terminal general rule outside every cycle through attack edges.
 
 Both modes compute the rebuttal sum as `Σ(force × ((verdict + 1) / 2)^n) / alpha`. Each option defaults to 1 when omitted or zero. Negative and nonfinite values are invalid. Exception gates are unaffected.
 

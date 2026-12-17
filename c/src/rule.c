@@ -21,14 +21,20 @@ static toulmin_status toulmin__attacks(toulmin_rule *r, toulmin_rule *target, do
 
 /* r → target defeats 간선을 추가한다(force = 1, 기존 동작). */
 toulmin_status toulmin_rule_attacks(toulmin_rule *r, toulmin_rule *target) {
-    if (!r || !target || r->graph != target->graph) return TOULMIN_ERR_INVALID_ARG;
+    if (!r || !target || r->graph != target->graph) {
+        if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
+        return TOULMIN_ERR_INVALID_ARG;
+    }
     return toulmin__attacks(r, target, 1.0);
 }
 
 /* 강도 force ∈ [0,1]의 defeats 간선을 추가한다. NaN·범위 밖이면 간선 없이
    TOULMIN_ERR_INVALID_ARG를 반환하고 빌더 오류를 래치한다(Qualifier 관례 — Go는 panic). */
 toulmin_status toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *target, double force) {
-    if (!r || !target || r->graph != target->graph) return TOULMIN_ERR_INVALID_ARG;
+    if (!r || !target || r->graph != target->graph) {
+        if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
+        return TOULMIN_ERR_INVALID_ARG;
+    }
     if (isnan(force) || force < 0.0 || force > 1.0) {
         toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG,
                          "force must be between 0.0 and 1.0, got %g", force);
@@ -40,7 +46,10 @@ toulmin_status toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *ta
 /* r → target supersede 간선을 추가한다(인덱스 기반 — with의 ID 변경에도 재바인딩 불필요).
    r의 a_eff > 0일 때 target이 배제된다(판정은 toulmin__resolve_supersedes). */
 toulmin_status toulmin_rule_supersedes(toulmin_rule *r, toulmin_rule *target) {
-    if (!r || !target || r->graph != target->graph) return TOULMIN_ERR_INVALID_ARG;
+    if (!r || !target || r->graph != target->graph) {
+        if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
+        return TOULMIN_ERR_INVALID_ARG;
+    }
     toulmin_graph *g = r->graph;
     if (!toulmin__supersedes_reserve(g, g->n_supersedes + 1)) return TOULMIN_ERR_NOMEM;
     g->supersedes[g->n_supersedes].from_idx = r->idx;

@@ -197,7 +197,10 @@ static toulmin_status index_cycles(toulmin_eval_state *es, size_t *at) {
         }
     }
     for (size_t i = 0; i < n; i++)
-        if (c[i].cyclic) es->is_attacker[i] = c[c[i].root].internal;
+        if (c[i].cyclic && !c[c[i].root].internal) {
+            *at = i;
+            return TOULMIN_ERR_CYCLE;
+        }
     return TOULMIN_OK;
 }
 
@@ -300,22 +303,6 @@ static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, b
     return combine(es, i, trace, duration, false);
 }
 
-/* trace 모드에서 워런트마다 상태를 비운다. evidence 배열은 0으로 클리어하되
-   해제하지 않는다 — 소유권은 이미 results(owned_evidence)로 이관된 상태. */
-static void toulmin__reset(toulmin_eval_state *es) {
-    size_t n = es->g->n_rules;
-    if (n) {
-        memset(es->ran,         0, n * sizeof *es->ran);
-        memset(es->active,      0, n * sizeof *es->active);
-        memset(es->has_verdict, 0, n * sizeof *es->has_verdict);
-        memset(es->rule_verdict,  0, n * sizeof *es->rule_verdict);
-        memset(es->applicability, 0, n * sizeof *es->applicability);
-        memset(es->evidence,    0, n * sizeof *es->evidence);
-    }
-    es->n_trace = 0;
-    es->err = TOULMIN_OK;
-}
-
 /* 보고 전용 배제 패스: 배제자 중 하나라도 a_eff > 0이면 target을 es->excluded에 표시한다.
    a_eff는 예외 게이트를 반영하고 반박은 반영하지 않는다(Strict는 a_eff = a). 비활성 배제자는
    settle에 이르지 않아 a_eff 0이다. 배제자는 모두 평가(멱등)하고 단락하지 않는다. 배제된
@@ -339,7 +326,7 @@ static void toulmin__mark_trace_excluded(toulmin_eval_state *es) {
         for (size_t t = 0; t < es->g->n_rules; t++)
             if (es->trace[k].name == es->g->rules[t].short_name) {
                 es->trace[k].excluded = es->excluded[t];
-                if (es->cycles) es->trace[k].verdict = es->has_verdict[t] ? es->verdict[t] : 0;
+                es->trace[k].verdict = es->has_verdict[t] ? es->verdict[t] : 0;
             }
     }
 }
@@ -350,14 +337,9 @@ static bool toulmin__is_warrant(const toulmin_eval_state *es, size_t i) {
     return !es->is_attacker[i];
 }
 
-/* 공용 평가 본체 — toulmin_graph_evaluate(full=false)와 toulmin_graph_run(full=true)이 공유한다.
-   성공 시 *out_res에 results, *es에 (호출자 소유) 평가 상태를 남긴다 — 호출자가 evidence를
-   이관하고 toulmin__eval_state_free한다. 실패 시 내부에서 es와 부분 results를 모두 정리한다.
-   builder_err 체크가 여기에 있어야 toulmin__run_depth가 실행하는 하위 그래프의 지연 빌더 오류도
-   합성 경로에서 TOULMIN_ERR_BUILDER로 보고된다. */
-toulmin_status toulmin__evaluate_internal(toulmin_graph *g, toulmin_context *ctx, toulmin_eval_option o,
-                                bool full, toulmin_results **out_res, toulmin_eval_state *es) {
-    *out_res = NULL;
+/* Resolve wiring without invoking rule functions or handlers. */
+toulmin_status toulmin__prepare(toulmin_graph *g, toulmin_context *ctx, toulmin_eval_option o,
+                                 toulmin_eval_state *es, size_t *out_claim) {
     if (g->builder_err != TOULMIN_OK) return g->builder_err;   /* 지연 빌더 오류 */
 
     if ((o.method != TOULMIN_MATRIX && o.method != TOULMIN_RECURSIVE) ||
@@ -390,18 +372,55 @@ toulmin_status toulmin__evaluate_internal(toulmin_graph *g, toulmin_context *ctx
         return st;
     }
 
+    size_t claim=g->n_rules;
+    for (size_t i=0;i<g->n_rules;i++) {
+        for (size_t j=0;j<i;j++) if (!strcmp(g->rules[i].name,g->rules[j].name)) {
+            toulmin__set_error(g,TOULMIN_ERR_DUPLICATE,"duplicate rule registration: %s",g->rules[i].name);
+            toulmin__eval_state_free(es);
+            return TOULMIN_ERR_DUPLICATE;
+        }
+        if (es->is_attacker[i]) continue;
+        if (claim!=g->n_rules || !toulmin__is_warrant(es,i) || strcmp(g->rules[i].role,"rule")) {
+            claim=g->n_rules;
+            break;
+        }
+        claim=i;
+    }
+    if (claim==g->n_rules) {
+        toulmin__set_error(g,TOULMIN_ERR_BUILDER,"expected exactly one terminal general rule");
+        toulmin__eval_state_free(es);
+        return TOULMIN_ERR_BUILDER;
+    }
+    for(int k=0;k<2;k++) {
+        size_t count=k?g->n_supersedes:g->n_defeats;
+        const toulmin_defeat_edge *edges=k?g->supersedes:g->defeats;
+        for(size_t i=0;i<count;i++) for(size_t j=0;j<i;j++)
+            if(edges[i].from_idx==edges[j].from_idx && edges[i].to_idx==edges[j].to_idx) {
+                toulmin__set_error(g,TOULMIN_ERR_DUPLICATE,"duplicate edge");
+                toulmin__eval_state_free(es);
+                return TOULMIN_ERR_DUPLICATE;
+            }
+    }
+    *out_claim=claim;
+    return TOULMIN_OK;
+}
+
+/* 공용 평가 본체 — toulmin_graph_evaluate(full=false)와 toulmin_graph_run(full=true)이 공유한다.
+   성공 시 *out_res에 results, *es에 (호출자 소유) 평가 상태를 남긴다 — 호출자가 evidence를
+   이관하고 toulmin__eval_state_free한다. 실패 시 내부에서 es와 부분 results를 모두 정리한다.
+   builder_err 체크가 여기에 있어야 toulmin__run_depth가 실행하는 하위 그래프의 지연 빌더 오류도
+   합성 경로에서 TOULMIN_ERR_BUILDER로 보고된다. */
+toulmin_status toulmin__evaluate_internal(toulmin_graph *g, toulmin_context *ctx, toulmin_eval_option o,
+                                bool full, toulmin_results **out_res, toulmin_eval_state *es) {
+    *out_res = NULL;
+    size_t claim;
+    toulmin_status st=toulmin__prepare(g,ctx,o,es,&claim);
+    if (st!=TOULMIN_OK) return st;
     toulmin_results *res = toulmin__results_create(g);
     if (!res) { toulmin__eval_state_free(es); return TOULMIN_ERR_NOMEM; }
 
-    for (size_t i = 0; i < g->n_rules; i++) {
-        if (!toulmin__is_warrant(es, i)) continue;
-
-        /* trace 모드: 직전 워런트 패스의 evidence를 results로 이관 후 상태 초기화. */
-        if (o.trace) {
-            toulmin__results_adopt_evidence(res, es);
-            toulmin__reset(es);
-        }
-
+    {
+        size_t i = claim;
         double v = toulmin__calc_node(es, i, o.trace, o.duration);
         if (es->err != TOULMIN_OK) {
             st = es->err;
@@ -409,41 +428,42 @@ toulmin_status toulmin__evaluate_internal(toulmin_graph *g, toulmin_context *ctx
             toulmin__eval_state_free(es);
             return st;
         }
-        if (!es->active[i]) continue;
+        if (!full || es->active[i]) {
 
-        toulmin_eval_result item = {
-            .name     = g->rules[i].short_name,   /* graph 소유 문자열 차용 */
-            .verdict  = v,
-            .evidence = es->evidence[i],
-            .trace    = NULL,
-            .n_trace  = 0,
-            .applicability = es->applicability[i],   /* a_eff */
-        };
-        if (o.trace) {
-            toulmin__resolve_supersedes(es);   /* 워런트별(리셋된) 상태에서 배제 판정 */
-            if (es->err != TOULMIN_OK) {
-                st = es->err;
-                toulmin__results_abandon(res, es);
-                toulmin__eval_state_free(es);
-                return st;
+            toulmin_eval_result item = {
+                .name     = g->rules[i].short_name,   /* graph 소유 문자열 차용 */
+                .verdict  = v,
+                .evidence = es->evidence[i],
+                .trace    = NULL,
+                .n_trace  = 0,
+                .applicability = es->applicability[i],   /* a_eff */
+            };
+            if (o.trace) {
+                toulmin__resolve_supersedes(es);   /* 워런트별(리셋된) 상태에서 배제 판정 */
+                if (es->err != TOULMIN_OK) {
+                    st = es->err;
+                    toulmin__results_abandon(res, es);
+                    toulmin__eval_state_free(es);
+                    return st;
+                }
+                toulmin__mark_trace_excluded(es);
             }
-            toulmin__mark_trace_excluded(es);
-        }
-        if (o.trace && es->n_trace > 0) {
-            /* trace 버퍼를 결과에 딥카피 (엔트리 배열만 — 문자열/spec은 graph 차용). */
-            item.trace = toulmin__memdup(es->trace, es->n_trace * sizeof *es->trace);
-            if (!item.trace) {
+            if (o.trace && es->n_trace > 0) {
+                /* trace 버퍼를 결과에 딥카피 (엔트리 배열만 — 문자열/spec은 graph 차용). */
+                item.trace = toulmin__memdup(es->trace, es->n_trace * sizeof *es->trace);
+                if (!item.trace) {
+                    toulmin__results_abandon(res, es);
+                    toulmin__eval_state_free(es);
+                    return TOULMIN_ERR_NOMEM;
+                }
+                item.n_trace = es->n_trace;
+            }
+            if (!toulmin__results_append(res, item)) {
+                free(item.trace);
                 toulmin__results_abandon(res, es);
                 toulmin__eval_state_free(es);
                 return TOULMIN_ERR_NOMEM;
             }
-            item.n_trace = es->n_trace;
-        }
-        if (!toulmin__results_append(res, item)) {
-            free(item.trace);
-            toulmin__results_abandon(res, es);
-            toulmin__eval_state_free(es);
-            return TOULMIN_ERR_NOMEM;
         }
     }
 
@@ -465,7 +485,7 @@ toulmin_status toulmin__evaluate_internal(toulmin_graph *g, toulmin_context *ctx
 }
 
 toulmin_status toulmin_graph_evaluate(toulmin_graph *g, toulmin_context *ctx,
-                            const toulmin_eval_option *opt, toulmin_results **out) {
+                            const toulmin_eval_option *opt, toulmin_eval_result **out) {
     if (out) *out = NULL;
     if (!g || !ctx || !out) return TOULMIN_ERR_INVALID_ARG;
 
@@ -484,6 +504,13 @@ toulmin_status toulmin_graph_evaluate(toulmin_graph *g, toulmin_context *ctx,
         toulmin__set_error(g, st, "could not record judgment");
         return st;
     }
-    *out = res;
+    *out = toulmin__detach_claim(res);
     return TOULMIN_OK;
+}
+
+toulmin_status toulmin_graph_evaluate_trace(toulmin_graph *g, toulmin_context *ctx,
+                        const toulmin_eval_option *opt, toulmin_eval_result **out) {
+    toulmin_eval_option opts=toulmin__resolve_option(opt);
+    opts.trace=true;
+    return toulmin_graph_evaluate(g,ctx,&opts,out);
 }

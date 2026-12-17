@@ -35,8 +35,8 @@ static toulmin_graph *make_empty(void) {
     return g;
 }
 
-static toulmin_results *eval_of(toulmin_graph *g, toulmin_context *ctx) {
-    toulmin_results *res = NULL;
+static toulmin_eval_result *eval_of(toulmin_graph *g, toulmin_context *ctx) {
+    toulmin_eval_result *res = NULL;
     toulmin_graph_evaluate(g, ctx, NULL, &res);
     return res;
 }
@@ -46,7 +46,7 @@ static void test_expectations(void) {
     char why[160];
 
     toulmin_graph *g1 = make_v1();
-    toulmin_results *res_v1 = eval_of(g1, ctx);
+    toulmin_eval_result *res_v1 = eval_of(g1, ctx);
     ASSERT_TRUE(toulmin_expect_check(res_v1, toulmin_verdict_above(0.5), why, sizeof why) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_expect_check(res_v1, toulmin_verdict_at_most(0.5), why, sizeof why) != TOULMIN_OK);
     ASSERT_TRUE(toulmin_expect_check(res_v1, toulmin_verdict_between(0.9, 1.1), why, sizeof why) == TOULMIN_OK);
@@ -55,18 +55,18 @@ static void test_expectations(void) {
     ASSERT_TRUE(toulmin_expect_check(res_v1, toulmin_verdict_at_most(0.5), NULL, 0) != TOULMIN_OK);
 
     toulmin_graph *g13 = make_v13();
-    toulmin_results *res_v13 = eval_of(g13, ctx);
+    toulmin_eval_result *res_v13 = eval_of(g13, ctx);
     ASSERT_TRUE(toulmin_expect_check(res_v13, toulmin_verdict_between(0.0, 0.5), why, sizeof why) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_expect_check(res_v13, toulmin_verdict_above(0.5), why, sizeof why) != TOULMIN_OK);
 
     toulmin_graph *ge = make_empty();
-    toulmin_results *res_empty = eval_of(ge, ctx);
-    ASSERT_TRUE(toulmin_expect_check(res_empty, toulmin_no_result(), why, sizeof why) == TOULMIN_OK);
+    toulmin_eval_result *res_empty = eval_of(ge, ctx);
+    ASSERT_TRUE(toulmin_expect_check(res_empty, toulmin_verdict_at_most(-1), why, sizeof why) == TOULMIN_OK);
     ASSERT_TRUE(toulmin_expect_check(res_empty, toulmin_verdict_above(0.0), why, sizeof why) != TOULMIN_OK);
 
-    toulmin_results_destroy(res_v1);
-    toulmin_results_destroy(res_v13);
-    toulmin_results_destroy(res_empty);
+    toulmin_eval_result_destroy(res_v1);
+    toulmin_eval_result_destroy(res_v13);
+    toulmin_eval_result_destroy(res_empty);
     toulmin_graph_destroy(g1);
     toulmin_graph_destroy(g13);
     toulmin_graph_destroy(ge);

@@ -35,9 +35,14 @@ static void test_register_and_duplicate(void) {
     toulmin_rule *r1 = toulmin_graph_rule(g, always_true, NULL);
     ASSERT_NOT_NULL(r1);
 
-    /* 같은 (fn, user_data) 쌍 재등록 → 중복 → NULL + "duplicate" */
+    /* 같은 (fn, user_data) 쌍 재등록 → 평가 시 중복 + "duplicate" */
     toulmin_rule *dup = toulmin_graph_rule(g, always_true, NULL);
-    ASSERT_NULL(dup);
+    ASSERT_NOT_NULL(dup);
+    toulmin_context *ctx=toulmin_map_context_create();
+    toulmin_eval_result *out=NULL;
+    toulmin_rule_attacks(dup,r1);
+    ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,NULL,&out)==TOULMIN_ERR_DUPLICATE);
+    toulmin_map_context_destroy(ctx);
     ASSERT_NOT_NULL(strstr(toulmin_graph_last_error(g), "duplicate"));
 
     /* user_data가 다르면 별개 규칙 */

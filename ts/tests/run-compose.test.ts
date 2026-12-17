@@ -142,7 +142,7 @@ describe("Run composition — rule.run(subGraph)", () => {
     const evalResults = parent.evaluate(ctx);
     const runResult = parent.run(ctx);
 
-    expect(runResult.results.map(r => r.verdict)).toEqual(evalResults.map(r => r.verdict));
+    expect(runResult.results.map(r => r.verdict)).toEqual([evalResults[0]]);
     expect(runResult.results).toHaveLength(1);
     expect(runResult.results[0].verdict).toBeCloseTo(1, 5);
   });
@@ -165,8 +165,8 @@ describe("Run composition — rule.run(subGraph)", () => {
     right.rule(rightRule).run(bottom);
 
     const top = new Graph("diamond-top");
-    top.rule(topLeft).run(left);
-    top.rule(topRight).run(right);
+    const claim = top.rule(topLeft).run(left);
+    top.rule(topRight).run(right).attacks(claim, 0);
 
     expect(detectRunCycle(top)).toBeNull();
     top.run(newContext());
@@ -194,6 +194,19 @@ describe("Run composition — rule.run(subGraph)", () => {
     const g = new Graph("null-sub");
     const r = g.rule(always);
     // @ts-expect-error — intentional null for guard
-    expect(() => r.run(null)).toThrow(/non-null sub-graph/);
+    r.run(null);
+    expect(() => g.run(newContext())).toThrow(/non-null sub-graph/);
   });
+});
+
+it("preflights all descendants before evaluating parent rules or firing handlers", () => {
+  const calls: string[] = [];
+  const parent = new Graph("parent"), child = new Graph("child"), grandchild = new Graph("grandchild");
+  parent.rule(() => { calls.push("rule"); return [1, null]; })
+    .runOn(() => { calls.push("handler"); }).run(child);
+  child.rule(() => [-1, null]).run(grandchild);
+  grandchild.rule(() => [1, null]);
+  grandchild.counter(() => [1, null]); // disconnected, even though the parent of this graph is inactive
+  expect(() => parent.run(newContext())).toThrow("terminal general claim");
+  expect(calls).toEqual([]);
 });

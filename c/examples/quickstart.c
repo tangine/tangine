@@ -68,7 +68,7 @@ static void decide(toulmin_graph *g, const char *label,
     if (user) ctx->set(ctx, "user", (void *)user);
     if (ip)   ctx->set(ctx, "ip",   (void *)ip);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     toulmin_status st = toulmin_graph_evaluate(g, ctx, NULL, &res);
     if (st != TOULMIN_OK) {
         printf("%-22s ERROR: %s\n", label, toulmin_graph_last_error(g));
@@ -76,16 +76,8 @@ static void decide(toulmin_graph *g, const char *label,
         return;
     }
 
-    size_t n;
-    const toulmin_eval_result *items = toulmin_results_items(res, &n);
-    if (n == 0) {
-        printf("%-22s no result (rule did not apply) -> deny\n", label);
-    } else {
-        double v = items[0].verdict;
-        printf("%-22s verdict=%+.3f -> %s\n", label, v, v > 0 ? "ALLOW" : "deny");
-    }
-
-    toulmin_results_destroy(res);          /* results는 graph보다 먼저 해제 */
+    printf("%-22s verdict=%+.3f -> %s\n", label, res->verdict, res->verdict > 0 ? "ALLOW" : "deny");
+    toulmin_eval_result_destroy(res);          /* results는 graph보다 먼저 해제 */
     toulmin_map_context_destroy(ctx);
 }
 
@@ -119,14 +111,11 @@ int main(void) {
         toulmin_context *ctx = toulmin_map_context_create();
         ctx->set(ctx, "user", (void *)"alice");
         ctx->set(ctx, "risk", (void *)&risks[i]);
-        toulmin_results *res = NULL;
+        toulmin_eval_result *res = NULL;
         if (toulmin_graph_evaluate(g2, ctx, NULL, &res) == TOULMIN_OK) {
-            size_t n;
-            const toulmin_eval_result *items = toulmin_results_items(res, &n);
-            if (n > 0)
-                printf("risk=%-3d               verdict=%+.3f applicability=%.2f\n",
-                       risks[i], items[0].verdict, items[0].applicability);
-            toulmin_results_destroy(res);
+            printf("risk=%-3d               verdict=%+.3f applicability=%.2f\n",
+                       risks[i], res->verdict, res->applicability);
+            toulmin_eval_result_destroy(res);
         }
         toulmin_map_context_destroy(ctx);
     }

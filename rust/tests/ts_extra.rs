@@ -159,12 +159,7 @@ fn run_forces_trace_off() {
 fn run_results_match_evaluate() {
     let (g, _) = build_access_control();
     let ctx = access_ctx(true, true);
-    let ev: Vec<f64> = g
-        .evaluate(&ctx, None)
-        .unwrap()
-        .iter()
-        .map(|r| r.verdict)
-        .collect();
+    let ev = vec![g.evaluate(&ctx, None).unwrap().0];
     let rr: Vec<f64> = g
         .run(&ctx, None)
         .unwrap()
@@ -199,7 +194,8 @@ fn handler_sees_full_trace() {
     let fired = Rc::new(Cell::new(0));
     let g = Graph::new("trace-all");
     let (s1, s2, f) = (seen.clone(), seen.clone(), fired.clone());
-    g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap()
         .run_on(move |_: &TraceEntry, t: &Trace| {
             s1.borrow_mut()
@@ -207,13 +203,15 @@ fn handler_sees_full_trace() {
             f.set(f.get() + 1);
             Ok(())
         });
-    g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let b = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap()
         .run_on(move |_: &TraceEntry, t: &Trace| {
             s2.borrow_mut()
                 .push(t.all().iter().map(|e| e.name.clone()).collect());
             Ok(())
         });
+    b.attacks_with_force(&a, 0.25).unwrap();
     g.run(&new_ctx(), None).unwrap();
     assert_eq!(fired.get(), 1);
     let seen = seen.borrow();
@@ -231,11 +229,14 @@ fn run_acyclic_chain_ok() {
     sub.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
     let root = Graph::new("root");
-    root.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let a = root
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
-    root.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((false, None)))
+    let b = root
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((false, None)))
         .unwrap()
         .run(&sub);
+    b.attacks_with_force(&a, 0.25).unwrap();
     assert_eq!(root.run(&new_ctx(), None).unwrap().results.len(), 1);
 }
 
@@ -368,9 +369,11 @@ fn trace_order_is_registration_order() {
         Ok((true, None))
     }
     let g = Graph::new("order");
-    g.rule(rule_a).unwrap();
-    g.rule(rule_b).unwrap();
-    g.rule(rule_c).unwrap();
+    let a = g.rule(rule_a).unwrap();
+    let b = g.rule(rule_b).unwrap();
+    let c = g.rule(rule_c).unwrap();
+    b.attacks_with_force(&a, 0.25).unwrap();
+    c.attacks_with_force(&a, 0.25).unwrap();
     let rr = g.run(&new_ctx(), None).unwrap();
     let order: Vec<&str> = rr.trace.all().iter().map(|e| base(&e.name)).collect();
     assert_eq!(order, vec!["rule_a", "rule_b", "rule_c"]);
@@ -418,11 +421,12 @@ fn trace_verdict_is_full_pass_snapshot() {
     let seen_for_a = Rc::new(RefCell::new(Vec::<Option<f64>>::new()));
     let s = seen_for_a.clone();
     let g = Graph::new("trace-snapshot");
-    g.rule(rule_a).unwrap().run_on(|_: &TraceEntry, t: &Trace| {
+    let a = g.rule(rule_a).unwrap().run_on(|_: &TraceEntry, t: &Trace| {
         t.ctx().set("mutated", Rc::new(true));
         Ok(())
     });
-    g.rule(rule_b)
+    let b = g
+        .rule(rule_b)
         .unwrap()
         .run_on(move |_: &TraceEntry, t: &Trace| {
             s.borrow_mut().push(
@@ -433,6 +437,7 @@ fn trace_verdict_is_full_pass_snapshot() {
             );
             Ok(())
         });
+    b.attacks_with_force(&a, 0.0).unwrap();
     let rr = g.run(&new_ctx(), None).unwrap();
     let a_verdict = rr
         .trace
@@ -551,12 +556,7 @@ fn verdict_isolation_defeated_sub() {
         .unwrap()
         .run(&sub);
     let ctx = new_ctx();
-    let ev: Vec<f64> = parent
-        .evaluate(&ctx, None)
-        .unwrap()
-        .iter()
-        .map(|r| r.verdict)
-        .collect();
+    let ev = vec![parent.evaluate(&ctx, None).unwrap().0];
     let rr = parent.run(&ctx, None).unwrap();
     let got: Vec<f64> = rr.results.iter().map(|r| r.verdict).collect();
     assert_eq!(got, ev);
@@ -588,12 +588,15 @@ fn diamond_three_level_runs_bottom_twice() {
         .unwrap()
         .run(&bottom);
     let top = Graph::new("diamond-top");
-    top.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let a = top
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap()
         .run(&left);
-    top.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+    let b = top
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap()
         .run(&right);
+    b.attacks_with_force(&a, 0.25).unwrap();
     top.run(&new_ctx(), None).unwrap();
     assert_eq!(runs.get(), 2);
 }
@@ -609,7 +612,7 @@ fn false_maps_to_minus_one_keeps_evidence() {
     let g = Graph::new("false");
     g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((false, Some(Rc::new("ev") as Rc<dyn Any>))))
         .unwrap();
-    assert!(g.evaluate(&new_ctx(), None).unwrap().is_empty());
+    assert_eq!(g.evaluate_trace(new_ctx().as_ref(), None).unwrap().0, -1.);
     let rr = g.run(&new_ctx(), None).unwrap();
     let e = &rr.trace.all()[0];
     assert_eq!(e.rule_verdict, -1.0);
@@ -634,7 +637,10 @@ fn half_force_except_on_counter() {
         .unwrap()
         .attacks_with_force(&r, 0.5)
         .unwrap();
-    close(g.evaluate(&new_ctx(), None).unwrap()[0].verdict, 1.0 / 3.0);
+    close(
+        g.evaluate_trace(new_ctx().as_ref(), None).unwrap().0,
+        1.0 / 3.0,
+    );
 }
 
 // ts/src/__tests__/graph.test.ts "duration records a per-rule elapsed time alongside
@@ -648,8 +654,8 @@ fn duration_with_rule_verdict() {
         duration: true,
         ..EvalOption::default()
     };
-    let res = g.evaluate(&new_ctx(), Some(&opt)).unwrap();
-    let e = &res[0].trace[0];
+    let res = g.evaluate_trace(new_ctx().as_ref(), Some(&opt)).unwrap();
+    let e = &res.2[0];
     assert!(e.duration.is_some());
     assert_eq!(e.rule_verdict, 0.5);
     assert_eq!(e.qualifier, 1.0);
@@ -678,13 +684,11 @@ fn attacks_force_rejects_then_accepts_bounds() {
             .to_string()
             .contains("force must be between 0.0 and 1.0"));
     }
-    // 간선이 없으면 c도 warrant다.
-    assert_eq!(g.evaluate(&new_ctx(), None).unwrap().len(), 2);
-    c.attacks_with_force(&w, 0.0).unwrap();
-    c.attacks_with_force(&w, 1.0).unwrap();
-    let r = g.evaluate(&new_ctx(), None).unwrap();
-    assert_eq!(r.len(), 1);
-    assert_eq!(r[0].verdict, 0.0);
+    assert!(g.evaluate_trace(new_ctx().as_ref(), None).is_err());
+    c.attacks_with_force(&w, 0.).unwrap();
+    assert_eq!(g.evaluate_trace(new_ctx().as_ref(), None).unwrap().0, 1.);
+    c.attacks(&w).unwrap();
+    assert!(g.evaluate_trace(new_ctx().as_ref(), None).is_err());
 }
 
 // ts/src/__tests__/rule.test.ts "accepts values in [0, 1] and returns the rule for

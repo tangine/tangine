@@ -19,8 +19,8 @@ fn test_single_warrant() {
     g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(results.len(), 1);
-    assert_eq!(results[0].verdict, 1.0);
+
+    assert_eq!(results.0, 1.0);
 }
 
 // test_evaluate.py::test_warrant_counter
@@ -35,7 +35,7 @@ fn test_warrant_counter() {
         .unwrap();
     r.attacks(&w).unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(results[0].verdict, 0.0);
+    assert_eq!(results.0, 0.0);
 }
 
 // test_evaluate.py::test_compensation_chain
@@ -55,7 +55,7 @@ fn test_compensation_chain() {
     d.attacks(&r).unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
     // except gates the counter to -1 -> full compensation, warrant = 1.0
-    assert_eq!(results[0].verdict, 1.0);
+    assert_eq!(results.0, 1.0);
 }
 
 // test_evaluate.py::test_diamond_dag
@@ -80,7 +80,7 @@ fn test_diamond_dag() {
     d.attacks(&r2).unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
     // the defeater gates both counters to -1 -> warrant stays 1.0
-    assert_eq!(results[0].verdict, 1.0);
+    assert_eq!(results.0, 1.0);
 }
 
 // test_evaluate.py::test_inactive_rule
@@ -90,7 +90,7 @@ fn test_inactive_rule() {
     g.rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((false, None)))
         .unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(results.len(), 0);
+    assert_eq!(results.0, -1.0);
 }
 
 // test_evaluate.py::test_cycle_detection
@@ -135,7 +135,7 @@ fn test_qualifier_zero() {
         .qualifier(0.0)
         .unwrap();
     let results = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(results[0].verdict, -1.0);
+    assert_eq!(results.0, -1.0);
 }
 
 // test_evaluate.py::test_evaluate_idempotent
@@ -146,7 +146,7 @@ fn test_evaluate_idempotent() {
         .unwrap();
     let r1 = g.evaluate(&ctx(), None).unwrap();
     let r2 = g.evaluate(&ctx(), None).unwrap();
-    assert_eq!(r1[0].verdict, r2[0].verdict);
+    assert_eq!(r1.0, r2.0);
 }
 
 use toulmin::{EvalMethod, EvalOption};
@@ -179,18 +179,16 @@ fn go_weighted_cycle_parity() {
         trace: true,
         ..recursive()
     };
-    let r = g.evaluate(&ctx(), Some(&opt)).unwrap();
-    assert_eq!(r.len(), 2);
+    assert!(g.evaluate(&ctx(), Some(&opt)).is_err());
+    let claim = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    a.attacks(&claim).unwrap();
+    let (v, _, trace) = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
     let run = g.run(&ctx(), Some(&opt)).unwrap();
-    for (i, (want, app)) in [(0.6568494870400758, 0.875), (0.0603911498607137, 0.7)]
-        .into_iter()
-        .enumerate()
-    {
-        assert!((r[i].verdict - want).abs() < 1e-11);
-        assert_eq!(r[i].applicability, app);
-        assert_eq!(run.results[i].verdict, r[i].verdict);
-        assert_eq!(r[i].trace.len(), 3);
-        assert!(r[i].trace.iter().any(|t| (t.verdict - want).abs() < 1e-11));
+    assert_eq!(run.results[0].verdict, v);
+    for want in [0.6568494870400758, 0.0603911498607137] {
+        assert!(trace.iter().any(|t| (t.verdict - want).abs() < 1e-11));
     }
     assert!(g.evaluate(&ctx(), None).is_err());
 }
@@ -206,17 +204,15 @@ fn terminal_and_nested_rebuttals() {
         .unwrap();
     a.attacks(&b).unwrap();
     b.attacks(&a).unwrap();
-    let r = g.evaluate(&ctx(), Some(&recursive())).unwrap();
+    assert!(g.evaluate(&ctx(), Some(&recursive())).is_err());
     let want = 5f64.sqrt() - 2.;
-    assert_eq!(r.len(), 2);
-    assert!(r.iter().all(|x| (x.verdict - want).abs() < 1e-11));
     let c = g
         .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
     a.attacks_with_force(&c, 0.5).unwrap();
     let nested = g.evaluate(&ctx(), Some(&recursive())).unwrap();
-    assert_eq!(nested.len(), 1);
-    assert!((nested[0].verdict - (2. / (1. + 0.25 * (want + 1.)) - 1.)).abs() < 1e-11);
+
+    assert!((nested.0 - (2. / (1. + 0.25 * (want + 1.)) - 1.)).abs() < 1e-11);
 }
 
 #[test]
@@ -226,12 +222,16 @@ fn recursive_guardrails() {
         .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
     a.attacks(&a).unwrap();
+    let claim = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
+        .unwrap();
+    a.attacks(&claim).unwrap();
     let opt = EvalOption {
         alpha: 2.,
         n: 2.,
         ..recursive()
     };
-    let h = (g.evaluate(&ctx(), Some(&opt)).unwrap()[0].verdict + 1.) / 2.;
+    let h = (g.evaluate(&ctx(), Some(&opt)).unwrap().0 + 1.) / 2.;
     assert!((h - 1. / (1. + h * h / 2.)).abs() < 1e-11);
     let err = g
         .run(
@@ -276,10 +276,7 @@ fn dag_normalization_and_validation() {
             method,
             ..Default::default()
         };
-        assert_eq!(
-            g.evaluate(&ctx(), Some(&opt)).unwrap()[0].verdict,
-            1.5 / 1.0625 - 1.
-        );
+        assert_eq!(g.evaluate(&ctx(), Some(&opt)).unwrap().0, 1.5 / 1.0625 - 1.);
     }
     for v in [-1., f64::INFINITY, f64::NAN] {
         for opt in [

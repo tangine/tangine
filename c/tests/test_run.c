@@ -28,6 +28,7 @@ static void test_run_on_active_only(void) {
     toulmin_rule *w  = toulmin_graph_rule(g, ra_fn, NULL);
     toulmin_rule *w2 = toulmin_graph_rule(g, rb_fn, NULL);
     toulmin_rule *c  = toulmin_graph_counter(g, toulmin_fn, NULL);
+    toulmin_rule_attacks_with_force(w2,w,0);
     ASSERT_TRUE(toulmin_rule_attacks(c, w2) == TOULMIN_OK);   /* w2 verdict → 0 */
 
     bool w_ran = false, w2_ran = false;
@@ -51,6 +52,7 @@ static void test_run_trace_fields(void) {
     toulmin_rule *w  = toulmin_graph_rule(g, ra_fn, NULL);
     toulmin_rule *w2 = toulmin_graph_rule(g, rb_fn, NULL);
     toulmin_rule *c  = toulmin_graph_counter(g, toulmin_fn, NULL);
+    toulmin_rule_attacks_with_force(w2,w,0);
     ASSERT_TRUE(toulmin_rule_attacks(c, w2) == TOULMIN_OK);
 
     toulmin_run_result *rr = NULL;
@@ -113,13 +115,12 @@ static void test_evaluate_pure(void) {
     bool ran = false;
     toulmin_rule_run_on(w, mark_ran, &ran);
 
-    toulmin_results *res = NULL;
+    toulmin_eval_result *res = NULL;
     ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK);
     ASSERT_FALSE(ran);                       /* Evaluate는 핸들러를 발화하지 않음 */
-    size_t n; toulmin_results_items(res, &n);
-    ASSERT_TRUE(n == 1);
+    ASSERT_NOT_NULL(res);
 
-    toulmin_results_destroy(res);
+    toulmin_eval_result_destroy(res);
     toulmin_map_context_destroy(ctx);
     toulmin_graph_destroy(g);
 }

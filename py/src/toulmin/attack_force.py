@@ -5,7 +5,7 @@ from typing import Any
 
 
 def attack_force(force: Any) -> float:
-    """attacks()의 force 인자를 검증한다. [0, 1] 밖·NaN은 ValueError(Go 판의 panic)."""
+    """attacks()의 force 인자를 검증한다. [0, 1] 밖·NaN은 ValueError."""
     if isinstance(force, bool) or not isinstance(force, numbers.Real):
         raise TypeError(
             f"toulmin: force must be a float, got {type(force).__name__}"

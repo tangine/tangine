@@ -145,13 +145,13 @@ describe("Graph.run", () => {
     const seen: string[][] = [];
     const fired: TraceEntry[] = [];
     const g = new Graph("trace-all");
-    g.rule(() => [true, null]).runOn((self, t) => {
+    const claim = g.rule(() => [true, null]).runOn((self, t) => {
       seen.push(t.all().map(e => e.name.replace(/_\d+$/, "")));
       fired.push(self);
     });
     g.rule(() => [true, null]).runOn((_self, t) => {
       seen.push(t.all().map(e => e.name.replace(/_\d+$/, "")));
-    });
+    }).attacks(claim, 0);
 
     g.run(newContext());
     expect(fired).toHaveLength(1);
@@ -201,9 +201,9 @@ describe("Graph.evaluate (pure)", () => {
 describe("Graph.run — trace", () => {
   it("trace is one entry per registered rule, in registration order", () => {
     const g = new Graph("order");
-    g.rule(() => [true, null]);
-    g.rule(() => [true, null]);
-    g.rule(() => [true, null]);
+    const claim = g.rule(() => [true, null]);
+    g.rule(() => [true, null]).attacks(claim, 0);
+    g.rule(() => [true, null]).attacks(claim, 0);
 
     const { trace } = g.run(newContext());
     expect(trace.all()).toHaveLength(3);
@@ -353,16 +353,16 @@ describe("verdict rule functions — boolean compatibility", () => {
     for (const trace of [false, true]) {
       const rb = build(true).evaluate(newContext(), { trace });
       const rn = build(false).evaluate(newContext(), { trace });
-      expect(rb[0].verdict).toBe(legacy);
-      expect(rn[0].verdict).toBe(legacy);
-      expect(rb[0].applicability).toBe(1.0);
+      expect(rb[0]).toBe(legacy);
+      expect(rn[0]).toBe(legacy);
+      expect(build(true).run(newContext()).results[0].applicability).toBe(1.0);
     }
   });
 
-  it("false maps to -1 (not applicable): no result, ruleVerdict -1", () => {
+  it("false maps to -1 (not applicable): negative verdict, ruleVerdict -1", () => {
     const g = new Graph("false");
     g.rule(() => [false, "ev"]);
-    expect(g.evaluate(newContext())).toHaveLength(0);
+    expect(g.evaluate(newContext())[0]).toBe(-1);
     const { trace } = g.run(newContext());
     expect(trace.all()[0].ruleVerdict).toBe(-1);
     expect(trace.all()[0].activated).toBe(false);
@@ -395,11 +395,11 @@ describe("verdict rule functions — range and NaN", () => {
 
   it("boundary values -1 and +1 are accepted", () => {
     const g = new Graph("bounds");
-    g.rule(() => [1, null]);
-    g.rule(() => [-1, null]);
+    const claim = g.rule(() => [1, null]);
+    g.rule(() => [-1, null]).attacks(claim, 0);
     const res = g.evaluate(newContext());
-    expect(res).toHaveLength(1);
-    expect(res[0].verdict).toBe(1);
+    expect(res).toHaveLength(2);
+    expect(res[0]).toBe(1);
   });
 });
 
@@ -408,16 +408,17 @@ describe("verdict rule functions — partial verdicts", () => {
     const g = new Graph("half");
     g.rule(() => [0, "half"]);
     const res = g.evaluate(newContext());
-    expect(res).toHaveLength(1);
-    expect(res[0]).toMatchObject({ verdict: 0, applicability: 0.5, evidence: "half" });
+    expect(res).toHaveLength(2);
+    expect(res).toEqual([0,"half"]);
+    expect(g.run(newContext()).results[0].applicability).toBe(.5);
   });
 
   it("qualifier scales applicability: v 0.5, q 0.8 → verdict 0.2", () => {
     const g = new Graph("q");
     g.rule(() => [0.5, null]).qualifier(0.8);
     const res = g.evaluate(newContext());
-    close(res[0].verdict, 0.2);
-    expect(res[0].applicability).toBe(0.75);
+    close(res[0], 0.2);
+    expect(g.run(newContext()).results[0].applicability).toBe(0.75);
   });
 
   it("v = -1 is not applicable and attackers are not evaluated (lazy)", () => {
@@ -425,7 +426,7 @@ describe("verdict rule functions — partial verdicts", () => {
     const g = new Graph("lazy");
     const w = g.rule(() => [-1, null]);
     g.counter(() => { attacked = true; return [1, null]; }).attacks(w);
-    expect(g.evaluate(newContext())).toHaveLength(0);
+    expect(g.evaluate(newContext())[0]).toBe(-1);
     expect(attacked).toBe(false);
   });
 
@@ -435,8 +436,8 @@ describe("verdict rule functions — partial verdicts", () => {
     const w = g.rule(() => [-0.5, null]);
     g.counter(() => { attacked = true; return [-1, null]; }).attacks(w);
     const res = g.evaluate(newContext());
-    expect(res).toHaveLength(1);
-    expect(res[0].verdict).toBe(-0.5);
+    expect(res).toHaveLength(2);
+    expect(res[0]).toBe(-0.5);
     expect(attacked).toBe(true);
   });
 
@@ -452,17 +453,16 @@ describe("verdict rule functions — partial verdicts", () => {
       expect(e.ruleVerdict).toBe(want[e.role]);
       expect(e.activated).toBe(e.ruleVerdict > -1);
     }
-    const res = g.evaluate(newContext(), { trace: true });
-    for (const e of res[0].trace!) expect(e.ruleVerdict).toBe(want[e.role]);
+    const res = g.evaluateTrace(newContext(), { trace: true });
+    for (const e of res[2]!) expect(e.ruleVerdict).toBe(want[e.role]);
   });
 
-  it("run trace reports ruleVerdict -1 for a node that never ran", () => {
+  it("run rejects a missing rule before executing handlers", () => {
     const g = new Graph("never");
     const w = g.rule(warrant);
     g.counter(rebuttal).attacks(w);
     g.rules[1].fn = undefined as unknown as RuleFunc;   // no function → never runs
-    const { trace } = g.run(newContext());
-    expect(trace.all()[1].ruleVerdict).toBe(-1);
+    expect(() => g.run(newContext())).toThrow("unresolved rule");
   });
 });
 
@@ -487,9 +487,9 @@ describe("except gate and applicability", () => {
     it(c.name, () => {
       for (const trace of [false, true]) {
         const res = build(c.v, c.except, 3).evaluate(newContext(), { trace });
-        expect(res).toHaveLength(1);
-        close(res[0].verdict, c.verdict);
-        close(res[0].applicability, c.applic);
+        expect(res).toHaveLength(2);
+        close(res[0], c.verdict);
+        close(build(c.v, c.except, 3).run(newContext()).results[0].applicability, c.applic);
       }
     });
   }
@@ -499,7 +499,7 @@ describe("except gate and applicability", () => {
     const w = g.rule(warrant);
     g.except(defeater).attacks(w);
     g.rules[1].strength = Strength.Defeasible;   // role map still says "except"
-    expect(g.evaluate(newContext())[0].verdict).toBe(-1);
+    expect(g.evaluate(newContext())[0]).toBe(-1);
   });
 
   it("strict rules ignore both counters and excepts", () => {
@@ -509,8 +509,8 @@ describe("except gate and applicability", () => {
     g.except(defeater).attacks(w);
     g.rules[0].strength = Strength.Strict;
     const res = g.evaluate(newContext());
-    close(res[0].verdict, 0.8);
-    expect(res[0].applicability).toBe(1);
+    close(res[0], 0.8);
+    expect(g.run(newContext()).results[0].applicability).toBe(1);
   });
 });
 
@@ -520,7 +520,7 @@ describe("attack force", () => {
     const w = g.rule(warrant);
     g.counter(rebuttal).attacks(w);
     expect(g.defeats[0].force).toBe(1);
-    expect(g.evaluate(newContext())[0].verdict).toBe(0);
+    expect(g.evaluate(newContext())[0]).toBe(0);
   });
 
   it("an edge without a stored force counts as 1", () => {
@@ -528,7 +528,7 @@ describe("attack force", () => {
     const w = g.rule(warrant);
     const c = g.counter(rebuttal);
     g.defeats.push({ from: c.id, to: w.id } as unknown as { from: string; to: string; force: number });
-    expect(g.evaluate(newContext())[0].verdict).toBe(0);
+    expect(g.evaluate(newContext())[0]).toBe(0);
   });
 
   const cases = [
@@ -546,7 +546,7 @@ describe("attack force", () => {
         const w = g.rule(warrant);
         const a = c.except ? g.except(defeater) : g.counter(rebuttal);
         a.attacks(w, c.force);
-        close(g.evaluate(newContext(), { trace })[0].verdict, c.verdict);
+        close(g.evaluate(newContext(), { trace })[0], c.verdict);
       }
     });
   }
@@ -557,7 +557,7 @@ describe("attack force", () => {
     const r = g.counter(rebuttal);
     r.attacks(w);
     g.except(defeater).attacks(r, 0.5);
-    close(g.evaluate(newContext())[0].verdict, 1 / 3);
+    close(g.evaluate(newContext())[0], 1 / 3);
   });
 });
 
@@ -574,11 +574,11 @@ describe("evaluation paths — caching, errors, missing nodes", () => {
       r2.attacks(w);
       d.attacks(r1);
       d.attacks(r2);
-      const res = g.evaluate(newContext(), { trace });
+      const res = g.evaluateTrace(newContext(), { trace });
       expect(calls).toBe(1);
       // d: verdict 0 → each rᵢ: S = 0.5 → 1/3 → w: S = 2·(2/3) → raw 3/7
-      close(res[0].verdict, 2 * (3 / 7) - 1);
-      if (trace) expect(res[0].trace).toHaveLength(4);
+      close(res[0], 2 * (3 / 7) - 1);
+      if (trace) expect(res[2]).toHaveLength(4);
     }
   });
 
@@ -594,21 +594,19 @@ describe("evaluation paths — caching, errors, missing nodes", () => {
     }
   });
 
-  it("an attacker without a function counts as not applicable (trace path)", () => {
+  it("an attacker without a function fails validation (trace path)", () => {
     const g = new Graph("no-fn-trace");
     const w = g.rule(warrant);
     g.counter(rebuttal).attacks(w);
     g.rules[1].fn = undefined as unknown as RuleFunc;
-    const res = g.evaluate(newContext(), { trace: true });
-    expect(res[0].verdict).toBe(1);
-    expect(res[0].trace).toHaveLength(1);
+    expect(() => g.evaluateTrace(newContext())).toThrow("unresolved rule");
   });
 
   it("duration records a per-rule elapsed time alongside ruleVerdict", () => {
     const g = new Graph("duration");
     g.rule(() => [0.5, null]);
-    const res = g.evaluate(newContext(), { duration: true });
-    const e = res[0].trace![0];
+    const res = g.evaluateTrace(newContext(), { duration: true });
+    const e = res[2]![0];
     expect(e.duration).toBeGreaterThanOrEqual(0);
     expect(e.ruleVerdict).toBe(0.5);
     expect(e.qualifier).toBe(1);
@@ -618,15 +616,14 @@ describe("evaluation paths — caching, errors, missing nodes", () => {
     const g = new Graph("full-pass-err");
     const w = g.rule(() => [-1, null]);                 // not applicable → attackers skipped
     g.counter(() => [2, null]).attacks(w);              // evaluated only by the full pass
-    expect(g.evaluate(newContext())).toHaveLength(0);  // evaluate never reaches it
+    expect(g.evaluate(newContext())[0]).toBe(-1);  // evaluate never reaches it
     expect(() => g.run(newContext())).toThrow(/out of range \[-1, 1\]/);
   });
 
-  it("run trace falls back to role \"rule\" when a node has no registered role", () => {
+  it("run fails when a node has no registered role", () => {
     const g = new Graph("no-role");
     g.rule(warrant);
     g.roles.clear();
-    const { trace } = g.run(newContext());
-    expect(trace.all()[0].role).toBe("rule");
+    expect(() => g.run(newContext())).toThrow("unresolved rule");
   });
 });

@@ -21,7 +21,7 @@ class RunTest(unittest.TestCase):
         a = g.rule(lambda ctx, specs: (True, None))
         a.run_on(lambda node, t: seen.append(node.verdict))
         # rule without any handler -> run_on is None -> skipped
-        g.rule(lambda ctx, specs: (True, None))
+        g.rule(lambda ctx, specs: (True, None)).attacks(a, .5)
         res = g.run(MapContext())
         self.assertEqual(len(seen), 1)
         self.assertGreater(seen[0], 0)
@@ -233,25 +233,24 @@ def test_bool_compat_equals_legacy_formula(trace):
     opt = EvalOption(trace=trace)
     rb = _compat_graph(True).evaluate(MapContext(), opt)
     rf = _compat_graph(False).evaluate(MapContext(), opt)
-    assert rb[0].verdict == legacy
-    assert rf[0].verdict == legacy
-    assert rb[0].applicability == 1.0
+    assert rb[0] == legacy
+    assert rf[0] == legacy
+    assert rb == rf
 
 
 def test_bool_false_is_not_applicable():
     g = Graph("t")
     g.rule(_const(False))
-    assert g.evaluate(MapContext()) == []
+    assert g.evaluate(MapContext()) == (-1., None)
 
 
 def test_int_verdict_is_numeric_not_bool():
     # int 1은 +1, int 0은 "반쯤 해당"(bool False와 다르다)
     g = Graph("t")
-    g.rule(_const(1)).with_spec(Tag("one"))
-    g.rule(_const(0)).with_spec(Tag("zero"))
-    res = g.evaluate(MapContext())
-    assert [r.verdict for r in res] == [1.0, 0.0]
-    assert [r.applicability for r in res] == [1.0, 0.5]
+    g.rule(_const(1))
+    h = Graph("zero")
+    h.rule(_const(0))
+    assert (g.evaluate(MapContext())[0], h.evaluate(MapContext())[0]) == (1., 0.)
 
 
 # --- 부분 verdict ---
@@ -260,20 +259,21 @@ def test_int_verdict_is_numeric_not_bool():
 def test_zero_means_half_applies():
     g = Graph("t")
     g.rule(_const(0.0, "half"))
-    res = g.evaluate(MapContext())
-    assert len(res) == 1
-    assert res[0].verdict == 0.0
-    assert res[0].applicability == 0.5
-    assert res[0].evidence == "half"
+    ctx = MapContext()
+    res = g.evaluate(ctx)
+    assert res[0] == 0.0
+    assert next(iter(ctx.get("judgments").values()))["results"][0].applicability == 0.5
+    assert res[1] == "half"
 
 
 def test_qualifier_scales_partial_verdict():
     # v = 0.5 → a = 0.75; q = 0.8 → raw = 0.6 → verdict 0.2
     g = Graph("t")
     g.rule(_const(0.5)).qualifier(0.8)
-    res = g.evaluate(MapContext())
-    assert math.isclose(res[0].verdict, 0.2, abs_tol=1e-12)
-    assert res[0].applicability == 0.75
+    ctx = MapContext()
+    res = g.evaluate(ctx)
+    assert math.isclose(res[0], 0.2, abs_tol=1e-12)
+    assert next(iter(ctx.get("judgments").values()))["results"][0].applicability == 0.75
 
 
 def test_minus_one_is_inactive_and_lazy():
@@ -286,7 +286,7 @@ def test_minus_one_is_inactive_and_lazy():
         return 1.0, None
 
     g.counter(counter).attacks(w)
-    assert g.evaluate(MapContext()) == []
+    assert g.evaluate(MapContext()) == (-1., None)
     assert attacked == []
 
 
@@ -300,9 +300,9 @@ def test_barely_applies_evaluates_attackers():
         return -1.0, None
 
     g.counter(counter).attacks(w)
-    res = g.evaluate(MapContext())
-    assert len(res) == 1
-    assert res[0].verdict == -0.5
+    ctx = MapContext()
+    res = g.evaluate(ctx)
+    assert res[0] == -0.5
     assert attacked == [True]
 
 
@@ -344,10 +344,10 @@ def test_verdict_non_number_is_error(bad):
 
 def test_verdict_bounds_are_inclusive():
     g = Graph("t")
-    g.rule(_const(1.0)).with_spec(Tag("hi"))
-    g.rule(_const(-1.0)).with_spec(Tag("lo"))
-    res = g.evaluate(MapContext())
-    assert [r.verdict for r in res] == [1.0]
+    g.rule(_const(1.0))
+    h = Graph("low")
+    h.rule(_const(-1.0))
+    assert (g.evaluate(MapContext())[0], h.evaluate(MapContext())[0]) == (1., -1.)
 
 
 # --- 예외 게이트와 applicability ---
@@ -371,10 +371,10 @@ def _gate_graph(v: float, as_except: bool, n: int) -> Graph:
 ])
 @pytest.mark.parametrize("trace", [False, True])
 def test_except_gate(v, as_except, verdict, applic, trace):
-    res = _gate_graph(v, as_except, 3).evaluate(MapContext(), EvalOption(trace=trace))
-    assert len(res) == 1
-    assert math.isclose(res[0].verdict, verdict, abs_tol=1e-12)
-    assert math.isclose(res[0].applicability, applic, abs_tol=1e-12)
+    ctx = MapContext()
+    res = _gate_graph(v, as_except, 3).evaluate(ctx, EvalOption(trace=trace))
+    assert math.isclose(res[0], verdict, abs_tol=1e-12)
+    assert math.isclose(next(iter(ctx.get("judgments").values()))["results"][0].applicability, applic, abs_tol=1e-12)
 
 
 def test_except_gate_and_counter_combine():
@@ -384,9 +384,10 @@ def test_except_gate_and_counter_combine():
     w = g.rule(_const(True))
     g.counter(_const(1.0)).attacks(w)
     g.except_(_const(0.0)).attacks(w)
-    res = g.evaluate(MapContext())
-    assert res[0].applicability == 0.5
-    assert res[0].verdict == -0.5
+    ctx = MapContext()
+    res = g.evaluate(ctx)
+    assert next(iter(ctx.get("judgments").values()))["results"][0].applicability == 0.5
+    assert res[0] == -0.5
 
 
 def test_strict_ignores_counter_and_except():
@@ -396,9 +397,10 @@ def test_strict_ignores_counter_and_except():
     g.rules[0].strength = int(Strength.STRICT)
     g.counter(_const(True)).attacks(w)
     g.except_(_const(True)).attacks(w)
-    res = g.evaluate(MapContext())
-    assert res[0].applicability == 0.75
-    assert res[0].verdict == 0.5
+    ctx = MapContext()
+    res = g.evaluate(ctx)
+    assert next(iter(ctx.get("judgments").values()))["results"][0].applicability == 0.75
+    assert res[0] == 0.5
 
 
 # --- force ---
@@ -418,8 +420,9 @@ def test_attack_force(as_except, force, verdict, trace):
     w = g.rule(_const(True))
     a = (g.except_ if as_except else g.counter)(_const(True))
     a.attacks(w, force)
-    res = g.evaluate(MapContext(), EvalOption(trace=trace))
-    assert math.isclose(res[0].verdict, verdict, abs_tol=1e-12)
+    ctx = MapContext()
+    res = g.evaluate(ctx, EvalOption(trace=trace))
+    assert math.isclose(res[0], verdict, abs_tol=1e-12)
 
 
 # --- Qualifier NaN ---
@@ -450,8 +453,9 @@ def test_rule_verdict_in_run_and_evaluate_trace():
         assert e.rule_verdict == want[e.role]
         assert e.activated == (e.rule_verdict > -1)
 
-    res = g.evaluate(MapContext(), EvalOption(trace=True))
-    assert {e.role: e.rule_verdict for e in res[0].trace} == want
+    ctx = MapContext()
+    res = g.evaluate(ctx, EvalOption(trace=True))
+    assert {e.role: e.rule_verdict for e in next(iter(ctx.get("judgments").values()))["results"][0].trace} == want
 
 
 def test_trace_entry_rule_verdict_default():
@@ -482,12 +486,13 @@ def test_shared_attacker_is_cached(trace):
     r2.attacks(w)
     d.attacks(r1)
     d.attacks(r2)
-    res = g.evaluate(MapContext(), EvalOption(trace=trace))
+    ctx = MapContext()
+    res = g.evaluate(ctx, EvalOption(trace=trace))
     assert calls == [1]
     # d verdict 0 → r1·r2 raw = 1/1.5 → verdict 1/3 → w raw = 1/(1+2·(2/3)) = 3/7
-    assert math.isclose(res[0].verdict, 2 * 3 / 7 - 1)
+    assert math.isclose(res[0], 2 * 3 / 7 - 1)
     if trace:
-        assert len(res[0].trace) == 4
+        assert len(next(iter(ctx.get("judgments").values()))["results"][0].trace) == 4
 
 
 @pytest.mark.parametrize("trace", [False, True])
@@ -508,9 +513,10 @@ def test_shared_inactive_attacker_runs_once(trace):
     r2.attacks(w)
     d.attacks(r1)
     d.attacks(r2)
-    res = g.evaluate(MapContext(), EvalOption(trace=trace))
+    ctx = MapContext()
+    res = g.evaluate(ctx, EvalOption(trace=trace))
     assert calls == [1]
-    assert math.isclose(res[0].verdict, 2 * (1 / 3) - 1)
+    assert math.isclose(res[0], 2 * (1 / 3) - 1)
 
 
 @pytest.mark.parametrize("trace", [False, True])
@@ -519,11 +525,13 @@ def test_foreign_attacker_is_not_applicable(trace):
     g = Graph("t")
     other = Graph("other")
     w = g.rule(_const(True))
-    other.counter(_const(True)).attacks(w)
+    with pytest.raises(ValueError, match="same graph"):
+        other.counter(_const(True)).attacks(w)
     g.defeats.extend(other.defeats)
-    res = g.evaluate(MapContext(), EvalOption(trace=trace))
-    assert res[0].verdict == 1.0
-    assert res[0].applicability == 1.0
+    ctx = MapContext()
+    res = g.evaluate(ctx, EvalOption(trace=trace))
+    assert res[0] == 1.0
+    assert next(iter(ctx.get("judgments").values()))["results"][0].applicability == 1.0
 
 
 @pytest.mark.parametrize("trace", [False, True])
@@ -551,7 +559,7 @@ def test_run_full_pass_surfaces_error_in_unreached_node():
     g = Graph("t")
     w = g.rule(_const(False))
     g.counter(_const(2.0)).attacks(w)
-    assert g.evaluate(MapContext()) == []
+    assert g.evaluate(MapContext()) == (-1., None)
     with pytest.raises(RuntimeError, match=r"rule verdict 2 out of range \[-1, 1\]"):
         g.run(MapContext())
 

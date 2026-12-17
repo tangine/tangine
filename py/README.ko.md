@@ -20,8 +20,10 @@ exempt  = g.except_(is_internal_ip)
 blocked.attacks(auth)
 exempt.attacks(blocked)
 
-results = g.evaluate(MapContext())
+verdict, evidence = g.evaluate(MapContext())
 ```
+
+그래프는 단일 일반 결론을 가져야 한다. evaluate는 비활성 결론도 (-1, evidence)로 반환한다. evaluate_trace는 세 번째 값으로 추적 목록을 제공한다. 성공한 판정은 ctx.get("judgments")[그래프명]에 verdict와 단일 결론 상세 목록 results로 기록된다. 배선 오류는 규칙 실행 전에 예외를 발생시킨다.
 
 ## 규칙 함수
 
@@ -71,13 +73,13 @@ def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 
 반박자의 강도 h = (verdict + 1) / 2를 사용해 분모를 1 + Σ(F × hⁿ) / alpha로 계산한다. 예외 게이트는 그대로 유지한다. 순환 내부의 예외, 우선권 순환, 실행 순환은 계속 금지한다.
 
-순환하는 강연결요소 내부에서만 강도 0부터 동시에 갱신한다. 최대 판정 변화가 1e-12 이하이면 종료하고 4096회 이내에 수렴하지 않으면 RuntimeError를 발생시킨다. 외부를 공격하지 않는 순환 묶음의 활성 구성원은 등록 순서대로 반환한다. 그 외 순환 묶음은 내부 근거로 평가한다.
+순환하는 강연결요소 내부에서만 강도 0부터 동시에 갱신한다. 최대 판정 변화가 1e-12 이하이면 종료하고 4096회 이내에 수렴하지 않으면 RuntimeError를 발생시킨다. 모든 순환은 순환 밖에 있는 단 하나의 일반 결론으로 이어져야 한다.
 
 ```python
 from toulmin import EvalMethod, EvalOption
 
 opt = EvalOption(method=EvalMethod.RECURSIVE, alpha=1.5, n=2, trace=True)
-results = g.evaluate(MapContext(), opt)
+verdict, evidence, trace = g.evaluate_trace(MapContext(), opt)
 ```
 
 

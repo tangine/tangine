@@ -23,7 +23,8 @@ describe("Graph construction", () => {
   it("throws on duplicate registration", () => {
     const g = new Graph("test");
     g.rule(isAuth);
-    expect(() => g.rule(isAuth)).toThrow("duplicate");
+    g.rule(isAuth);
+    expect(() => g.evaluate(newContext())).toThrow("duplicate");
   });
 
   it("with() updates defeat edges", () => {
@@ -52,4 +53,36 @@ describe("Graph construction", () => {
     expect(() => g.rule(fn1).qualifier(1.5)).toThrow("qualifier");
     expect(() => g.rule(fn2).qualifier(-0.1)).toThrow("qualifier");
   });
+});
+
+it("rejects wiring errors before any rule or handler fires", () => {
+  let calls = 0;
+  const claim: RuleFunc = () => { calls++; return [1, null]; };
+  for (const kind of ["duplicate", "cross", "force", "disconnected", "empty", "counter", "missing"]) {
+    const g = new Graph(kind);
+    if (kind === "counter") g.counter(claim);
+    else if (kind === "missing") g.rule(null as unknown as RuleFunc);
+    else if (kind !== "empty") {
+      const a = g.rule(claim), b = g.counter(isBlocked);
+      if (kind !== "disconnected") b.attacks(a);
+      if (kind === "duplicate") b.attacks(a);
+      if (kind === "cross") b.supersedes(new Graph("other").rule(claim));
+      if (kind === "force") b.attacks(a, NaN);
+    }
+    const parent = new Graph("parent");
+    parent.rule(claim).run(g);
+    expect(() => g.evaluate(newContext())).toThrow();
+    expect(() => g.evaluateTrace(newContext())).toThrow();
+    expect(() => parent.run(newContext())).toThrow();
+  }
+  expect(calls).toBe(0);
+});
+
+it("keeps separately bound roles and edges by registration", () => {
+  const g = new Graph("bindings");
+  const a = g.rule(isBlocked), b = g.counter(isBlocked);
+  b.attacks(a);
+  b.with(new TestSpec("block"));
+  a.with(new TestSpec("claim"));
+  expect(g.evaluate(newContext())).toEqual([0, null]);
 });
