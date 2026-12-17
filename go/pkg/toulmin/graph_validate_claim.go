@@ -1,10 +1,10 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what validateClaim — require one terminal claim in the declared attack DAG
+//ff:what validateClaim — require one terminal claim in the declared attack graph
 package toulmin
 
 import "fmt"
 
-// In a finite DAG every path ends in a sink. A unique sink therefore
+// Cyclic components have an exit by construction. A unique sink therefore
 // connects every declared rule to the same claim, regardless of activation.
 func (g *Graph) validateClaim(attackers map[string]bool) (int, error) {
 	if g.wiringErr != nil {
@@ -26,8 +26,9 @@ func (g *Graph) validateClaim(attackers map[string]bool) (int, error) {
 	if count != 1 {
 		return 0, fmt.Errorf("toulmin: graph %q requires exactly one claim, found %d terminal nodes", g.name, count)
 	}
-	if g.roles[g.rules[claim].Name] != "rule" {
-		return 0, fmt.Errorf("toulmin: graph %q requires a general rule as claim, got %s %q", g.name, g.roles[g.rules[claim].Name], g.rules[claim].Name)
+	r := g.rules[claim]
+	if !isWarrant(attackers, r.Strength, r.Name) || g.roles[r.Name] != "rule" {
+		return 0, fmt.Errorf("toulmin: graph %q requires a general rule as claim, got %s %q", g.name, g.roles[r.Name], shortName(r.Name))
 	}
 	return claim, nil
 }

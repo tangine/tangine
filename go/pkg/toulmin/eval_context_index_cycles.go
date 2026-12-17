@@ -58,19 +58,18 @@ func (ec *evalContext) indexCycles(rules []RuleMeta) error {
 			return fmt.Errorf("toulmin: exception in defeat cycle at %q", r.Name)
 		}
 	}
-	// Every member of a terminal cycle is a result. If any member
-	// attacks another component the entire cycle is internal.
-	internal := map[*rebuttalComponent]bool{}
+	// Condensation is a DAG. No cycle may itself be a terminal component.
+	exits := map[*rebuttalComponent]bool{}
 	for to, froms := range ec.edges {
-		target := ec.cycles[to]
 		for _, from := range froms {
-			c := ec.cycles[from]
-			internal[c] = internal[c] || c != target
+			if c := ec.cycles[from]; c != nil && c != ec.cycles[to] {
+				exits[c] = true
+			}
 		}
 	}
-	for id, c := range ec.cycles {
-		if !internal[c] {
-			delete(ec.attackerSet, id)
+	for _, r := range rules {
+		if c := ec.cycles[r.Name]; c != nil && !exits[c] {
+			return fmt.Errorf("toulmin: terminal rebuttal cycle at %q cannot be the claim", shortName(r.Name))
 		}
 	}
 	return nil

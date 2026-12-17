@@ -33,11 +33,12 @@ func TestNormalization(t *testing.T) {
 	g = NewGraph("self")
 	a = g.Rule(WarrantA)
 	a.Attacks(a)
-	_, r, err := g.evaluateRows(NewContext(), EvalOption{Method: Recursive, Alpha: 2, N: 2})
-	if err != nil || len(r) != 1 {
+	a.Attacks(g.Rule(RebuttalB))
+	_, _, r, err := g.EvaluateTrace(NewContext(), EvalOption{Method: Recursive, Alpha: 2, N: 2})
+	if err != nil || len(r) != 2 {
 		t.Fatal(r, err)
 	}
-	x := (1 + r[0].Verdict) / 2
+	x := (1 + r[1].Verdict) / 2
 	if math.Abs(x-1/(1+x*x/2)) > 1e-11 {
 		t.Fatal(x)
 	}

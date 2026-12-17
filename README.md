@@ -242,7 +242,7 @@ expunged.Attacks(criminal)  // expungement neutralizes criminal record
 
 ### Rebuttal cycles and normalization
 
-The default mode rejects cycles. Select Recursive at evaluation time to allow self-attacks and mutual rebuttals. Each cyclic strongly connected component updates synchronously from the preceding round. A component attacking no other component returns its active members in registration order. Other cycles contribute to downstream verdicts.
+The default mode rejects cycles. Select Recursive at evaluation time to allow self-attacks and mutual rebuttals. Each cyclic strongly connected component updates synchronously from the preceding round. In Go, every node must reach the unique claim outside all cycles. A terminal cycle fails validation before rule execution.Other ports still return active members of terminal cycles.
 
 Both modes accept Alpha and N. Each defaults to 1 when omitted or zero. Negative and nonfinite values are invalid. The rebuttal sum uses the attacker's strength after its own attackers have been accounted for.
 

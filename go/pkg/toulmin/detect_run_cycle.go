@@ -9,7 +9,7 @@ import "fmt"
 // (0=unvisited, 1=visiting, 2=done). Re-entering a visiting graph is an execution
 // cycle and returns an error; a shared sub-graph reached by two paths (diamond DAG)
 // is legal thanks to the done color. Execution composition must be a DAG.
-func detectRunCycle(root *Graph) error {
+func detectRunCycle(root *Graph, method EvalMethod) error {
 	state := make(map[*Graph]int)
 	var visit func(g *Graph) error
 	visit = func(g *Graph) error {
@@ -29,7 +29,7 @@ func detectRunCycle(root *Graph) error {
 				return err
 			}
 		}
-		if p := g.plan(); p.static != nil && p.err != nil {
+		if p := g.planFor(method); p.err != nil {
 			return p.err
 		}
 		state[g] = 2

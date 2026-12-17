@@ -52,7 +52,7 @@ func TestDetectRunCycle(t *testing.T) {
 		{"diamond", diamond, false},
 	}
 	for _, tc := range cases {
-		err := detectRunCycle(tc.root)
+		err := detectRunCycle(tc.root, Matrix)
 		if !tc.wantCycle && err != nil {
 			t.Errorf("%s: expected nil (legal DAG), got %v", tc.name, err)
 			continue

@@ -13,6 +13,7 @@ func TestRecursiveDispatch(t *testing.T) {
 	a := g.Rule(func(Context, Backing) (float64, any) { calls++; return 1, nil })
 	a.RunOn(func(TraceEntry, Trace) error { fired++; return nil })
 	a.Attacks(a)
+	a.Attacks(g.Rule(WarrantA))
 	_, _, err := g.Run(NewContext(), EvalOption{Method: Recursive, N: 5})
 	if err == nil || calls != 1 || fired != 0 {
 		t.Fatal(err, calls, fired)
@@ -22,7 +23,7 @@ func TestRecursiveDispatch(t *testing.T) {
 	if err != nil || calls != 2 || fired != 1 || len(r) != 1 {
 		t.Fatal(err, calls, fired, r)
 	}
-	h := (r[0].Verdict + 1) / 2
+	h := 2/(r[0].Verdict+1) - 1
 	if math.Abs(h-.9/(1+h)) > 1e-11 {
 		t.Fatal(h)
 	}

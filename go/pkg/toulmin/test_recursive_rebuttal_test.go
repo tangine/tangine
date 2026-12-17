@@ -15,32 +15,39 @@ func TestRecursiveRebuttal(t *testing.T) {
 	b.Attacks(a)
 	want := math.Sqrt(5) - 2
 	opt := EvalOption{Method: Recursive}
+	ctx := NewContext()
+	if _, _, err := g.Evaluate(ctx, opt); err == nil {
+		t.Fatal("terminal cycle accepted")
+	}
+	root := g.Rule(func(Context, Backing) (float64, any) { return 1, "advance" })
+	if _, _, err := g.Evaluate(ctx, opt); err == nil {
+		t.Fatal("disconnected cycle accepted")
+	}
+	a.Attacks(root, .5)
+	expected := 2/(1+.5*(want+1)/2) - 1
 	for _, trace := range []bool{false, true} {
-		if _, _, err := g.Evaluate(NewContext()); err == nil {
+		if _, _, err := g.Evaluate(ctx); err == nil {
 			t.Fatal("default accepted cycle")
 		}
 		opt.Trace = trace
-		_, r, err := g.evaluateRows(NewContext(), opt)
-		if err != nil || len(r) != 2 || math.Abs(r[0].Verdict-want) > 1e-11 || math.Abs(r[1].Verdict-want) > 1e-11 {
-			t.Fatalf("%+v %v", r, err)
-		}
-		if trace && len(r[0].Trace) != 2 {
-			t.Fatal(r[0].Trace)
+		v, e, err := g.Evaluate(ctx, opt)
+		if err != nil || e != "advance" || math.Abs(v-expected) > 1e-11 {
+			t.Fatal(v, e, err)
 		}
 	}
-	r, tr, err := g.Run(NewContext(), opt)
-	if err != nil || len(r) != 2 || len(tr.All()) != 2 {
-		t.Fatalf("%+v %v", r, err)
+	v, ev, entries, err := g.EvaluateTrace(ctx, opt)
+	if err != nil || len(entries) != 3 || ev != "advance" || math.Abs(v-expected) > 1e-11 || math.Abs(entries[1].Verdict-want) > 1e-11 || math.Abs(entries[2].Verdict-want) > 1e-11 {
+		t.Fatal(entries, err)
+	}
+	r, tr, err := g.Run(ctx, opt)
+	if err != nil || len(r) != 1 || len(tr.All()) != 3 || math.Abs(r[0].Verdict-v) > 1e-11 {
+		t.Fatal(r, err)
 	}
 	opt.N = 5
-	if _, _, err := g.Evaluate(NewContext(), opt); err == nil || !strings.Contains(err.Error(), "did not converge") {
+	if _, _, err := g.Evaluate(ctx, opt); err == nil || !strings.Contains(err.Error(), "did not converge") {
 		t.Fatalf("expected convergence failure: %v", err)
 	}
-	opt.N = 1
-	c := g.Rule(func(Context, Backing) (float64, any) { return 1, nil })
-	a.Attacks(c, 0.5)
-	_, r, err = g.evaluateRows(NewContext(), opt)
-	if err != nil || len(r) != 1 || math.Abs(r[0].Verdict-(2/(1+.5*(want+1)/2)-1)) > 1e-11 || len(r[0].Trace) != 3 {
-		t.Fatalf("%+v %v", r, err)
+	if stored, ok := readRef(ctx, []string{"judgments", "mutual", "verdict"}); !ok || stored != v {
+		t.Fatal(stored)
 	}
 }

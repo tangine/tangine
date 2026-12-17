@@ -62,7 +62,20 @@ h_i = q_i * a_eff_i / (1 + sum_j(F_ji * h_j^N) / Alpha)
 
 Both methods take per-evaluation Alpha and N. Each defaults to 1 when omitted or zero. Negative or nonfinite values fail validation. Increasing Alpha weakens rebuttals. N applies only to normalized rebuttal scores. Exception gates and Strict semantics are unchanged. Use keyed EvalOption literals when upgrading.
 
-Only cyclic strongly connected components iterate. Internal attack scores start at zero and update synchronously. Iteration reuses evidence without repeatedly invoking rules or handlers. A component attacking no other component returns its active members in registration order. Other cycles contribute to downstream verdicts.
+Only cyclic strongly connected components iterate. Internal attack scores start at zero and update synchronously. Iteration reuses evidence without repeatedly invoking rules or handlers. In Go, every node must reach the unique claim outside all cycles. A terminal cycle fails validation before rule execution.
+
+Use `Attacks` for mutual rebuttals. B and C run once each. Only their numeric scores iterate. A supplies the final verdict and evidence. Each component has a limit of 4,096 rounds. Nonconvergence returns an error and leaves the previous judgment intact.
+
+```go
+g := toulmin.NewGraph("advance")
+a := g.Rule(hasFreeSpace)
+b := g.Counter(hasObstacle)
+c := g.Counter(isFalseDetection)
+b.Attacks(a)
+c.Attacks(b)
+b.Attacks(c)
+verdict, evidence, trace, err := g.EvaluateTrace(ctx, toulmin.EvalOption{Method: toulmin.Recursive})
+```
 
 The solver stops when the maximum absolute verdict change is at most 1e-12. Failure to converge within 4,096 rounds returns an error. N above 1 can cause oscillation. Defeat cycles involving exceptions, supersede cycles and execution cycles remain invalid. External exceptions may gate cyclic nodes.
 

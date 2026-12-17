@@ -12,6 +12,7 @@ func TestRecursiveIsolation(t *testing.T) {
 	g := NewGraph("isolation")
 	a := g.Rule(WarrantA)
 	a.Attacks(a)
+	a.Attacks(g.Rule(RebuttalB))
 	var wg sync.WaitGroup
 	check := func(i int) {
 		alpha := float64(i%4 + 1)

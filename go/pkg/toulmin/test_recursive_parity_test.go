@@ -15,14 +15,17 @@ func TestRecursiveParity(t *testing.T) {
 	a.Attacks(b, .7)
 	b.Attacks(a, .3)
 	e.Attacks(a, .25)
-	_, r, err := g.evaluateRows(NewContext(), EvalOption{Method: Recursive, Alpha: 1.5, N: 2, Trace: true})
-	if err != nil || len(r) != 2 {
-		t.Fatal(r, err)
+	a.Attacks(g.Rule(RebuttalB))
+	opt := EvalOption{Method: Recursive, Alpha: 1.5, N: 2}
+	rows, tr, err := g.Run(NewContext(), opt)
+	if err != nil || len(rows) != 1 || len(tr.All()) != 4 {
+		t.Fatal(rows, err)
 	}
-	if math.Abs(r[0].Verdict-.6568494870400758) > 1e-11 || math.Abs(r[1].Verdict-.0603911498607137) > 1e-11 {
-		t.Fatal(r)
+	if math.Abs(tr.All()[0].Verdict-.6568494870400758) > 1e-11 || math.Abs(tr.All()[1].Verdict-.0603911498607137) > 1e-11 {
+		t.Fatal(tr.All())
 	}
-	if r[0].Applicability != .875 || r[1].Applicability != .7 {
-		t.Fatal(r)
+	_, ec, err := g.evaluate(NewContext(), opt, false)
+	if err != nil || ec.applicability[a.id] != .875 || ec.applicability[b.id] != .7 {
+		t.Fatal(err)
 	}
 }

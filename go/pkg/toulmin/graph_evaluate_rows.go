@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what evaluateRows — evaluate and publish the detailed record before releasing pooled state
+//ff:what evaluateRows — publish one claim and its detail record after successful evaluation
 package toulmin
 
 import "fmt"
@@ -13,14 +13,14 @@ func (g *Graph) evaluateRows(ctx Context, opts ...EvalOption) (float64, []EvalRe
 		return 0, nil, err
 	}
 	results, ec, err := g.evaluate(ctx, opt, false)
-	cyclic := ec != nil && len(ec.cycles) != 0
+
 	if ec != nil && !opt.Trace {
 		ec.home.release(ec)
 	}
 	if err != nil {
 		return 0, nil, err
 	}
-	verdict := graphVerdict(results, cyclic)
+	verdict := results[0].Verdict
 	publishJudgment(ctx, g.name, verdict, results)
 	return verdict, results, nil
 }

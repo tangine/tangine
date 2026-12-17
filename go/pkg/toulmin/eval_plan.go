@@ -11,7 +11,7 @@ import "sync"
 // if any. pool keeps the states whose per-evaluation maps were cleared after
 // an evaluation that handed nothing of them out.
 type evalPlan struct {
-	claim         int // index of the single sink in a validated DAG
+	claim         int // index of the unique claim outside all cycles
 	static        *evalContext
 	err           error
 	pool          sync.Pool

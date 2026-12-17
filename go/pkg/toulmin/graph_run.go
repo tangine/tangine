@@ -9,16 +9,16 @@ import "fmt"
 // At the top-level entry it rejects static run cycles once via detectRunCycle, then resolves
 // options, forces Trace and Duration off so the
 // full pass runs on shared non-reset state, and delegates the recursive dispatch to runDepth.
-// It returns each warrant's result plus the whole graph's Trace (every node, registration order).
+// It returns the active claim result plus the whole graph's Trace (every node, registration order).
 func (g *Graph) Run(ctx Context, opts ...EvalOption) ([]EvalResult, Trace, error) {
 	if ctx == nil {
 		return nil, Trace{}, fmt.Errorf("toulmin: ctx must not be nil")
 	}
-	if err := detectRunCycle(g); err != nil {
-		return nil, Trace{}, err
-	}
 	opt, err := resolveOption(opts)
 	if err != nil {
+		return nil, Trace{}, err
+	}
+	if err := detectRunCycle(g, opt.Method); err != nil {
 		return nil, Trace{}, err
 	}
 	opt.Trace = false

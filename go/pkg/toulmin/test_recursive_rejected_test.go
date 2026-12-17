@@ -9,11 +9,13 @@ func TestRecursiveRejected(t *testing.T) {
 	a, b := g.Rule(WarrantA), g.Except(RebuttalB)
 	a.Attacks(b)
 	b.Attacks(a)
+	a.Attacks(g.Rule(DefeaterC))
 	if _, _, err := g.Evaluate(NewContext(), EvalOption{Method: Recursive}); err == nil {
 		t.Fatal("exception cycle accepted")
 	}
 	g = NewGraph("priority")
 	a, b = g.Rule(WarrantA), g.Rule(RebuttalB)
+	b.Attacks(a)
 	a.Supersedes(b)
 	b.Supersedes(a)
 	if _, _, err := g.Evaluate(NewContext(), EvalOption{Method: Recursive}); err == nil {
