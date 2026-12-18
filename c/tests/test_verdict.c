@@ -51,7 +51,7 @@ static toulmin_status vfail_fn(toulmin_context *c, toulmin_spec *const *s, size_
 /* 호출자가 결론을 해제한다. */
 static const toulmin_eval_result *eval_claim(toulmin_graph *g, bool trace, toulmin_eval_result **res_out) {
     toulmin_context *ctx = toulmin_map_context_create();
-    toulmin_eval_option opt = { TOULMIN_MATRIX, trace, false, 0, 0 };
+    toulmin_eval_option opt = { TOULMIN_MATRIX, trace, false, 0, 0, 0 };
     *res_out = NULL;
     toulmin_status st = toulmin_graph_evaluate(g, ctx, &opt, res_out);
     toulmin_map_context_destroy(ctx);
@@ -127,7 +127,7 @@ static void test_verdict_range(void) {
             toulmin_graph *g = toulmin_graph_create("range");
             toulmin_context *ctx = toulmin_map_context_create();
             ASSERT_NOT_NULL(toulmin_graph_rule_verdict(g, vv_fn, &bad[k]));
-            toulmin_eval_option opt = { TOULMIN_MATRIX, t == 1, false, 0, 0 };
+            toulmin_eval_option opt = { TOULMIN_MATRIX, t == 1, false, 0, 0, 0 };
             toulmin_eval_result *res = NULL;
             ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &opt, &res) == TOULMIN_ERR_RULE);
             ASSERT_NULL(res);

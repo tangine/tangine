@@ -48,6 +48,25 @@ export class Rule {
     this.connect(target, true, force);
   }
 
+  weaken(target: Rule, decay: number, recovery: number, floor = 0): void {
+    this.setRates(target, decay, recovery, floor, 1, false);
+  }
+
+  strengthen(target: Rule, growth: number, recovery: number, ceiling = 2): void {
+    this.setRates(target, growth, recovery, 0, ceiling, true);
+  }
+
+  private setRates(target: Rule, rate: number, recovery: number, floor: number, ceiling: number, grow: boolean): void {
+    const edge = this.graph.defeats.slice().reverse().find(e => e.from === this.id && e.to === target?.id);
+    if (!edge || target.graph !== this.graph || edge.rates ||
+        !Number.isFinite(ceiling) || ceiling > 2 || ![rate, recovery, floor].every(x => Number.isFinite(x) && x >= 0 && x <= 1) ||
+        floor > edge.force || ceiling < edge.force) {
+      wiringErrors.set(this.graph, new Error("invalid tick rates, edge or bounds"));
+      return;
+    }
+    edge.rates = { decay: grow ? -rate : rate, recovery, floor, ceiling };
+  }
+
   private connect(target: Rule, support: boolean, force: number[]): void {
     if (target?.graph !== this.graph) {
       wiringErrors.set(this.graph, new Error("attack target must belong to same graph"));

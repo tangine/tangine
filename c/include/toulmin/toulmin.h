@@ -93,7 +93,8 @@ typedef struct toulmin_eval_option {
     bool trace;
     bool duration;
     double alpha, n; /* Positive finite values. Zero selects 1 independently. */
-} toulmin_eval_option; /* evaluate/run에 NULL 전달 시 {TOULMIN_MATRIX, false, false, 0, 0} */
+    double retention; /* Fraction of previous verdict retained during a tick. */
+} toulmin_eval_option; /* evaluate/run에 NULL 전달 시 {TOULMIN_MATRIX, false, false, 0, 0, 0} */
 
 /* --- Trace --- */
 typedef struct toulmin_trace_entry {
@@ -153,6 +154,12 @@ toulmin_status   toulmin_rule_attacks(toulmin_rule *r, toulmin_rule *target);   
 toulmin_status   toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *target, double force);
 toulmin_status   toulmin_rule_supports(toulmin_rule *r, toulmin_rule *target);
 toulmin_status   toulmin_rule_supports_with_force(toulmin_rule *r, toulmin_rule *target, double force);
+/* Absolute force bounds: floor 0..base, ceiling base..2. Pass 0 and 2 for defaults. */
+toulmin_status toulmin_rule_weaken(toulmin_rule *, toulmin_rule *, double rate, double recovery, double floor);
+toulmin_status toulmin_rule_strengthen(toulmin_rule *, toulmin_rule *, double rate, double recovery, double ceiling);
+typedef struct { toulmin_graph *graph; toulmin_eval_option options; } toulmin_tick_case;
+/* Stop verdicts in declaration order. Evidence and next forces belong to ctx. */
+toulmin_status toulmin_tick(toulmin_context *, const toulmin_tick_case *, size_t, const toulmin_tick_case *, size_t, double *);
 /* r → target supersede 간선(0.3.0): r의 적용도 a_eff > 0이면 target을 집계에서 크리스프하게
    배제한다(toulmin_trace_entry.excluded). a_eff = (v+1)/2 · Π_예외 (1 − F·(v_j+1)/2) — 예외 게이트는
    반영하고 반박(counter)은 반영하지 않으며, Strict는 a_eff = (v+1)/2다. 예외가 r을 완전히

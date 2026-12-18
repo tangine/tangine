@@ -9,3 +9,4 @@ class DefeatEdge:
     source_index: int = -1
     target_index: int = -1
     support: bool = False
+    rates: tuple[float, float, float, float] | None = None

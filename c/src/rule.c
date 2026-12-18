@@ -19,7 +19,7 @@ static toulmin_status connect_edge(toulmin_rule *r, toulmin_rule *target, double
     }
     toulmin_graph *g = r->graph;
     if (!toulmin__defeats_reserve(g, g->n_defeats + 1)) return TOULMIN_ERR_NOMEM;
-    toulmin_defeat_edge e;
+    toulmin_defeat_edge e = {0};
     e.from_idx = r->idx;
     e.to_idx = target->idx;
     e.support = support;

@@ -20,7 +20,7 @@ func (ec *evalContext) equilibrium(id string, eval func(string) float64) (float6
 		score := math.Max(0, eval(source))
 		support := i < len(kinds) && kinds[i]
 		if !support && ec.isExceptAttacker(source) {
-			gate *= 1 - force*score
+			gate *= max(0., 1 - force*score)
 			continue
 		}
 		if ec.exponent != 0 && ec.exponent != 1 {

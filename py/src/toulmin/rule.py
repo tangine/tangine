@@ -25,6 +25,22 @@ class Rule:
         """Contribute positive verdicts to the target's support."""
         self._connect(target, force, True)
 
+    def weaken(self, target: Rule, decay: float, recovery: float, floor: float = 0) -> None:
+        self._rates(target, attack_force(decay), recovery, floor, 1)
+
+    def strengthen(self, target: Rule, growth: float, recovery: float, ceiling: float = 2) -> None:
+        self._rates(target, -attack_force(growth), recovery, 0, ceiling)
+
+    def _rates(self, target, decay, recovery, floor, ceiling):
+        if isinstance(target, Rule) and target._graph is self._graph:
+            for edge in reversed(self._graph.defeats):
+                if (edge.source_index, edge.target_index) == (self._idx, target._idx):
+                    if edge.rates is not None or not attack_force(floor) <= edge.force <= ceiling <= 2 or isinstance(ceiling, bool):
+                        raise ValueError("duplicate tick rates or invalid force bounds")
+                    edge.rates = decay, attack_force(recovery), floor, ceiling
+                    return
+        raise ValueError("wire edge before setting tick rates")
+
     def _connect(self, target: Rule, force: float, support: bool) -> None:
         if not isinstance(target, Rule) or self._graph is not target._graph:
             raise ValueError("edge endpoints must belong to the same graph")

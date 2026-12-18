@@ -68,6 +68,7 @@ pub use expectations::{no_result, verdict_above, verdict_at_most, verdict_betwee
 pub use fact::Fact;
 pub use graph::Graph;
 pub use in_spec::InSpec;
+pub use judgment::tick;
 pub use out_spec::OutSpec;
 pub use registry::{DoFn, Func, FuncEntry, Registry, RuleFn};
 pub use rule::Rule;
@@ -75,6 +76,6 @@ pub use string_list_spec::{StringListSpec, StringLister};
 pub use trace::Trace;
 pub use types::{
     find_spec, Context, EvalMethod, EvalOption, EvalResult, Expectation, IntoVerdict, NodeHandler,
-    RuleFunc, RunResult, Spec, Strength, TestCase, TraceEntry,
+    RuleFunc, RunResult, Spec, Strength, TestCase, TickEdgeTrace, TickTrace, TraceEntry,
 };
 pub use usage::{parse_usage, Param, Usage, WILDCARD_NAME};

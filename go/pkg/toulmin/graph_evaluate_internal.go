@@ -12,6 +12,13 @@ func (g *Graph) evaluate(ctx Context, opt EvalOption, full bool) ([]EvalResult, 
 		return nil, nil, err
 	}
 	ec.alpha, ec.exponent = opt.Alpha, opt.N
+	tick, _ := ctx.(*tickContext)
+	var current []float64
+	if tick != nil && tick.graph == g && g.adaptive {
+		original := ec.forces
+		defer func() { ec.forces = original }()
+		current = g.tickForces(ec, tick.prior)
+	}
 	var results []EvalResult
 	r := g.rules[p.claim]
 	verdict := ec.evalRule(r.Name, ctx, opt)
@@ -25,6 +32,9 @@ func (g *Graph) evaluate(ctx Context, opt EvalOption, full bool) ([]EvalResult, 
 		}
 		if ec.err != nil {
 			return nil, nil, ec.err
+		}
+		if tick != nil && tick.graph == g && (g.adaptive || opt.Retention != 0) {
+			g.finishTick(ec, tick.prior, opt, current, &result)
 		}
 		results = append(results, result)
 	}

@@ -88,6 +88,9 @@ fn prepare<'a>(
 ) -> Result<Engine<'a>, Error> {
     let n = s.names.len();
 
+    if !(0.0..=1.0).contains(&opt.retention) {
+        return Err(Error::new(ErrorKind::InvalidArg, "retention outside [0,1]"));
+    }
     if [opt.alpha, opt.n]
         .iter()
         .any(|x| *x < 0.0 || !x.is_finite())
@@ -363,7 +366,7 @@ impl Engine<'_> {
                 let e = self.edges[id][k];
                 let score = self.calc(e.from, trace).max(0.0);
                 if !e.support && self.is_except_attacker(e.from) {
-                    gate *= 1.0 - e.force * score;
+                    gate *= (1.0 - e.force * score).max(0.0);
                     continue;
                 }
                 let signal = e.force * score.powf(self.exponent);
@@ -448,6 +451,7 @@ impl Engine<'_> {
                 evidence: self.evidence[r].clone(),
                 applicability: self.applicability[r].unwrap_or(0.0),
                 trace: Vec::new(),
+                ..Default::default()
             };
             if opt.trace {
                 let excluded = self.resolve_supersedes();

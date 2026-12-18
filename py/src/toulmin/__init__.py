@@ -8,7 +8,8 @@ from toulmin.types import (
 )
 from toulmin.trace import Trace
 from toulmin.context import MapContext
-from toulmin.graph import Graph
+from toulmin.graph import Graph, tick
+from toulmin.types import TickTrace, TickEdgeTrace
 from toulmin.rule import Rule
 from toulmin.expectations import (
     verdict_above, verdict_at_most, verdict_between, no_result,
@@ -30,7 +31,7 @@ __all__ = [
     "Expectation", "TestCase",
     "find_spec",
     "NodeHandler", "RunResult", "Trace",
-    "MapContext", "Graph", "Rule",
+    "MapContext", "Graph", "tick", "TickTrace", "TickEdgeTrace", "Rule",
     "verdict_above", "verdict_at_most", "verdict_between", "no_result",
     "detect_cycle",
     "detect_run_cycle",

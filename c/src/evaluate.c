@@ -263,7 +263,7 @@ static double combine(toulmin_eval_state *es, size_t i, bool trace, bool with_du
         const toulmin_defeat_edge *edge = es->incoming[i][k];
         double score = fmax(0, vj);
         if (!edge->support && toulmin__is_except_attacker(es, j)) {
-            gate *= 1 - edge->force * score;
+            gate *= fmax(0,1 - edge->force * score);
             continue;
         }
         double weight = edge->force * (es->exponent == 1 ? score : pow(score, es->exponent));
@@ -357,7 +357,7 @@ toulmin_status toulmin__prepare(toulmin_graph *g, toulmin_context *ctx, toulmin_
     if (g->builder_err != TOULMIN_OK) return g->builder_err;   /* 지연 빌더 오류 */
 
     if ((o.method != TOULMIN_MATRIX && o.method != TOULMIN_RECURSIVE) ||
-        !isfinite(o.alpha) || !isfinite(o.n) || o.alpha <= 0 || o.n <= 0) {
+        !(o.retention>=0 && o.retention<=1) || !isfinite(o.alpha) || !isfinite(o.n) || o.alpha <= 0 || o.n <= 0) {
         toulmin__set_error(g, TOULMIN_ERR_INVALID_ARG, "invalid method, alpha or n");
         return TOULMIN_ERR_INVALID_ARG;
     }

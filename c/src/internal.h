@@ -46,6 +46,7 @@ typedef struct toulmin_rule_meta {
 /* Go/TS/Py는 이름 문자열로 저장하지만, C 핸들은 안정적 인덱스를 가지므로
    (from_idx, to_idx)로 저장한다. with의 ID 변경 시 재바인딩이 불필요하다. */
 typedef struct toulmin_defeat_edge {
+    bool configured; double decay, recovery, lower, upper;
     size_t from_idx, to_idx;
     bool support;
     double force;             /* 공격 강도 F ∈ [0,1], toulmin_rule_attacks는 1 */
