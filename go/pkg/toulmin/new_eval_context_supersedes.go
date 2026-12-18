@@ -6,7 +6,7 @@ import "fmt"
 
 // detectSupersedeCycle builds a from→to adjacency map from the supersede edges and
 // runs DetectCycle on it, independently of the Attacks (defeats) graph. Supersede
-// edges never enter the h-Categoriser traversal, so a supersede cycle cannot cause
+// edges never enter the shunting traversal, so a supersede cycle cannot cause
 // non-termination; this gate instead rejects mutually-excluding backing (X excludes Y /
 // Y excludes X) as an authoring error, keeping the deterministic priority well-formed.
 // The returned error is wrapped so its message reads "toulmin: supersede cycle detected at %q".

@@ -221,7 +221,7 @@ export class Graph {
     }
 
     // Exceptions (except / Defeater) gate the target's applicability multiplicatively;
-    // every other attacker is a rebuttal in the denominator.
+    // support edges always contribute to support, regardless of source role.
     function isExceptAttacker(id: string): boolean {
       return strMap.get(id) === Strength.Defeater || roleMap.get(id) === "except";
     }
@@ -239,26 +239,34 @@ export class Graph {
       return true;
     }
 
-    // a = (v+1)/2; S = Σ_rebuttal F·((v_j+1)/2)^n / alpha; a_eff = a · Π_except (1 − F·(v_j+1)/2)
-    // raw = q · a_eff / (1 + S); verdict = 2·raw − 1. Strict ignores every attacker.
-    function combine(id: string, evalFn: (aid: string) => number): number {
-      const a = (ruleVerdict.get(id)! + 1.0) / 2.0;   // only active (ran) nodes reach combine
-      let sum = 0;
-      let gate = 1.0;
+    const supports = new Map<string, Set<string>>();
+    for (const edge of this.defeats) {
+      if (!edge.support || edge.force <= 0) continue;
+      const sources = supports.get(edge.to) ?? new Set<string>();
+      sources.add(edge.from);
+      supports.set(edge.to, sources);
+    }
+
+    function equilibrium(id: string, evalFn: (source: string) => number): [number, number] {
+      const base = ruleVerdict.get(id)!;
+      let pro = 0, con = 0, gate = 1;
       if (strMap.get(id) !== Strength.Strict) {
         const fl = forces.get(id) ?? [];
-        (edges.get(id) ?? []).forEach((aid, i) => {
-          const score = (evalFn(aid) + 1.0) / 2.0;   // forces is parallel to edges
-          if (isExceptAttacker(aid)) gate *= 1.0 - fl[i] * score;
-          else sum += fl[i] * score ** opt.n;
+        (edges.get(id) ?? []).forEach((source, i) => {
+          const score = Math.max(0, evalFn(source));
+          if (supports.get(id)?.has(source)) pro += fl[i] * score ** opt.n;
+          else if (isExceptAttacker(source)) gate *= 1 - fl[i] * score;
+          else con += fl[i] * score ** opt.n;
         });
+        if (base === -1) active.set(id, pro > 0);
       }
-      const aEff = a * gate;
-      applicability.set(id, aEff);
-      const q = qualMap.get(id)!;
-      const v = 2 * (q * aEff / (1 + sum / opt.alpha)) - 1;
-      verdictCache.set(id, v);
-      return v;
+      const alpha = opt.alpha;
+      const rate = alpha + pro + con;
+      let v = (alpha / rate) * base + (pro - con) / rate;
+      applicability.set(id, ((alpha / (alpha + pro)) * ((1 + base) / 2) + pro / (alpha + pro)) * gate);
+      const q = qualMap.get(id)! * gate;
+      if (q !== 1) v = q * (1 + v) - 1;
+      return [Math.max(-1, Math.min(1, v)), rate];
     }
 
     function bind(id: string, traced: boolean): void {
@@ -288,8 +296,10 @@ export class Graph {
       const component = cycles?.get(id);
       if (component) return solve(component, id, traced);
       bind(id, traced);
-      if (!active.get(id)) return -1;
-      return combine(id, aid => calc(aid, traced));
+      if (!active.get(id) && (!supports.has(id) || strMap.get(id) === Strength.Strict)) return -1;
+      const [v] = equilibrium(id, aid => calc(aid, traced));
+      verdictCache.set(id, v);
+      return v;
     }
 
     function solve(component: string[], id: string, traced: boolean): number {
@@ -298,11 +308,11 @@ export class Graph {
       for (const v of component) {
         bind(v, traced);
         if (err) throw err;
-        previous.set(v, -1);
+        previous.set(v, ruleVerdict.get(v)!);
       }
       const external = new Map<string, number>();
       for (const v of component) {
-        if (!active.get(v) || strMap.get(v) === Strength.Strict) continue;
+        if ((!active.get(v) && !supports.has(v)) || strMap.get(v) === Strength.Strict) continue;
         for (const a of edges.get(v) ?? []) {
           if (!previous.has(a)) external.set(a, calc(a, traced));
           if (err) throw err;
@@ -312,9 +322,14 @@ export class Graph {
       for (let round = 0; round < 4096; round++) {
         let delta = 0;
         for (const v of component) {
-          const next = active.get(v) ? combine(v, read) : -1;
-          verdictCache.set(v, next);
-          delta = Math.max(delta, Math.abs(next - previous.get(v)!));
+          if (!active.get(v) && (!supports.has(v) || strMap.get(v) === Strength.Strict)) {
+            verdictCache.set(v, -1);
+            continue;
+          }
+          const [target, rate] = equilibrium(v, read);
+          const old = previous.get(v)!;
+          verdictCache.set(v, old - Math.expm1(-rate) * (target - old));
+          delta = Math.max(delta, Math.abs(target - old));
         }
         if (delta <= 1e-12) return verdictCache.get(id)!;
         for (const v of component) previous.set(v, verdictCache.get(v)!);
@@ -353,7 +368,7 @@ export class Graph {
       if (opt.trace) {
         const excluded = resolveSupersedes();
         if (err) throw err;
-        result.trace = trace.map(t => ({ ...t, verdict: verdictCache.get(t.name) ?? t.verdict, name: shortName(t.name), excluded: excluded.has(t.name) }));
+        result.trace = trace.map(t => ({ ...t, activated: active.get(t.name)!, verdict: verdictCache.get(t.name) ?? t.verdict, name: shortName(t.name), excluded: excluded.has(t.name) }));
       }
       results.push(result);
     }

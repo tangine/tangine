@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what TestNormalization — Alpha and N affect only rebuttals, including cyclic self-attack
+//ff:what TestNormalization — Alpha and N affect rebuttals, including cyclic self-attack
 package toulmin
 
 import (
@@ -10,7 +10,7 @@ import (
 func TestNormalization(t *testing.T) {
 	g := NewGraph("options")
 	a := g.Rule(WarrantA)
-	g.Counter(func(Context, Backing) (float64, any) { return 0, nil }).Attacks(a, .5)
+	g.Counter(func(Context, Backing) (float64, any) { return .5, nil }).Attacks(a, .5)
 	g.Except(RebuttalB).Attacks(a, .25)
 	for _, opt := range []EvalOption{{Alpha: 2, N: 2}, {Alpha: 2, N: 2, Method: Recursive}, {}, {Alpha: 1, N: 1}} {
 		_, r, err := g.evaluateRows(NewContext(), opt)
@@ -38,8 +38,8 @@ func TestNormalization(t *testing.T) {
 	if err != nil || len(r) != 2 {
 		t.Fatal(r, err)
 	}
-	x := (1 + r[1].Verdict) / 2
-	if math.Abs(x-1/(1+x*x/2)) > 1e-11 {
+	x := r[1].Verdict
+	if math.Abs(x-(2-x*x)/(2+x*x)) > 1e-11 {
 		t.Fatal(x)
 	}
 }

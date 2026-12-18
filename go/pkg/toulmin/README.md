@@ -1,6 +1,6 @@
 # pkg/toulmin
 
-Toulmin argumentation-based rule engine core. Defeats graph + h-Categoriser verdict.
+Toulmin argumentation-based rule engine core. Defeats graph + shunting verdict.
 
 ## Graph Wiring
 
@@ -15,7 +15,7 @@ Nil or unsupported rule functions, invalid attack forces and nil subgraphs also 
 func(ctx Context, backing Backing) (float64, any)
 // ctx = Context interface with Get/Set for per-request facts
 // backing = fixed criteria attached via .With() at declaration
-// returns (v, evidence), v in [-1, +1]: +1 fully applies, 0 half applies, -1 does not apply
+// returns (v, evidence), v in [-1, +1]: +1 fully applies, 0 undecided, -1 does not apply
 ```
 
 The old `(bool, any)` form is deprecated and removed in the next cleanup.
@@ -27,8 +27,8 @@ engine cannot detect this, because 0 is a legal value; you must watch for it you
 
 - NaN or a value outside `[-1, +1]` is a runtime error: `Evaluate`/`Run` return
   `rule "<id>": rule verdict <v> out of range [-1, 1]` (same path as a panicking rule; checked in `safeCall`).
-- A node is Active when `v > -1`; only `v == -1` skips its attackers (lazy evaluation).
-  `TraceEntry.RuleVerdict` records `v`, `TraceEntry.Activated` is `v > -1`.
+- A rule with verdict −1 can receive support. Otherwise it skips its inputs.
+
 
 ## Public API
 
@@ -40,8 +40,9 @@ engine cannot detect this, because 0 is a legal value; you must watch for it you
 | `g.Rule(fn)` | graph_rule.go | Register rule, return `*Rule` (builder: `.With(spec)`, `.Qualifier(q)`) |
 | `g.Counter(fn)` | graph_counter.go | Register counter, return `*Rule` (builder: `.With(spec)`, `.Qualifier(q)`) |
 | `g.Except(fn)` | graph_except.go | Register except, return `*Rule` (builder: `.With(spec)`, `.Qualifier(q)`) |
+| `rule.Supports(target, force ...float64)` | rule_supports.go | Declare support with the same force bounds as Attacks |
 | `rule.Attacks(target, force ...float64)` | rule_attacks.go | Declare defeat edge (method on `*Rule`). Optional force `F` in `[0, 1]`, default `1`. Multiple values, NaN, or out-of-range force cause evaluation to fail |
-| `rule.Supersedes(target)` | rule_supersedes.go | Declare supersede edge: when this rule's applicability `a_eff > 0` (Except gates count, Counter rebuttals do not), target is crisply excluded from the tally (sets `TraceEntry.Excluded`); never enters the h-Categoriser traversal |
+| `rule.Supersedes(target)` | rule_supersedes.go | Declare supersede edge: when this rule's applicability `a_eff > 0` (Except gates count, Counter rebuttals do not), target is crisply excluded from the tally (sets `TraceEntry.Excluded`); never enters the shunting traversal |
 | `rule.With(spec)` | rule_with.go | Attach a Spec to the rule (additive, supports chaining) |
 | `rule.Level(l)` | rule_level.go | Set the crisp reporting `Level` (`Unset`/`Fail`/`Review`); the explicit value (including `Unset`) overrides the role-based default (method on `*Rule`, chains) |
 | `g.Evaluate(ctx, opt ...EvalOption)` | graph_evaluate.go | Return one verdict, its evidence, and an error |
@@ -121,7 +122,7 @@ two paths is legal), and a runtime depth guard (`runMaxDepth = 64`) backstops ru
 | `RuleMeta` | rule_meta.go | Rule metadata (Name, Qualifier, Strength, Defeats, Backing, Fn, RunOn, RunGraph) |
 | `NodeHandler` | node_handler.go | Handler signature `func(self TraceEntry, t Trace) error` |
 | `Trace` | trace.go | Read-only view of one Run: all node entries + ctx (`All()`, `Get(name)`, `Ctx()`) |
-| `EvalResult` | eval_result.go | Verdict + evidence + `Applicability` (`a_eff`, see h-Categoriser) + trace |
+| `EvalResult` | eval_result.go | Verdict + evidence + `Applicability` (`a_eff`, see shunting) + trace |
 | `TraceEntry` | trace_entry.go | Single rule evaluation record (Name=Claim, Ground=ctx, Backing=Backing, Verdict; `RuleVerdict` = the rule's own `v`, `Activated` = `v > -1`; `Excluded` = crisply superseded out of the tally; `Level` = crisp reporting level) |
 | `Strength` | strength.go | Defeasible / Strict / Defeater |
 | `Level` | level.go | Crisp reporting level: `Unset` / `Fail` / `Review` (see below) |
@@ -136,30 +137,23 @@ two paths is legal), and a runtime depth guard (`runMaxDepth = 64`) backstops ru
 
 When the evaluation Context is a `*MapContext` (from `NewContext`, or a host type embedding it), the engine runs the same rule function with value-equal resolved backing (inputs as the rule reads them now: ctx paths read, `CtxRef`s resolved) at most once while the Context is unchanged — across warrants, Trace re-evaluations, repeated evaluations and different graphs. Every `Set` forgets the memo, so the next evaluation recomputes from the new state. The memo lives and dies with the Context (no package-level cache). Concurrent evaluations sharing a Context wait for the one call in flight instead of repeating it. Only named functions and method expressions are memoized (closures, method values and generic instantiations share code across different captured state and always run). Memoized results are returned exactly as recorded — verdict, evidence and the measured duration — so results and traces are the same with or without the memo. A Context that does not embed `*MapContext` gets no memo. A host type that embeds it must write through `MapContext.Set`.
 
-## h-Categoriser
+## Shunting equilibrium
 
+```text
+signal(j) = max(0, V_j)
+S = Σ Supports F · signal(j)^N
+A = Σ Attacks F · signal(j)^N   (except gates excluded)
+G = Π Except (1 − F · signal(j))
+R = Alpha + S + A
+V* = (Alpha · V0 + S − A) / R
+V = q · G · (1 + V*) − 1
+V_next = V + (V_prev − V) · exp(−R)
 ```
-a       = (v + 1) / 2                              own applicability, v = rule function's return
-S       = Σ_counter F · (v_j + 1) / 2             rebuttals (Counter / Rule attackers): denominator
-a_eff   = a · Π_except (1 − F · (v_j + 1) / 2)    exceptions (Except): multiplicative gate
-raw(a)  = q · a_eff / (1 + S)                      [0, 1]
-verdict = 2 × raw − 1                              [-1, 1]
-```
 
-`v_j` is the attacker's verdict and `F` the edge force (`Attacks(target, F)`, default 1).
-+1.0 confirmed, 0.0 undecided, -1.0 fully rebutted.
-
-- A Counter argues against the conclusion and adds to the denominator (unchanged).
-- An Except says the rule does not apply here, so it multiplies the target's applicability.
-  One fully applying exception gates the target to −1; three half-applying ones leave
-  `(1 − 0.75)³ ≈ 0.016`. (Previously exceptions sat in the denominator, so three of them
-  only pulled the target to −0.5.)
-- Whether an attacker is an exception is read from its node (`Strength == Defeater` or role `except`).
-- `Strict` nodes ignore both rebuttals and exceptions.
-- `Supersedes` excludes its target only while the superseder's `a_eff > 0`: an exception that fully gates the superseder lifts the exclusion; a rebuttal does not.
-- With rules returning only ±1 and no Except attackers, `a = a_eff = 1`, `F = 1`, and the result is
-  bit-for-bit the former `raw = q / (1 + Σ raw(attackers))`.
-- `EvalResult.Applicability` reports `a_eff` for each warrant.
+Acyclic nodes use V. Feedback starts at V0 and updates synchronously with V_next.
+Strict ignores incoming signals. Applicability is
+`G · (Alpha · (1 + V0)/2 + S)/(Alpha + S)`, independent of rebuttals.
+Supersedes excludes its target only when this applicability is positive.
 
 ## Level — crisp reporting
 
@@ -194,13 +188,13 @@ as long as each rule function is itself pure/deterministic (a documented precond
 | validate_spec.go | Validate Spec interface implementation |
 | validate_spec_fields.go | Reject func fields in Spec structs |
 | eval_context.go | Shared state for lazy evaluation |
-| eval_context_calc.go | h-Categoriser recursive verdict |
+| eval_context_calc.go | shunting recursive verdict |
 | eval_context_combine.go | Fold attackers into a node's verdict (rebuttal denominator, exception gate, force) |
 | eval_context_settle.go | `raw = q·a_eff/(1+S)`, record applicability, cache verdict |
 | eval_context_set_outcome.go | Store a rule's own `v`, derived active flag, evidence |
 | eval_context_edge_force.go | Force of an attack edge (default 1) |
 | eval_context_is_except_attacker.go | Whether an attacker gates as an exception |
-| eval_context_calc_trace.go | h-Categoriser with trace and optional duration |
+| eval_context_calc_trace.go | shunting with trace and optional duration |
 | eval_context_eval_rule.go | Evaluate single rule function |
 | eval_context_record_trace.go | Record trace entry with optional duration measurement |
 | eval_context_reset.go | Reset state between warrants |

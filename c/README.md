@@ -4,14 +4,15 @@ Toulmin 논증 모델 기반 규칙 엔진의 C11 포트. **규칙은 함수, �
 Go 코어([go/](https://github.com/toulminhq/toulmin/tree/main/go)의 `pkg/toulmin`), TypeScript([ts/](https://github.com/toulminhq/toulmin/tree/main/ts)), Python([py/](https://github.com/toulminhq/toulmin/tree/main/py)) 포트와 동작을 일치시킨다.
 모든 포트가 공유하는 개념과 다른 언어 포트 목록은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin/blob/main/README.ko.md)에 있다.
 
-verdict는 h-Categoriser로 계산하는 연속값 `[-1, +1]`이다:
+verdict는 션팅(shunting) 평형식으로 계산하는 연속값 `[-1, +1]`이다.
 
 ```
-a       = (v + 1) / 2                              자기 적용도 (v = 규칙 함수의 verdict)
-S       = Σ_반박 F · ((v_j + 1) / 2)^n / alpha      반박(Counter): 분모
-a_eff   = a · Π_예외 (1 − F · (v_j + 1) / 2)        예외(Except): 곱셈 게이트
-raw     = q · a_eff / (1 + S)
-verdict = 2 × raw − 1
+x_j     = max(0, v_j)
+S       = Σ_지지 F · x_j^n
+A       = Σ_반박 F · x_j^n
+G       = Π_예외 (1 − F · x_j)
+a_eff   = G · (alpha · (1 + v)/2 + S) / (alpha + S)
+verdict = q · G · (1 + (alpha · v + S − A)/(alpha + S + A)) − 1
 ```
 
 `+1.0` 확정 · `0.0` 미결 · `-1.0` 완전 반박. 이진값이 아니며 프레임워크가 해석한다
@@ -33,7 +34,7 @@ toulmin_status status = toulmin_graph_evaluate(g, ctx, &opt, &results);
 ```
 
 - 두 평가 방식에서 `alpha`와 `n`은 각각 유한한 양수이며 생략하거나 0으로 지정하면 1이다. 예외 게이트에는 적용하지 않는다. 그 밖의 값은 `TOULMIN_ERR_INVALID_ARG`다.
-- 순환 묶음 안에서만 내부 반박 강도를 0으로 시작해 직전 회차의 값으로 동시에 갱신한다. 최종 일반 규칙으로 이어지지 않는 순환은 거부한다. 상위 주장을 공격하는 묶음은 내부 근거로 사용한다.
+- 순환 묶음 안에서만 규칙 자체의 판정값에서 시작해 직전 회차의 값으로 동시에 갱신한다. 매 회차 평형값까지 남은 차이의 `1 − exp(−(alpha + S + A))`만큼 이동한다. 최종 일반 규칙으로 이어지지 않는 순환은 거부한다. 상위 주장을 공격하는 묶음은 내부 근거로 사용한다.
 - 판정값 최대 변화가 1e-12 이하면 종료한다. 4,096회 안에 수렴하지 않거나 예외가 순환에 포함되면 `TOULMIN_ERR_CYCLE`을 반환한다. 외부 예외는 허용한다. 배제 및 실행 순환 금지는 유지한다.
 - `toulmin_graph_run`에도 같은 옵션을 전달할 수 있다. 반복 중에는 규칙을 다시 호출하지 않으며 실행 핸들러는 수렴 후에만 호출한다.
 - 옵션 구조체 크기가 변경되므로 라이브러리와 호출자를 함께 다시 빌드한다. 지정 초기화 또는 `{0}`으로 모든 필드를 초기화한다.
@@ -63,7 +64,7 @@ make clean
 cc app.c -Itoulmin/c/include toulmin/c/libtoulmin.a -lm -o app   # 이 저장소를 toulmin/에 둔 경우
 ```
 
-`h-Categoriser`가 `<math.h>`를 쓰므로 `-lm`이 필요하다(설치된 `toulmin.pc`의 `Libs`에도 들어 있다).
+평가기가 `<math.h>`를 쓰므로 `-lm`이 필요하다(설치된 `toulmin.pc`의 `Libs`에도 들어 있다).
 
 ## 배포 형태
 
@@ -177,7 +178,7 @@ toulmin_rule *toulmin_graph_except_verdict (toulmin_graph *g, toulmin_verdict_fu
   `TOULMIN_ERR_RULE`을 반환하며, `toulmin_graph_last_error`는
   `rule "<id>": rule verdict <v> out of range [-1, 1]`이다(규칙 함수가 실패를 반환한 경우와
   같은 코드). 그 규칙이 낸 evidence는 dtor가 등록돼 있으면 회수된다.
-- `v > -1`이면 Active다. `v == -1`일 때만 공격자 평가를 건너뛴다(지연 평가).
+- `v == -1`이고 지지 간선이 없으면 공격자 평가를 건너뛴다. 양의 지지 강도는 비활성 규칙도 활성화한다.
 - `toulmin_trace_entry.rule_verdict`에 규칙 자신의 `v`가 남는다(실행되지 않은 노드는 `-1`).
   `activated`는 `rule_verdict > -1`과 같다.
 - `toulmin_eval_result.applicability`는 warrant의 `a_eff`(아래)다.
@@ -192,12 +193,13 @@ toulmin_rule *toulmin_graph_except_verdict (toulmin_graph *g, toulmin_verdict_fu
 ### 반박(Counter)과 예외(Except)
 
 - **반박**(`toulmin_graph_counter*`, 그리고 예외가 아닌 모든 공격자)은 결론에 맞서는 주장이다.
-  분모 `S`에 들어간다(이전과 같다).
+  양의 판정값만 반박 강도 `A`에 기여한다.
+- **지지**는 `toulmin_rule_supports(source, target)` 또는 `toulmin_rule_supports_with_force(source, target, force)`로 연결한다. 같은 방향의 두 간선은 종류가 달라도 중복이다.
 - **예외**(`toulmin_graph_except*`, `TOULMIN_DEFEATER`)는 "이 경우엔 규칙이 적용되지 않는다"는 말이다.
   분모에 더하지 않고 대상의 적용도를 곱셈으로 깎는다. 완전히 해당하는 예외 하나면 대상은
-  `-1`이 된다. 반쯤 해당하는 예외 셋이면 적용도가 `(1 − 0.75)³ ≈ 0.016`만 남는다.
+  `-1`이 된다. 반쯤 해당하는 예외 셋이면 적용도가 `(1 − 0.5)³ = 0.125`만 남는다.
   (0.1.0에서는 예외 셋이 붙어도 `-0.5`까지만 내려갔다.)
-- `TOULMIN_STRICT` 노드는 반박과 예외를 모두 무시한다.
+- `TOULMIN_STRICT` 노드는 지지와 반박, 예외를 모두 무시한다.
 
 ### 공격 강도 — `toulmin_rule_attacks_with_force`
 
@@ -223,8 +225,8 @@ NULL 인자·다른 graph 규칙은 `toulmin_rule_attacks`와 같이 래치 없�
 toulmin_rule_supersedes(vip, general);   /* vip의 a_eff > 0이면 general을 집계에서 배제 */
 ```
 
-`Attacks`와 달리 h-Categoriser에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
-`a_eff = (v+1)/2 · Π_예외 (1 − F·(v_j+1)/2)`가 0보다 크면 대상의 `toulmin_trace_entry.excluded`가
+`Attacks`와 달리 평형식에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
+`a_eff`가 0보다 크면 대상의 `toulmin_trace_entry.excluded`가
 `true`가 된다(보고 전용, 대상 verdict는 그대로). 예외 게이트는 반영하고 반박은 반영하지 않으며,
 `TOULMIN_STRICT` 배제자는 `a_eff = (v+1)/2`다. a_eff가 일부만 남아도 전부 배제한다.
 
@@ -306,7 +308,7 @@ C에는 클로저가 없다. 모든 콜백은 **함수 포인터 + `void *user_d
 
 `toulmin_graph_evaluate`는 판단만 하고 반환한다(순수·멱등). `toulmin_graph_run`은 먼저 full pass로
 판단한 뒤, **Active** 노드마다 핸들러를 발화한다. 노드는 `activated && verdict > 0`일 때만
-Active다 — 그것이 유일한 이벤트다. `activated`는 규칙 자신의 `v > -1`이다.
+Active다 — 그것이 유일한 이벤트다. `activated`는 `v > -1` 또는 유효한 지지 강도 `S > 0`을 뜻한다.
 
 ```c
 static toulmin_status audit(const toulmin_trace_entry *self, const toulmin_trace *t, void *ud) {
@@ -396,7 +398,7 @@ toulmin_status st = toulmin_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | 단일 warrant | 1.0 | 1.0 | 1.0 | 1.0 |
 | warrant + counter | 0.0 | 0.0 | 0.0 | 0.0 |
 | 보상 체인 (W←R←D, 예외 게이트) | 1.0 | 1.0 | 1.0 | 1.0 |
-| 보상 체인, 예외 강도 0.5 | 1/3 | 1/3 | 1/3 | 1/3 |
+| 보상 체인, 예외 강도 0.5 | 1 | 1 | 1 | 1 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 |
 | 비활성 규칙 | −1 | −1 | −1 | −1 |
 | 기본 모드의 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` |

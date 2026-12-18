@@ -15,7 +15,7 @@ func attackForce(force []float64) (float64, error) {
 		return 1.0, nil
 	}
 	if len(force) > 1 {
-		return 0, errors.New("toulmin: Attacks accepts at most one force value")
+		return 0, errors.New("toulmin: edge accepts at most one force value")
 	}
 	f := force[0]
 	if math.IsNaN(f) || f < 0.0 || f > 1.0 {

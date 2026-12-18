@@ -131,11 +131,11 @@ static bool toulmin__is_except_attacker(const toulmin_eval_state *es, size_t j) 
     return m->strength == TOULMIN_DEFEATER || (m->role && strcmp(m->role, "except") == 0);
 }
 
-/* raw = q·a_eff/(1+sum) → verdict 2·raw − 1을 캐시하고 a_eff를 기록한다(Go settle). */
-static double toulmin__settle(toulmin_eval_state *es, size_t i, double a_eff, double sum) {
+static double toulmin__settle(toulmin_eval_state *es, size_t i, double a_eff, double v, double gate) {
     es->applicability[i] = a_eff;
-    double raw = es->g->rules[i].qualifier * a_eff / (1.0 + sum);
-    double v = 2.0 * raw - 1.0;
+    double q = es->g->rules[i].qualifier * gate;
+    if (q != 1) v = q * (1 + v) - 1;
+    v = fmax(-1, fmin(1, v));
     es->has_verdict[i] = true;
     es->verdict[i] = v;
     return v;
@@ -246,24 +246,35 @@ static double bind_rule(toulmin_eval_state *es, size_t i, bool trace, bool with_
 
 static double toulmin__calc_node(toulmin_eval_state *, size_t, bool, bool);
 
-static double combine(toulmin_eval_state *es, size_t i, bool trace, bool with_duration, bool cyclic) {
+static double combine(toulmin_eval_state *es, size_t i, bool trace, bool with_duration, double *rate) {
     toulmin_rule_meta *m = &es->g->rules[i];
-    if (!es->active[i]) return -1.0;
+    *rate = es->alpha;
+    if (!es->active[i] && (!es->has_support[i] || m->strength == TOULMIN_STRICT)) return -1.0;
 
     double a = (es->rule_verdict[i] + 1.0) / 2.0;
-    if (m->strength == TOULMIN_STRICT) return toulmin__settle(es, i, a, 0.0);
+    if (m->strength == TOULMIN_STRICT) return toulmin__settle(es, i, a, es->rule_verdict[i], 1);
 
-    double sum = 0.0, gate = 1.0;
+    double support = 0, attack = 0, gate = 1.0;
     for (size_t k = 0; k < es->n_attackers[i]; k++) {
         size_t j = es->attackers[i][k];
-        double vj = cyclic && es->cycles[i].root == es->cycles[j].root
+        double vj = es->cycles && es->cycles[i].cyclic && es->cycles[i].root == es->cycles[j].root
                     ? es->cycles[j].prev : toulmin__calc_node(es, j, trace, with_duration);
         if (es->err != TOULMIN_OK) return -1.0;
-        double h = (vj + 1.0) / 2.0;
-        if (toulmin__is_except_attacker(es, j)) gate *= 1 - es->forces[i][k] * h;
-        else sum += es->forces[i][k] * (es->exponent == 1 ? h : pow(h, es->exponent));
+        const toulmin_defeat_edge *edge = es->incoming[i][k];
+        double score = fmax(0, vj);
+        if (!edge->support && toulmin__is_except_attacker(es, j)) {
+            gate *= 1 - edge->force * score;
+            continue;
+        }
+        double weight = edge->force * (es->exponent == 1 ? score : pow(score, es->exponent));
+        if (edge->support) support += weight;
+        else attack += weight;
     }
-    return toulmin__settle(es, i, a * gate, sum / es->alpha);
+    if (es->rule_verdict[i] == -1) es->active[i] = support > 0;
+    double total = es->alpha + support;
+    *rate = total + attack;
+    double v = (es->alpha / *rate) * es->rule_verdict[i] + (support - attack) / *rate;
+    return toulmin__settle(es, i, ((es->alpha / total) * a + support / total) * gate, v, gate);
 }
 
 /* Read only previous-round values inside the component. External inputs
@@ -274,14 +285,15 @@ static double solve(toulmin_eval_state *es, size_t id, bool trace, bool duration
     for (size_t v = root; v < n; v = c[v].next) {
         bind_rule(es, v, trace, duration);
         if (es->err) return -1;
-        c[v].prev = -1;
+        c[v].prev = es->rule_verdict[v];
     }
     for (size_t round = 0; round < 4096; round++) {
         double delta = 0;
         for (size_t v = root; v < n; v = c[v].next) {
-            double value = combine(es, v, trace, duration, true);
+            double rate;
+            double value = combine(es, v, trace, duration, &rate);
             if (es->err) return -1;
-            es->verdict[v] = value;
+            es->verdict[v] = c[v].prev - expm1(-rate) * (value - c[v].prev);
             es->has_verdict[v] = true;
             delta = fmax(delta, fabs(value - c[v].prev));
         }
@@ -300,7 +312,8 @@ static double toulmin__calc_node(toulmin_eval_state *es, size_t i, bool trace, b
     if (es->cycles && es->cycles[i].cyclic) return solve(es, i, trace, duration);
     bind_rule(es, i, trace, duration);
     if (es->err) return -1;
-    return combine(es, i, trace, duration, false);
+    double rate;
+    return combine(es, i, trace, duration, &rate);
 }
 
 /* 보고 전용 배제 패스: 배제자 중 하나라도 a_eff > 0이면 target을 es->excluded에 표시한다.
@@ -325,6 +338,7 @@ static void toulmin__mark_trace_excluded(toulmin_eval_state *es) {
         es->trace[k].excluded = false;
         for (size_t t = 0; t < es->g->n_rules; t++)
             if (es->trace[k].name == es->g->rules[t].short_name) {
+                es->trace[k].activated = es->active[t];
                 es->trace[k].excluded = es->excluded[t];
                 es->trace[k].verdict = es->has_verdict[t] ? es->verdict[t] : 0;
             }

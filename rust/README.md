@@ -4,18 +4,20 @@ Toulmin 논증 모델 기반 규칙 엔진의 Rust 포트. **규칙은 함수, �
 Go 코어([go/](https://github.com/toulminhq/toulmin/tree/main/go)의 `pkg/toulmin`), TypeScript([ts/](https://github.com/toulminhq/toulmin/tree/main/ts)), Python([py/](https://github.com/toulminhq/toulmin/tree/main/py)), C([c/](https://github.com/toulminhq/toulmin/tree/main/c)) 포트와 동작을 일치시킨다.
 모든 포트가 공유하는 개념과 다른 언어 포트 목록은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin/blob/main/README.ko.md)에 있다.
 
-verdict는 h-Categoriser로 계산하는 연속값 `[-1, +1]`이다:
+verdict는 shunting로 계산하는 연속값 `[-1, +1]`이다:
 
 ```
-a       = (v + 1) / 2                              자기 적용도 (v = 규칙 함수의 verdict)
-S       = Σ_반박  F · (v_j + 1) / 2                 반박(Counter): 분모
-a_eff   = a · Π_예외 (1 − F · (v_j + 1) / 2)        예외(Except): 곱셈 게이트
-raw     = q · a_eff / (1 + S)
-verdict = 2 × raw − 1
+p_j = max(0, v_j)
+S = Σ_지지 F · p_jⁿ
+A = Σ_반박 F · p_jⁿ
+G = Π_예외 (1 − F · p_j)
+u = (alpha · v + S − A) / (alpha + S + A)
+verdict = q · G · (1 + u) − 1
+a_eff = G · (alpha · (1 + v)/2 + S) / (alpha + S)
 ```
 
 `+1.0` 확정 · `0.0` 미결 · `-1.0` 완전 반박. 이진값이 아니며 프레임워크가 해석한다
-(예: 보안 `verdict ≤ 0` → deny). `v_j`는 공격자의 verdict, `F`는 간선 강도(기본 1),
+(예: 보안 `verdict ≤ 0` → deny). `v_j`는 입력 노드의 verdict, `F`는 간선 강도(기본 1),
 `q`는 Qualifier다. 자세한 내용은 아래 [등급 규칙, 예외, 공격 강도](#등급-규칙-예외-공격-강도)를 본다.
 
 ## 빌드
@@ -114,20 +116,21 @@ Fn(&dyn Context, &[Rc<dyn Spec>]) -> Result<(V, Option<Rc<dyn Any>>), Box<dyn Er
 - `v`는 `[-1, +1]` 안이어야 한다. NaN이나 범위 밖 값(±inf 포함)이면 평가가 멈추고
   `ErrorKind::Rule` 오류 `rule "<id>": rule verdict <v> out of range [-1, 1]`을 돌려준다
   (규칙 함수가 `Err`를 돌려준 경우와 같은 종류이며, 그때는 `source()`가 원래 오류다).
-- `v > -1`이면 Active다. `v == -1`일 때만 공격자 평가를 건너뛴다(지연 평가).
+- 자체 판정이 −1보다 크거나 양의 지지가 들어오면 활성화된다.
 - `TraceEntry::rule_verdict`에 규칙 자신의 `v`가 남는다(실행되지 않은 노드는 `-1`).
-  `activated`는 `rule_verdict > -1`과 같다.
-- `EvalResult::applicability`는 warrant의 `a_eff`(아래)다.
+- `EvalResult::applicability`는 warrant의 `a_eff`(위)다.
 - `f64` 규칙과 `bool` 규칙은 한 그래프에 섞어 쓸 수 있다.
 
-### 반박(Counter)과 예외(Except)
+### 지지와 반박, 예외
+
+- 지지는 `source.supports(&target)?` 또는 `source.supports_with_force(&target, f)?`로 연결한다.
 
 - **반박**(`g.counter`, 그리고 예외가 아닌 모든 공격자)은 결론에 맞서는 주장이다.
-  분모 `S`에 들어간다.
+  반박 합 `A`에 들어간다.
 - **예외**(`g.except`, `Strength::Defeater`)는 "이 경우엔 규칙이 적용되지 않는다"는 말이다.
   분모에 더하지 않고 대상의 적용도를 곱셈으로 깎는다. 완전히 해당하는 예외 하나면 대상은
-  `-1`이 된다. 반쯤 해당하는 예외 셋이면 적용도가 `(1 − 0.75)³ ≈ 0.016`만 남는다.
-- `Strength::Strict` 노드는 반박과 예외를 모두 무시한다.
+  `-1`이 된다. 판정이 0.5인 예외 셋이면 적용도가 0.5³ = 0.125만 남는다.
+- `Strength::Strict` 노드는 지지와 반박, 예외를 모두 무시한다.
 
 ### 공격 강도 — `attacks_with_force`
 
@@ -137,13 +140,13 @@ hint.attacks_with_force(&auth, 0.3)?;       // 약한 반박
 partial.attacks_with_force(&rule, 0.5)?;    // 적용도를 최대 절반만 깎는 예외
 ```
 
-`F ∈ [0, 1]`은 반박 항과 예외 게이트 양쪽에 곱해진다. NaN이거나 범위 밖이면 간선을 추가하지
+`F ∈ [0, 1]`은 지지와 반박 항, 예외 게이트에 곱해진다. NaN이거나 범위 밖이면 간선을 추가하지
 않고 `ErrorKind::InvalidArg` 오류(`toulmin: force must be between 0.0 and 1.0`)를 돌려준다.
 다른 그래프의 규칙을 공격해도 `ErrorKind::InvalidArg`다(C 포트와 같다).
 
 ### 순환 반박과 정규화
 
-기본 `EvalMethod::Matrix`는 순환을 거부한다. 아래 옵션을 `evaluate`, `evaluate_ref`, `run`에 전달하면 자기 반박과 상호 반박을 허용한다.
+기본 `EvalMethod::Matrix`는 순환을 거부한다. 아래 옵션을 `evaluate`, `evaluate_ref`, `run`에 전달하면 지지·반박 순환을 허용한다.
 
 ```rust
 use toulmin::{EvalMethod, EvalOption};
@@ -155,9 +158,9 @@ let opt = EvalOption {
 };
 ```
 
-두 방식 모두 내부 강도 `h = (verdict + 1) / 2`를 사용한다. 반박 합은 `Σ(F × hⁿ) / alpha`다. 예외의 곱셈과 Strict의 동작은 그대로다. 각 옵션은 0이나 생략 시 1이며 음수와 비유한 값은 `InvalidArg`다. 필드 전체를 나열하던 코드에는 새 필드를 추가하거나 `..Default::default()`를 사용한다. 실수 필드가 추가되어 옵션은 `PartialEq`만 지원한다.
+양의 판정만 전달한다. `alpha`는 자체 판정 가중치이고 `n`은 지지와 반박에 적용할 지수다. 각 옵션은 0이나 생략 시 1이며 음수와 비유한 값은 `InvalidArg`다. 필드 전체를 나열하던 코드에는 새 필드를 추가하거나 `..Default::default()`를 사용한다. 실수 필드가 추가되어 옵션은 `PartialEq`만 지원한다.
 
-순환 강연결요소 내부의 초기 반박 강도는 0이다. 매 회차 직전 값을 읽어 동시에 갱신하며 규칙 함수와 핸들러는 회차마다 호출하지 않는다. 최대 판정 변화가 1e-12 이하면 종료한다. 4,096회 내에 수렴하지 않거나 예외가 순환에 참여하면 `ErrorKind::Cycle`을 반환한다. 각 순환 묶음은 공격 간선을 통해 유일한 최종 일반 규칙에 도달해야 한다. Supersedes와 실행 합성의 순환은 계속 금지한다.
+순환 강연결요소 내부의 초기값은 각 규칙의 판정이다. 매 회차 직전 값을 읽어 동시에 갱신하며 규칙 함수와 핸들러는 회차마다 호출하지 않는다. 평형값과 직전 값의 차이에 `1 − exp(−(alpha + S + A))`를 곱해 직전 값에 더한다. 곱하기 전 차이의 최대 절댓값이 1e-12 이하면 종료한다. 4,096회 내에 수렴하지 않거나 예외가 순환에 참여하면 `ErrorKind::Cycle`을 반환한다. 각 순환 묶음은 지지·공격 간선을 통해 유일한 최종 일반 규칙에 도달해야 한다. Supersedes와 실행 합성의 순환은 계속 금지한다.
 
 ### 판정 기록
 
@@ -200,8 +203,8 @@ let opt = EvalOption {
 vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 배제
 ```
 
-`attacks`와 달리 h-Categoriser에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
-`a_eff = (v+1)/2 · Π_예외 (1 − F·(v_j+1)/2)`가 0보다 크면 대상의 `TraceEntry::excluded`가
+`attacks`와 달리 shunting에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
+`a_eff`가 0보다 크면 대상의 `TraceEntry::excluded`가
 `true`가 된다(보고 전용, 대상 verdict는 그대로). 예외 게이트는 반영하고 반박은 반영하지 않으며,
 `Strength::Strict` 배제자는 `a_eff = (v+1)/2`다. a_eff가 일부만 남아도 전부 배제한다.
 
@@ -217,7 +220,7 @@ vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 �
 
 ### 오류 처리 — `Result<_, toulmin::Error>`
 
-- 등록(`g.rule/counter/except`), 간선(`attacks`, `attacks_with_force`, `supersedes`),
+- 등록(`g.rule/counter/except`), 간선(`attacks`, `attacks_with_force`, `supports`, `supports_with_force`, `supersedes`),
   검증이 있는 빌더(`with_spec`, `qualifier`), `evaluate`, `run`은 `Result`를 돌려준다.
   잘못된 인자는 선언하는 그 자리에서 실패한다(C 포트처럼 지연 래치하지 않는다).
 - `Error::kind()`는 C 포트 상태 코드에 대응하는 `ErrorKind`(`InvalidArg`, `Duplicate`, `Cycle`,
@@ -333,7 +336,7 @@ for c in &cases {
 | 단일 warrant | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
 | warrant + counter | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
 | 보상 체인 (W←R←D, 예외 게이트) | 1.0 | 1.0 | 1.0 | 1.0 | 1.0 |
-| 보상 체인, 예외 강도 0.5 | 1/3 | 1/3 | 1/3 | 1/3 | 1/3 |
+| 보상 체인, 예외 강도 0.5 | 1 | 1 | 1 | 1 | 1 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 | -1.0 |
 | 비활성 규칙 | −1 | −1 | −1 | −1 | −1 |
 | 허용되지 않은 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` | `ErrorKind::Cycle` |
@@ -352,7 +355,7 @@ for c in &cases {
 | 타입 | `Strength`, `EvalMethod`, `EvalOption`, `EvalResult`, `TraceEntry` |
 | Graph | `Graph::new`, `rule`, `counter`, `except`, `evaluate`, `run` |
 | 규칙 함수 | `RuleFunc<V>`, `IntoVerdict`(`f64`, `bool`) |
-| Rule 빌더 | `attacks`, `attacks_with_force`, `supersedes`, `with_spec`, `qualifier`, `run_on`, `run`, `id` |
+| Rule 빌더 | `attacks`, `attacks_with_force`, `supports`, `supports_with_force`, `supersedes`, `with_spec`, `qualifier`, `run_on`, `run`, `id` |
 | Run | `RunResult`, `Trace`(`all`/`get`/`ctx`), `NodeHandler` |
 | 테스트 | `Expectation`, `verdict_above/at_most/between`, `no_result`, `TestCase` |
 | 입출력 spec | `InSpec`, `OutSpec`, `CtxRef`, `arg`, `opt_arg`, `specs_get`, `specs_set` |

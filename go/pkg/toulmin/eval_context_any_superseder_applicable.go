@@ -4,7 +4,7 @@ package toulmin
 
 // anySupersederApplicable force-evaluates every superseder (ec.calc is idempotent via ec.ran
 // caching) so its effective applicability is known, and reports whether at least one has
-// a_eff > 0. a_eff = (v+1)/2 · Π_except (1 − F·(v_j+1)/2): exceptions that gate the
+// a_eff > 0. a_eff includes support and exception gates: exceptions that gate the
 // superseder count, rebuttals (Counter) do not, and a Strict superseder keeps a_eff = a.
 // A non-Active superseder never reaches combine, so its a_eff stays 0. Every superseder is
 // calc'd unconditionally — the loop never short-circuits — so an unreached superseder is

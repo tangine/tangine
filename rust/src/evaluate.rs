@@ -34,8 +34,8 @@ pub(crate) struct Outcome {
 struct Engine<'a> {
     s: &'a Snapshot,
     ctx: &'a dyn Context,
-    /// edges[to] = (공격자, force) 목록, 간선 선언 순서
-    edges: Vec<Vec<(usize, f64)>>,
+    /// edges[to] = 지지·공격 목록, 간선 선언 순서
+    edges: Vec<Vec<Edge>>,
     attacker: Vec<bool>,
     cycles: Vec<Option<Rc<[usize]>>>,
     alpha: f64,
@@ -150,7 +150,7 @@ fn prepare<'a>(
     let mut edges = vec![Vec::new(); n];
     let mut attacker = vec![false; n];
     for d in &s.defeats {
-        edges[d.to].push((d.from, d.force));
+        edges[d.to].push(*d);
         attacker[d.from] = true;
     }
 
@@ -266,10 +266,10 @@ impl Engine<'_> {
             return self.solve_cycle(id, ids.clone(), trace);
         }
         self.bind(id, trace);
-        if !self.active[id] {
+        if !self.can_combine(id) {
             return -1.0;
         }
-        let v = self.combine(id, trace);
+        let (v, _) = self.equilibrium(id, trace);
         self.verdict_cache[id] = Some(v);
         v
     }
@@ -316,19 +316,21 @@ impl Engine<'_> {
             if self.err.is_some() {
                 return -1.0;
             }
-            self.verdict_cache[v] = Some(-1.0);
+            self.verdict_cache[v] = self.rule_verdict[v];
         }
         let mut next = vec![-1.0; ids.len()];
         for _ in 0..4096 {
             let mut delta = 0.0_f64;
             for (&v, value) in ids.iter().zip(&mut next) {
-                if self.active[v] {
-                    *value = self.combine(v, trace);
+                if self.can_combine(v) {
+                    let (target, rate) = self.equilibrium(v, trace);
+                    let prev = self.verdict_cache[v].unwrap();
+                    delta = delta.max((target - prev).abs());
+                    *value = prev + (-(-rate).exp_m1()) * (target - prev);
                     if self.err.is_some() {
                         return -1.0;
                     }
                 }
-                delta = delta.max((*value - self.verdict_cache[v].unwrap()).abs());
             }
             for (&v, &value) in ids.iter().zip(&next) {
                 self.verdict_cache[v] = Some(value);
@@ -347,30 +349,42 @@ impl Engine<'_> {
         -1.0
     }
 
-    fn combine(&mut self, id: usize, trace: Option<bool>) -> f64 {
-        let a = (self.rule_verdict[id].unwrap_or(-1.0) + 1.0) / 2.0;
-        let mut total = 0.0;
-        let mut gate = 1.0;
+    fn can_combine(&self, id: usize) -> bool {
+        self.active[id]
+            || (self.s.strengths[id] != Strength::Strict
+                && self.edges[id].iter().any(|e| e.support && e.force > 0.0))
+    }
+
+    fn equilibrium(&mut self, id: usize, trace: Option<bool>) -> (f64, f64) {
+        let base = self.rule_verdict[id].unwrap_or(-1.0);
+        let (mut support, mut attack, mut gate) = (0.0, 0.0, 1.0);
         if self.s.strengths[id] != Strength::Strict {
-            // strict는 공격을 모두 무시
             for k in 0..self.edges[id].len() {
-                let (aid, f) = self.edges[id][k];
-                let h = (self.calc(aid, trace) + 1.0) / 2.0;
-                if self.is_except_attacker(aid) {
-                    gate *= 1.0 - f * h;
+                let e = self.edges[id][k];
+                let score = self.calc(e.from, trace).max(0.0);
+                if !e.support && self.is_except_attacker(e.from) {
+                    gate *= 1.0 - e.force * score;
+                    continue;
+                }
+                let signal = e.force * score.powf(self.exponent);
+                if e.support {
+                    support += signal;
                 } else {
-                    total += f * if self.exponent == 1.0 {
-                        h
-                    } else {
-                        h.powf(self.exponent)
-                    };
+                    attack += signal;
                 }
             }
         }
-        let a_eff = a * gate;
-        self.applicability[id] = Some(a_eff);
-        let q = self.s.quals[id];
-        2.0 * (q * a_eff / (1.0 + total / self.alpha)) - 1.0
+        self.active[id] = base > -1.0 || support > 0.0;
+        let positive = self.alpha + support;
+        self.applicability[id] =
+            Some(((self.alpha / positive) * ((1.0 + base) / 2.0) + support / positive) * gate);
+        let rate = positive + attack;
+        let mut v = (self.alpha / rate) * base + (support - attack) / rate;
+        let q = self.s.quals[id] * gate;
+        if q != 1.0 {
+            v = q * (1.0 + v) - 1.0;
+        }
+        (v.clamp(-1.0, 1.0), rate)
     }
 
     /// 보고 전용: 배제자 중 하나라도 a_eff > 0이면 target을 배제한다.
@@ -443,12 +457,9 @@ impl Engine<'_> {
                     .iter()
                     .map(|(id, t)| TraceEntry {
                         name: short_name(&t.name),
+                        activated: self.active[*id],
                         excluded: excluded[*id],
-                        verdict: if self.cycles.is_empty() {
-                            t.verdict
-                        } else {
-                            self.verdict_cache[*id].unwrap_or_default()
-                        },
+                        verdict: self.verdict_cache[*id].unwrap_or(t.rule_verdict),
                         ..t.clone()
                     })
                     .collect();

@@ -12,6 +12,9 @@ func (ec *evalContext) tracedExclusions(ctx Context) []TraceEntry {
 	for i := range ec.trace {
 		if v, ok := ec.verdictCache[ec.trace[i].Name]; ok {
 			ec.trace[i].Verdict = v
+			if ec.hasSupport[ec.trace[i].Name] {
+				ec.trace[i].Activated = ec.active[ec.trace[i].Name]
+			}
 		}
 		if excluded[ec.trace[i].Name] {
 			ec.trace[i].Excluded = true

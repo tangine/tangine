@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestEvalContextSettle — settle computes 2·q·aEff/(1+sum) − 1, records applicability, and caches the verdict
+//ff:what TestEvalContextSettle — settle applies the qualifier and gate, records applicability, and caches the verdict
 package toulmin
 
 import (
@@ -14,7 +14,7 @@ func TestEvalContextSettle(t *testing.T) {
 		verdictCache:  map[string]float64{},
 	}
 	// raw = 0.5·0.5/(1+1) = 0.125 → v = -0.75
-	v := ec.settle("a", 0.5, 1.0)
+	v := ec.settle("a", 0.5, -0.5, 1.0)
 	if math.Abs(v-(-0.75)) > 1e-12 {
 		t.Fatalf("expected -0.75, got %v", v)
 	}

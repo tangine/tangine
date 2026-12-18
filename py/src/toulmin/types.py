@@ -69,7 +69,7 @@ class EvalResult:
     name: str = ""
     verdict: float = 0.0
     evidence: Any = None
-    # 유효 적용도 a_eff ∈ [0, 1] = (v+1)/2 · Π_except (1 − F·(v_j+1)/2)
+    # 유효 적용도 = (alpha · (1+base)/2 + support) / (alpha+support) · gate
     applicability: float = 0.0
     trace: list[TraceEntry] = field(default_factory=list)
 

@@ -19,7 +19,7 @@ func (ec *evalContext) solveCycle(c *rebuttalComponent, id string, ctx Context, 
 			ec.err = err
 			return -1
 		}
-		prev[v] = -1
+		prev[v] = ec.ruleVerdict[v]
 	}
 	external := map[string]float64{}
 	bindExternal := func(v string) {
@@ -30,7 +30,7 @@ func (ec *evalContext) solveCycle(c *rebuttalComponent, id string, ctx Context, 
 		}
 	}
 	for _, v := range c.ids {
-		if ec.active[v] && ec.strMap[v] != Strict {
+		if (ec.active[v] || ec.hasSupport[v]) && ec.strMap[v] != Strict {
 			bindExternal(v)
 		}
 		if ec.err != nil {
@@ -44,11 +44,15 @@ func (ec *evalContext) solveCycle(c *rebuttalComponent, id string, ctx Context, 
 		return external[a]
 	}
 	update := func(v string) float64 {
-		if !ec.active[v] {
+		if !ec.active[v] && (!ec.hasSupport[v] || ec.strMap[v] == Strict) {
 			ec.verdictCache[v] = -1
 			return -1
 		}
-		return ec.combine(v, read)
+		target, rate := ec.equilibrium(v, read)
+		// One synchronous tick with dt/tau=1. Test the equilibrium residual,
+		// since small rates alone can produce arbitrarily small steps.
+		ec.verdictCache[v] = prev[v] + (-math.Expm1(-rate))*(target-prev[v])
+		return target
 	}
 	for round := 0; round < maxRounds; round++ {
 		delta := 0.0

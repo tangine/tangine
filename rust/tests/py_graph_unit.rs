@@ -323,17 +323,15 @@ fn compat_graph<V: IntoVerdict + Copy + 'static>(t: V, f: V) -> Graph {
 
 // test_graph.py test_bool_compat_equals_legacy_formula
 #[test]
-fn test_bool_compat_equals_legacy_formula() {
-    let vc4 = 2.0 * 0.9 - 1.0;
-    let vc1 = 2.0 * (0.7 / (1.0 + (vc4 + 1.0) / 2.0)) - 1.0;
-    let vc3 = 2.0 * 0.3 - 1.0;
-    let legacy = 2.0 * (0.8 / (1.0 + ((vc1 + 1.0) / 2.0 + 0.0 + (vc3 + 1.0) / 2.0))) - 1.0;
+fn test_bool_compat_positive_signals() {
+    // Both qualified counters are nonpositive after the nested attack.
+    let expected = 2.0 * 0.8 - 1.0;
     for trace in [false, true] {
         let o = opt(trace);
         let rb = recorded(&compat_graph(true, false), &ctx(), Some(&o));
         let rf = recorded(&compat_graph(1.0, -1.0), &ctx(), Some(&o));
-        assert_eq!(rb.verdict, legacy, "trace={trace}");
-        assert_eq!(rf.verdict, legacy, "trace={trace}");
+        assert_eq!(rb.verdict, expected, "trace={trace}");
+        assert_eq!(rf.verdict, expected, "trace={trace}");
         assert_eq!(rb.applicability, 1.0, "trace={trace}");
     }
 }
@@ -492,7 +490,7 @@ fn test_except_gate() {
     let cases = [
         (1.0, false, -0.5, 1.0),
         (1.0, true, -1.0, 0.0),
-        (0.5, true, 2.0 * 0.25f64.powi(3) - 1.0, 0.25f64.powi(3)),
+        (0.5, true, 2.0 * 0.5f64.powi(3) - 1.0, 0.5f64.powi(3)),
         (-1.0, true, 1.0, 1.0),
     ];
     for (v, as_except, verdict, applic) in cases {
@@ -521,8 +519,8 @@ fn test_except_gate_and_counter_combine() {
     g.counter(k!(1.0)).unwrap().attacks(&w).unwrap();
     g.except(k!(0.0)).unwrap().attacks(&w).unwrap();
     let res = recorded(&g, &ctx(), None);
-    assert_eq!(res.applicability, 0.5);
-    assert_eq!(res.verdict, -0.5);
+    assert_eq!(res.applicability, 1.0);
+    assert_eq!(res.verdict, 0.0);
 }
 
 // ---------------------------------------------------------------- force
@@ -658,11 +656,7 @@ fn test_shared_attacker_is_cached() {
         d.attacks(&r2).unwrap();
         let res = recorded(&g, &ctx(), Some(&opt(trace)));
         assert_eq!(*calls.borrow(), 1, "trace={trace}");
-        assert!(
-            isclose(res.verdict, 2.0 * 3.0 / 7.0 - 1.0),
-            "{}",
-            res.verdict
-        );
+        assert!(isclose(res.verdict, -1.0 / 3.0), "{}", res.verdict);
         if trace {
             assert_eq!(res.trace.len(), 4);
         }

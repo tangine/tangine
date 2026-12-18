@@ -47,6 +47,7 @@ typedef struct toulmin_rule_meta {
    (from_idx, to_idx)로 저장한다. with의 ID 변경 시 재바인딩이 불필요하다. */
 typedef struct toulmin_defeat_edge {
     size_t from_idx, to_idx;
+    bool support;
     double force;             /* 공격 강도 F ∈ [0,1], toulmin_rule_attacks는 1 */
 } toulmin_defeat_edge;
 
@@ -86,7 +87,8 @@ typedef struct toulmin_eval_state {
     toulmin_context *ctx;
     /* 간선(인덱스 기반): attackers[i] = i를 공격하는 노드 인덱스 배열 */
     size_t    **attackers;
-    double    **forces;         /* forces[i][k] = attackers[i][k] 간선의 강도 F */
+    const toulmin_defeat_edge ***incoming;
+    bool       *has_support;
     size_t     *n_attackers;
     bool       *is_attacker;    /* attacker set: 누군가를 공격하는 노드 */
     double alpha, exponent;

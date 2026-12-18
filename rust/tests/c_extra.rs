@@ -124,7 +124,7 @@ fn verdict_range_attacker() {
 }
 
 // c/tests/test_verdict.c test_except_gate: bool 예외 w ← c ← d(Except).
-// 강도 0.5면 c 적용도 0.5 → c verdict 0 → w = 1/3. 강도 1이면 w = 1.
+// 강도 0.5면 c 적용도 0.5 → c verdict 0 → w = 1. 강도 1이면 w = 1.
 #[test]
 fn except_gate_bool_except_force() {
     for full in [false, true] {
@@ -146,13 +146,13 @@ fn except_gate_bool_except_force() {
         }
         let r = recorded(&g, &new_ctx(), None);
 
-        near(r.verdict, if full { 1.0 } else { 1.0 / 3.0 }, 1e-12);
+        near(r.verdict, 1.0, 1e-12);
         assert_eq!(r.applicability, 1.0); // w 자신은 예외에 맞지 않음
     }
 }
 
 // c/tests/test_verdict.c test_attack_force: attacks == attacks_with_force(…, 1.0)
-// (비트 단위). w(v 1) ← c(v 0.5, counter), d(v 1, q 0.3, except) → verdict -0.2.
+// (비트 단위). w(v 1) ← c(v 0.5, counter), d(v 1, q 0.3, except) → verdict 1/3.
 #[test]
 fn attack_force_default_equals_explicit() {
     let mut got = [0.0; 2];
@@ -180,8 +180,7 @@ fn attack_force_default_equals_explicit() {
         *slot = r.verdict;
     }
     assert_eq!(got[0].to_bits(), got[1].to_bits());
-    // d: q 0.3 → v_d = -0.4 → x = 0.3; c: x = 0.75. a_eff 0.7, raw 0.7/1.75 = 0.4 → -0.2
-    near(got[0], -0.2, 1e-12);
+    near(got[0], 1.0 / 3.0, 1e-12);
 }
 
 // c/tests/test_verdict.c test_attack_force: NaN·-0.1·1.1 force는 InvalidArg.
@@ -250,7 +249,7 @@ fn trace_rule_verdict_evaluate() {
     assert!(t[0].activated);
     assert_eq!(t[1].rule_verdict, 0.0);
     assert!(t[1].activated);
-    near(r.verdict, 0.0, 1e-12);
+    near(r.verdict, 0.5, 1e-12);
 }
 
 // c/tests/test_verdict.c test_trace_rule_verdict: Run trace는 전 노드 rule_verdict,
@@ -589,13 +588,13 @@ fn expectations_on_graph_results() {
     assert!(verdict_between(0.9, 1.1)(&res_v1).is_ok());
     assert!(no_result()(&res_v1).is_err());
 
-    // 보상 사슬 w ← r ← d(반 강도 Except): r verdict 0 → w = 1/3
+    // 보상 사슬 w ← r ← d(강도 0.25 Except): r verdict 0.5 → w = 1/3
     let g13 = Graph::new("v13");
     let w = g13.rule(ew_fn).unwrap();
     let r = g13.counter(er_fn).unwrap();
     let d = g13.except(ed_fn).unwrap();
     r.attacks(&w).unwrap();
-    d.attacks_with_force(&r, 0.5).unwrap();
+    d.attacks_with_force(&r, 0.25).unwrap();
     let res_v13 = g13.run(&ctx, None).unwrap().results;
     assert!(verdict_between(0.0, 0.5)(&res_v13).is_ok());
     assert!(verdict_above(0.5)(&res_v13).is_err());

@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=iteration dimension=1
-//ff:what TestGraphEvaluateBoolCompat — bool rules give exactly the same verdicts as ±1 float64 rules and the legacy formula
+//ff:what TestGraphEvaluateBoolCompat — bool rules give exactly the same verdicts as ±1 float64 rules and rectification
 package toulmin
 
 import "testing"
@@ -35,11 +35,9 @@ func TestGraphEvaluateBoolCompat(t *testing.T) {
 		c4.Attacks(c1)
 		return g
 	}
-	// legacy formula: raw = q/(1+Σ(v_j+1)/2), v = 2raw−1
-	vc4 := 2*0.9 - 1
-	vc1 := 2*(0.7/(1.0+(vc4+1.0)/2.0)) - 1
-	vc3 := 2*0.3 - 1
-	legacy := 2*(0.8/(1.0+((vc1+1.0)/2.0+0.0+(vc3+1.0)/2.0))) - 1
+	// c4 makes c1 negative. All three incoming signals are silent.
+	q := .8
+	expected := 2*q - 1
 	for _, opt := range []EvalOption{{}, {Trace: true}} {
 		_, rb, err := build(true).evaluateRows(NewContext(), opt)
 		if err != nil {
@@ -49,8 +47,8 @@ func TestGraphEvaluateBoolCompat(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if rb[0].Verdict != legacy || rf[0].Verdict != legacy {
-			t.Errorf("trace=%v: bool %v / float %v must equal legacy %v exactly", opt.Trace, rb[0].Verdict, rf[0].Verdict, legacy)
+		if rb[0].Verdict != expected || rf[0].Verdict != expected {
+			t.Errorf("trace=%v: bool %v / float %v must equal expected %v exactly", opt.Trace, rb[0].Verdict, rf[0].Verdict, expected)
 		}
 	}
 }

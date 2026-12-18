@@ -6,7 +6,7 @@ package toulmin
 // If defeatEdges is nil, edges are derived from RuleMeta.Defeats (every such edge has force 1).
 // Each explicit defeat edge's force is stored parallel to edges in forces.
 // supersedes populates supersedeBy (target → superseders) for the post-hoc
-// exclusion pass; supersede edges never enter the h-Categoriser traversal.
+// exclusion pass; supersede edges never enter the shunting traversal.
 // Recursive permits rebuttal cycles only. Supersedes must remain acyclic.
 func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []defeatEdge, roleMap map[string]string, method ...EvalMethod) (*evalContext, error) {
 	ec := &evalContext{
@@ -20,13 +20,14 @@ func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []def
 		active:        make(map[string]bool),
 		ruleVerdict:   make(map[string]float64),
 		applicability: make(map[string]float64),
-		forces:        make(map[string][]float64),
-		evidence:      make(map[string]any),
-		verdictCache:  make(map[string]float64),
-		roleMap:       roleMap,
-		supersedeBy:   make(map[string][]string),
-		levelMap:      make(map[string]Level),
-		levelSetMap:   make(map[string]bool),
+		supports:      make(map[string][]bool), hasSupport: make(map[string]bool),
+		forces:       make(map[string][]float64),
+		evidence:     make(map[string]any),
+		verdictCache: make(map[string]float64),
+		roleMap:      roleMap,
+		supersedeBy:  make(map[string][]string),
+		levelMap:     make(map[string]Level),
+		levelSetMap:  make(map[string]bool),
 	}
 	for _, r := range rules {
 		ec.fnMap[r.Name] = r.Fn
@@ -46,6 +47,10 @@ func newEvalContext(rules []RuleMeta, defeatEdges []defeatEdge, supersedes []def
 	if defeatEdges != nil {
 		for _, d := range defeatEdges {
 			ec.edges[d.to] = append(ec.edges[d.to], d.from)
+			ec.supports[d.to] = append(ec.supports[d.to], d.support)
+			if d.support && d.force > 0 {
+				ec.hasSupport[d.to] = true
+			}
 			ec.forces[d.to] = append(ec.forces[d.to], d.force)
 		}
 	} else {

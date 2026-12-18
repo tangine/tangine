@@ -40,7 +40,8 @@ func TestRecursiveNetwork(t *testing.T) {
 		if extra {
 			k = 1
 		}
-		for _, delta := range []float64{x*(1+z+k*.5*y) - .9, y*(1+x+k*.25*z) - .7, z*(1+y) - .8, w*(1+x+w) - 1, (v+1)/2*(1+w) - 1} {
+		signal := func(h float64) float64 { return max(0, 2*h-1) }
+		for _, delta := range []float64{x*(1+signal(z)+k*.5*signal(y)) - .9, y*(1+signal(x)+k*.25*signal(z)) - .7, z*(1+signal(y)) - .8, w*(1+signal(x)+signal(w)) - 1, (v+1)/2*(1+signal(w)) - 1} {
 			if math.Abs(delta) > 1e-11 {
 				t.Fatalf("fixed point residual %v", delta)
 			}

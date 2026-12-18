@@ -187,7 +187,7 @@ fn go_weighted_cycle_parity() {
     let (v, _, trace) = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
     let run = g.run(&ctx(), Some(&opt)).unwrap();
     assert_eq!(run.results[0].verdict, v);
-    for want in [0.6568494870400758, 0.0603911498607137] {
+    for want in [1.0, -0.1 / 2.2] {
         assert!(trace.iter().any(|t| (t.verdict - want).abs() < 1e-11));
     }
     assert!(g.evaluate(&ctx(), None).is_err());
@@ -205,14 +205,14 @@ fn terminal_and_nested_rebuttals() {
     a.attacks(&b).unwrap();
     b.attacks(&a).unwrap();
     assert!(g.evaluate(&ctx(), Some(&recursive())).is_err());
-    let want = 5f64.sqrt() - 2.;
+    let want = 2f64.sqrt() - 1.;
     let c = g
         .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
     a.attacks_with_force(&c, 0.5).unwrap();
     let nested = g.evaluate(&ctx(), Some(&recursive())).unwrap();
 
-    assert!((nested.0 - (2. / (1. + 0.25 * (want + 1.)) - 1.)).abs() < 1e-11);
+    assert!((nested.0 - (2. / (1. + 0.5 * want) - 1.)).abs() < 1e-11);
 }
 
 #[test]
@@ -231,13 +231,13 @@ fn recursive_guardrails() {
         n: 2.,
         ..recursive()
     };
-    let h = (g.evaluate(&ctx(), Some(&opt)).unwrap().0 + 1.) / 2.;
-    assert!((h - 1. / (1. + h * h / 2.)).abs() < 1e-11);
+    let x = g.evaluate(&ctx(), Some(&opt)).unwrap().0;
+    assert!((x - (2. - x * x) / (2. + x * x)).abs() < 1e-11);
     let err = g
         .run(
             &ctx(),
             Some(&EvalOption {
-                n: 5.,
+                n: 100.,
                 ..recursive()
             }),
         )
@@ -261,7 +261,7 @@ fn dag_normalization_and_validation() {
     let a = g
         .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((true, None)))
         .unwrap();
-    g.counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0., None)))
+    g.counter(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.5, None)))
         .unwrap()
         .attacks_with_force(&a, 0.5)
         .unwrap();
@@ -276,7 +276,7 @@ fn dag_normalization_and_validation() {
             method,
             ..Default::default()
         };
-        assert_eq!(g.evaluate(&ctx(), Some(&opt)).unwrap().0, 1.5 / 1.0625 - 1.);
+        assert!((g.evaluate(&ctx(), Some(&opt)).unwrap().0 - (1.5 / 1.0625 - 1.)).abs() < 1e-12);
     }
     for v in [-1., f64::INFINITY, f64::NAN] {
         for opt in [
@@ -295,4 +295,112 @@ fn dag_normalization_and_validation() {
             );
         }
     }
+}
+
+#[test]
+fn supports_shunting_parity() {
+    for (base, s, a, alpha, n, want) in [
+        (-1., 1., 0., 1., 1., 0.),
+        (-0.5, 1., 0., 1., 1., 0.25),
+        (0., 1., 1., 1., 1., 0.),
+        (0.5, 0., -0.1, 1., 1., 0.5),
+        (0.5, -0.3, 0., 1., 0.5, 0.5),
+        (0., 0.5, 1., 2., 2., -0.75 / 3.25),
+        (0., 1., 0., f64::from_bits(1), 1., 1.),
+    ] {
+        let g = Graph::new("support");
+        let r = g
+            .rule(move |_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((base, None)))
+            .unwrap();
+        g.rule(move |_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((s, None)))
+            .unwrap()
+            .supports(&r)
+            .unwrap();
+        g.counter(move |_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((a, None)))
+            .unwrap()
+            .attacks(&r)
+            .unwrap();
+        for method in [EvalMethod::Matrix, EvalMethod::Recursive] {
+            let opt = EvalOption {
+                method,
+                alpha,
+                n,
+                ..Default::default()
+            };
+            let (v, _, trace) = g.evaluate_trace(ctx().as_ref(), Some(&opt)).unwrap();
+            assert!((v - want).abs() < 1e-12);
+            assert_eq!(trace.len(), 3);
+            assert!(trace[0].activated);
+            assert_eq!(trace[0].verdict, v);
+            assert_eq!(g.run(&ctx(), Some(&opt)).unwrap().results[0].verdict, v);
+        }
+    }
+}
+
+#[test]
+fn supports_feedback() {
+    for mixed in [false, true] {
+        let g = Graph::new("feedback");
+        let a = g
+            .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.5, None)))
+            .unwrap();
+        let b = g
+            .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0.4, None)))
+            .unwrap();
+        let c = g
+            .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0., None)))
+            .unwrap();
+        a.supports_with_force(&b, 0.5).unwrap();
+        b.supports(&c).unwrap();
+        let sign = if mixed {
+            b.attacks_with_force(&a, 0.25).unwrap();
+            -1.
+        } else {
+            b.supports_with_force(&a, 0.25).unwrap();
+            1.
+        };
+        assert!(g.evaluate(&ctx(), None).is_err());
+        let run = g.run(&ctx(), Some(&recursive())).unwrap();
+        let x = run.trace.all()[0].verdict;
+        let y = run.trace.all()[1].verdict;
+        assert!((x * (1. + 0.25 * y) - (0.5 + sign * 0.25 * y)).abs() < 1e-11);
+        assert!((y * (1. + 0.5 * x) - (0.4 + 0.5 * x)).abs() < 1e-11);
+        assert!((run.results[0].verdict - y / (1. + y)).abs() < 1e-11);
+    }
+}
+
+#[test]
+fn supports_validation_and_silence() {
+    let g = Graph::new("silent");
+    let a = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((0., None)))
+        .unwrap();
+    let b = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((-1., None)))
+        .unwrap();
+    for f in [-1., 2., f64::NAN] {
+        assert!(a.supports_with_force(&b, f).is_err());
+    }
+    a.supports(&b).unwrap();
+    assert!(g.run(&ctx(), None).unwrap().results.is_empty());
+    a.supports(&b).unwrap();
+    assert_eq!(
+        g.evaluate(&ctx(), None).unwrap_err().kind(),
+        ErrorKind::Duplicate
+    );
+}
+
+#[test]
+fn zero_force_support_keeps_inactive_claim_lazy() {
+    let g = Graph::new("zero");
+    let source = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((1., None)))
+        .unwrap();
+    let target = g
+        .rule(|_: &dyn Context, _: &[Rc<dyn Spec>]| Ok((-1., None)))
+        .unwrap();
+    source.supports_with_force(&target, 0.).unwrap();
+    let (v, _, trace) = g.evaluate_trace(ctx().as_ref(), None).unwrap();
+    assert_eq!(v, -1.);
+    assert_eq!(trace.len(), 1);
 }

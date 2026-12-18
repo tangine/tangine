@@ -22,11 +22,11 @@ func TestRecursiveIsolation(t *testing.T) {
 			t.Errorf("%v %v", r, err)
 			return
 		}
-		h := (r[0].Verdict + 1) / 2
-		if math.Abs(h-1/(1+h/alpha)) > 1e-11 {
+		h := r[0].Verdict
+		if math.Abs(h-(alpha-h)/(alpha+h)) > 1e-11 {
 			t.Errorf("alpha %g h %g", alpha, h)
 		}
-		if opt.Trace && r[0].Trace[0].Verdict != r[0].Verdict {
+		if opt.Trace && math.Abs(r[0].Trace[0].Verdict-r[0].Verdict) > 1e-11 {
 			t.Error("missing fixed point in trace")
 		}
 	}

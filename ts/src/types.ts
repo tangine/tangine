@@ -39,9 +39,9 @@ export enum EvalMethod {
 
 export interface EvalOption {
   method?: EvalMethod;
-  /** Rebuttal denominator scale. Zero or omitted selects 1. */
+  /** Base verdict weight. Zero or omitted selects 1. */
   alpha?: number;
-  /** Power applied to each normalized rebuttal score. Zero or omitted selects 1. */
+  /** Power applied to each positive support or rebuttal score. Zero or omitted selects 1. */
   n?: number;
   trace?: boolean;
   duration?: boolean;
@@ -52,8 +52,7 @@ export interface EvalResult {
   verdict: number;
   evidence?: unknown;
   /**
-   * Effective applicability a_eff in [0, 1]: (v+1)/2 of the warrant's own rule
-   * verdict, multiplied by every Except gate (1 − F·(v_j+1)/2).
+   * Applicability = (alpha · (1+base)/2 + support) / (alpha+support) · gate.
    */
   applicability: number;
   trace?: TraceEntry[];

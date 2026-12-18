@@ -38,13 +38,17 @@ export class Rule {
   }
 
   /**
-   * Declares a defeat edge: this rule attacks target.
-   * The optional force F in [0, 1] (default 1) scales the attack: a rebuttal
-   * (counter or rule attacker) adds F·(v+1)/2 to the target's denominator, and an
-   * exception (except) multiplies the target's applicability by 1 − F·(v+1)/2.
-   * Evaluation throws if more than one force is given, or force is NaN or outside [0, 1].
+   * Contribute positive verdicts to the target's attack or exception gate.
    */
   attacks(target: Rule, ...force: number[]): void {
+    this.connect(target, false, force);
+  }
+
+  supports(target: Rule, ...force: number[]): void {
+    this.connect(target, true, force);
+  }
+
+  private connect(target: Rule, support: boolean, force: number[]): void {
     if (target?.graph !== this.graph) {
       wiringErrors.set(this.graph, new Error("attack target must belong to same graph"));
       return;
@@ -53,15 +57,15 @@ export class Rule {
     try { f = attackForce(force); }
     catch (err) { wiringErrors.set(this.graph, err as Error); return; }
     const source = this;
-    this.graph.defeats.push({ get from() { return source.id; }, get to() { return target.id; }, force: f });
+    this.graph.defeats.push({ get from() { return source.id; }, get to() { return target.id; }, force: f, support });
   }
 
   /**
    * Declares a supersede edge: while this rule's effective applicability
-   * a_eff > 0 — its own (v+1)/2 after every except gate; counter rebuttals do
+   * a_eff > 0 — its supported applicability after every except gate; counter rebuttals do
    * not count, strict rules keep a_eff = (v+1)/2 — target is crisply excluded
    * from the tally (TraceEntry.excluded). An exception that fully gates this
-   * rule lifts the exclusion. The edge never enters the h-Categoriser traversal.
+   * rule lifts the exclusion. The edge never enters the shunting traversal.
    */
   supersedes(target: Rule): void {
     if (target?.graph !== this.graph) {

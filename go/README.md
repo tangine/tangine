@@ -46,7 +46,7 @@ verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})       
 verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // with duration (trace auto-enabled)
 ```
 
-### Rebuttal cycles and normalization
+### Support, attack and shunting dynamics
 
 The default Matrix method requires a DAG. Select Recursive in Evaluate or Run to allow mutual rebuttals and self-attacks. Trace collects rule entries. Duration also enables Trace.
 
@@ -56,13 +56,19 @@ verdict, evidence, err := g.Evaluate(ctx, opt)
 ```
 
 ```text
-h = (verdict + 1) / 2
-h_i = q_i * a_eff_i / (1 + sum_j(F_ji * h_j^N) / Alpha)
+signal(j) = max(0, V_j)
+S = Σ Supports F · signal(j)^N
+A = Σ Attacks F · signal(j)^N   (except gates excluded)
+G = Π Except (1 − F · signal(j))
+R = Alpha + S + A
+V* = (Alpha · V0 + S − A) / R
+V = q · G · (1 + V*) − 1
+V_next = V + (V_prev − V) · exp(−R)
 ```
 
-Both methods take per-evaluation Alpha and N. Each defaults to 1 when omitted or zero. Negative or nonfinite values fail validation. Increasing Alpha weakens rebuttals. N applies only to normalized rebuttal scores. Exception gates and Strict semantics are unchanged. Use keyed EvalOption literals when upgrading.
+Use `source.Supports(target, force)` for support and `source.Attacks(target, force)` for opposition. Force defaults to 1 in [0,1]. Attacks from exceptions only affect G. Strict ignores incoming edges. V0 is the rule verdict and q is its qualifier.
 
-Only cyclic strongly connected components iterate. Internal attack scores start at zero and update synchronously. Iteration reuses evidence without repeatedly invoking rules or handlers. In Go, every node must reach the unique claim outside all cycles. A terminal cycle fails validation before rule execution.
+Alpha and N default to 1 when omitted or zero. Negative and nonfinite values are invalid. A DAG uses V directly. Cyclic components start at V0 and update synchronously using V_next with unit time step relative to the time constant. Every node must reach the unique claim outside the cycles.
 
 Use `Attacks` for mutual rebuttals. B and C run once each. Only their numeric scores iterate. A supplies the final verdict and evidence. Each component has a limit of 4,096 rounds. Nonconvergence returns an error and leaves the previous judgment intact.
 
@@ -77,7 +83,7 @@ b.Attacks(c)
 verdict, evidence, trace, err := g.EvaluateTrace(ctx, toulmin.EvalOption{Method: toulmin.Recursive})
 ```
 
-The solver stops when the maximum absolute verdict change is at most 1e-12. Failure to converge within 4,096 rounds returns an error. N above 1 can cause oscillation. Defeat cycles involving exceptions, supersede cycles and execution cycles remain invalid. External exceptions may gate cyclic nodes.
+The solver stops when the maximum absolute equilibrium residual is at most 1e-12. Failure to converge within 4,096 rounds returns an error. N above 1 can cause oscillation. Defeat cycles involving exceptions, supersede cycles and execution cycles remain invalid. External exceptions may gate cyclic nodes.
 
 ## Spec
 

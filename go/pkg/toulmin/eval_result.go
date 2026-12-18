@@ -8,7 +8,7 @@ type EvalResult struct {
 	Verdict  float64 `json:"verdict"`
 	Evidence any     `json:"evidence,omitempty"`
 	// Applicability is the warrant's effective applicability a_eff in [0, 1]:
-	// (v+1)/2 of its own rule verdict, multiplied by every Except gate (1 − F·(v_j+1)/2).
+	// supported applicability multiplied by every exception gate.
 	Applicability float64      `json:"applicability"`
 	Trace         []TraceEntry `json:"trace"`
 }

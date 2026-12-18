@@ -42,6 +42,7 @@ pub(crate) struct Edge {
     pub from: usize,
     pub to: usize,
     pub force: f64,
+    pub support: bool,
 }
 
 pub(crate) struct GraphInner {

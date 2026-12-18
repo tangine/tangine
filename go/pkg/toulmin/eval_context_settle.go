@@ -1,13 +1,14 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what settle — turns applicability and rebuttal sum into a cached verdict
+//ff:what settle — apply exception gate and qualifier after shunting
 package toulmin
 
-// settle records applicability aEff for id, computes raw = q·aEff/(1+sum),
-// caches and returns the verdict 2·raw − 1.
-func (ec *evalContext) settle(id string, aEff, sum float64) float64 {
-	ec.applicability[id] = aEff
-	raw := ec.qualMap[id] * aEff / (1.0 + sum)
-	v := 2*raw - 1
+func (ec *evalContext) settle(id string, applicability, v, gate float64) float64 {
+	ec.applicability[id] = applicability
+	q := ec.qualMap[id] * gate
+	if q != 1 {
+		v = q*(1+v) - 1
+	}
+	v = max(-1., min(1., v))
 	ec.verdictCache[id] = v
 	return v
 }

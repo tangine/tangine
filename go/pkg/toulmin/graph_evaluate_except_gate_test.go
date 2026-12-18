@@ -33,7 +33,7 @@ func TestGraphEvaluateExceptGate(t *testing.T) {
 	}{
 		{"ThreeCounters", 1.0, false, -0.5, 1.0, "S = 3 → raw = 1/4 → -0.5 (unchanged)"},
 		{"ThreeFullExcepts", 1.0, true, -1.0, 0.0, "gate = 0³ → a_eff 0 → -1"},
-		{"ThreePartialExcepts", 0.5, true, 2*math.Pow(0.25, 3) - 1, math.Pow(0.25, 3), "gate = (1-0.75)³"},
+		{"ThreePartialExcepts", 0.5, true, 2*math.Pow(0.5, 3) - 1, math.Pow(0.5, 3), "gate = (1-0.5)³"},
 		{"InactiveExcept", -1.0, true, 1.0, 1.0, "inactive exception leaves the gate at 1"},
 	}
 	for _, c := range cases {

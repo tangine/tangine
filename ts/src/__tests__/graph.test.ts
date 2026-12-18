@@ -327,7 +327,7 @@ const defeater: RuleFunc = () => [true, null];
 const close = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(1e-12);
 
 describe("verdict rule functions — boolean compatibility", () => {
-  it("boolean rules give exactly the same verdicts as ±1 rules and the legacy formula", () => {
+  it("boolean rules give exactly the same verdicts as ±1 rules and the shunting formula", () => {
     const boolOf = (b: boolean): RuleFunc => () => [b, null];
     const numOf = (b: boolean): RuleFunc => () => [b ? 1 : -1, null];
     // w ← c1 (q 0.7), c2 (q 0.4, inactive), c3 (q 0.3); c1 ← c4 (q 0.9)
@@ -345,16 +345,12 @@ describe("verdict rule functions — boolean compatibility", () => {
       c4.attacks(c1);
       return g;
     };
-    // legacy formula: raw = q/(1+Σ(v_j+1)/2), v = 2raw−1
-    const vc4 = 2 * 0.9 - 1;
-    const vc1 = 2 * (0.7 / (1.0 + (vc4 + 1.0) / 2.0)) - 1;
-    const vc3 = 2 * 0.3 - 1;
-    const legacy = 2 * (0.8 / (1.0 + ((vc1 + 1.0) / 2.0 + 0.0 + (vc3 + 1.0) / 2.0))) - 1;
+    const expected = 2 * 0.8 - 1; // Both qualified attackers are silent.
     for (const trace of [false, true]) {
       const rb = build(true).evaluate(newContext(), { trace });
       const rn = build(false).evaluate(newContext(), { trace });
-      expect(rb[0]).toBe(legacy);
-      expect(rn[0]).toBe(legacy);
+      expect(rb[0]).toBe(expected);
+      expect(rn[0]).toBe(expected);
       expect(build(true).run(newContext()).results[0].applicability).toBe(1.0);
     }
   });
@@ -480,7 +476,7 @@ describe("except gate and applicability", () => {
   const cases = [
     { name: "three counters stay in the denominator", v: 1, except: false, verdict: -0.5, applic: 1 },
     { name: "three full excepts gate to 0", v: 1, except: true, verdict: -1, applic: 0 },
-    { name: "three partial excepts", v: 0.5, except: true, verdict: 2 * 0.25 ** 3 - 1, applic: 0.25 ** 3 },
+    { name: "three partial excepts", v: 0.5, except: true, verdict: 2 * 0.5 ** 3 - 1, applic: 0.5 ** 3 },
     { name: "inactive excepts leave the gate at 1", v: -1, except: true, verdict: 1, applic: 1 },
   ];
   for (const c of cases) {
@@ -551,13 +547,13 @@ describe("attack force", () => {
     });
   }
 
-  it("half-force except leaves a partial defeat (counter verdict 0 → warrant 1/3)", () => {
+  it("half-force except leaves a partial defeat (counter verdict 0 → warrant 1)", () => {
     const g = new Graph("half-except");
     const w = g.rule(warrant);
     const r = g.counter(rebuttal);
     r.attacks(w);
     g.except(defeater).attacks(r, 0.5);
-    close(g.evaluate(newContext())[0], 1 / 3);
+    close(g.evaluate(newContext())[0], 1);
   });
 });
 
@@ -576,8 +572,7 @@ describe("evaluation paths — caching, errors, missing nodes", () => {
       d.attacks(r2);
       const res = g.evaluateTrace(newContext(), { trace });
       expect(calls).toBe(1);
-      // d: verdict 0 → each rᵢ: S = 0.5 → 1/3 → w: S = 2·(2/3) → raw 3/7
-      close(res[0], 2 * (3 / 7) - 1);
+      close(res[0], -1 / 3);
       if (trace) expect(res[2]).toHaveLength(4);
     }
   });

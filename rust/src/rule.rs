@@ -33,11 +33,23 @@ impl Rule {
         self.attacks_with_force(target, 1.0)
     }
 
-    /// 이 규칙이 target을 force F ∈ [0, 1]로 공격한다. 반박(counter·rule 공격자)은
-    /// target의 분모에 F·(v+1)/2를 더하고, 예외(except)는 target의 적용도에
-    /// 1 − F·(v+1)/2를 곱한다. NaN·범위 밖이면 오류이고 간선은 추가되지 않는다.
+    /// force는 [0, 1] 범위이며 예외 공격은 게이트로 작동한다.
     pub fn attacks_with_force(&self, target: &Rule, force: f64) -> Result<(), Error> {
-        self.same_graph(target, "attacks")?;
+        self.connect(target, force, false)
+    }
+
+    /// 이 규칙이 target을 force 1로 지지한다.
+    pub fn supports(&self, target: &Rule) -> Result<(), Error> {
+        self.supports_with_force(target, 1.0)
+    }
+
+    /// 양의 판정값에 force를 적용하여 target을 지지한다.
+    pub fn supports_with_force(&self, target: &Rule, force: f64) -> Result<(), Error> {
+        self.connect(target, force, true)
+    }
+
+    fn connect(&self, target: &Rule, force: f64, support: bool) -> Result<(), Error> {
+        self.same_graph(target, if support { "supports" } else { "attacks" })?;
         if force.is_nan() || !(0.0..=1.0).contains(&force) {
             return Err(Error::new(
                 ErrorKind::InvalidArg,
@@ -48,19 +60,21 @@ impl Rule {
             from: self.idx,
             to: target.idx,
             force,
+            support,
         });
         Ok(())
     }
 
     /// 이 규칙이 target을 크리스프하게 배제(supersede)한다. 이 규칙의 적용도
     /// a_eff > 0일 때만 배제한다(예외 게이트는 반영, 반박은 미반영, strict는 (v+1)/2).
-    /// 간선은 h-Categoriser 순회에 들어가지 않고 `TraceEntry::excluded`만 정한다.
+    /// 간선은 shunting 순회에 들어가지 않고 `TraceEntry::excluded`만 정한다.
     pub fn supersedes(&self, target: &Rule) -> Result<(), Error> {
         self.same_graph(target, "supersedes")?;
         self.graph.inner.borrow_mut().supersedes.push(Edge {
             from: self.idx,
             to: target.idx,
             force: 1.0,
+            support: false,
         });
         Ok(())
     }

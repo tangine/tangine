@@ -69,8 +69,8 @@ typedef toulmin_status (*toulmin_rule_func)(
 /* verdict 규칙 함수: 규칙이 얼마나 해당하는지 *out_verdict ∈ [-1, +1]로 낸다.
    +1 = 완전히 해당, 0 = 반쯤 해당, -1 = 해당 없음.
    주의: 해당 없음은 0이 아니라 -1이다. 0은 '반쯤 해당'이다(엔진은 이 실수를 검출하지 못한다).
-   NaN이나 범위 밖 값은 평가 오류(TOULMIN_ERR_RULE)다. v > -1이면 Active, v == -1이면 공격자를
-   평가하지 않는다(지연 평가). */
+   NaN이나 범위 밖 값은 평가 오류(TOULMIN_ERR_RULE)다. v == -1이고 지지 간선이 없으면 공격자를
+   평가하지 않는다. 양의 지지 강도는 비활성 규칙도 활성화한다. */
 typedef toulmin_status (*toulmin_verdict_func)(
     toulmin_context *ctx,
     toulmin_spec *const *specs, size_t n_specs,
@@ -120,8 +120,7 @@ typedef struct toulmin_eval_result {
     void           *evidence;
     toulmin_trace_entry *trace;   /* opt.trace=true일 때만, 아니면 NULL */
     size_t          n_trace;
-    double          applicability; /* 유효 적용도 a_eff ∈ [0,1]: (v+1)/2에 예외 게이트
-                                      Π(1 − F·(v_j+1)/2)를 곱한 값. 0.2.0에서 끝에 추가 */
+    double          applicability; /* 유효 적용도 a_eff ∈ [0,1]: G·(alpha·(1+v)/2 + S)/(alpha + S) */
 } toulmin_eval_result;
 
 typedef struct toulmin_results toulmin_results; /* opaque 컨테이너 */
@@ -152,10 +151,12 @@ toulmin_status   toulmin_rule_attacks(toulmin_rule *r, toulmin_rule *target);   
    NaN·범위 밖이면 TOULMIN_ERR_INVALID_ARG를 반환하고, 빌더 오류도 래치해 이후 evaluate/run이
    TOULMIN_ERR_BUILDER로 실패한다(Qualifier 관례, Go는 panic). 간선은 추가되지 않는다. */
 toulmin_status   toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *target, double force);
+toulmin_status   toulmin_rule_supports(toulmin_rule *r, toulmin_rule *target);
+toulmin_status   toulmin_rule_supports_with_force(toulmin_rule *r, toulmin_rule *target, double force);
 /* r → target supersede 간선(0.3.0): r의 적용도 a_eff > 0이면 target을 집계에서 크리스프하게
    배제한다(toulmin_trace_entry.excluded). a_eff = (v+1)/2 · Π_예외 (1 − F·(v_j+1)/2) — 예외 게이트는
    반영하고 반박(counter)은 반영하지 않으며, Strict는 a_eff = (v+1)/2다. 예외가 r을 완전히
-   막으면 배제도 풀린다. h-Categoriser 순회에는 들어가지 않는다. supersede 간선 순환은
+   막으면 배제도 풀린다. 평형식 계산에는 들어가지 않는다. supersede 간선 순환은
    evaluate/run에서 TOULMIN_ERR_CYCLE("supersede cycle detected at ..."). */
 toulmin_status   toulmin_rule_supersedes(toulmin_rule *r, toulmin_rule *target);
 /* list must reference a toulmin_value list. Each call sees a child map with
@@ -173,9 +174,9 @@ const char *toulmin_graph_last_error(const toulmin_graph *g);
 /* evidence 소멸자 등록 (선택). 등록 시 결과 객체 해제 때 evidence마다 1회 호출 */
 void toulmin_graph_set_evidence_destructor(toulmin_graph *g, void (*dtor)(void *));
 
-/* 그래프를 평가한다(h-Categoriser). opt=NULL이면 기본 {TOULMIN_MATRIX,false,false,0,0}.
-     a = (v+1)/2,  S = Σ_반박 F·((v_j+1)/2)^n / alpha,  a_eff = a·Π_예외 (1 − F·(v_j+1)/2)
-     raw = q·a_eff/(1+S),  verdict = 2·raw − 1    (Strict는 반박·예외를 모두 무시)
+/* 그래프를 평가한다(shunting). opt=NULL이면 기본 {TOULMIN_MATRIX,false,false,0,0}.
+     S, A = 지지와 반박 각각의 Σ F·max(0,v_j)^n, G = Π_예외 (1 − F·max(0,v_j))
+     verdict = q·G·(1 + (alpha·v + S − A)/(alpha + S + A)) − 1
    예외(Except) 여부는 공격자 노드의 strength(TOULMIN_DEFEATER) 또는 등록 role("except")로 판정한다.
    규칙 함수가 실패(TOULMIN_OK 외)하거나 범위 밖·NaN verdict를 내면 TOULMIN_ERR_RULE.
    성공: TOULMIN_OK + *out에 단일 결론 (호출자가 toulmin_eval_result_destroy, graph보다 먼저 해제).

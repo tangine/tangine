@@ -6,7 +6,7 @@ package toulmin
 // ec.ran caching) so its effective applicability a_eff is known, then returns excluded
 // (target → true when any of its superseders has a_eff > 0). The exclusion stays crisp: any
 // positive a_eff excludes the whole target. A superseder that is itself excluded keeps its
-// power to exclude. This never touches the h-Categoriser traversal; it is a reporting-only
+// power to exclude. This never touches the shunting traversal; it is a reporting-only
 // pass whose result populates TraceEntry.Excluded. Keys are full ids.
 func (ec *evalContext) resolveSupersedes(ctx Context) map[string]bool {
 	excluded := make(map[string]bool)

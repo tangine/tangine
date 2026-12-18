@@ -224,17 +224,14 @@ def _compat_graph(use_bool: bool) -> Graph:
 
 
 @pytest.mark.parametrize("trace", [False, True])
-def test_bool_compat_equals_legacy_formula(trace):
-    # 옛 공식: raw = q/(1+Σ(v_j+1)/2), v = 2raw−1 — 비트 단위로 같아야 한다
-    vc4 = 2 * 0.9 - 1
-    vc1 = 2 * (0.7 / (1.0 + (vc4 + 1.0) / 2.0)) - 1
-    vc3 = 2 * 0.3 - 1
-    legacy = 2 * (0.8 / (1.0 + ((vc1 + 1.0) / 2.0 + 0.0 + (vc3 + 1.0) / 2.0))) - 1
+def test_bool_compat_equals_shunting_formula(trace):
+    # Both attackers have negative verdicts after qualification and attack.
+    expected = 2 * 0.8 - 1
     opt = EvalOption(trace=trace)
     rb = _compat_graph(True).evaluate(MapContext(), opt)
     rf = _compat_graph(False).evaluate(MapContext(), opt)
-    assert rb[0] == legacy
-    assert rf[0] == legacy
+    assert rb[0] == expected
+    assert rf[0] == expected
     assert rb == rf
 
 
@@ -366,7 +363,7 @@ def _gate_graph(v: float, as_except: bool, n: int) -> Graph:
 @pytest.mark.parametrize("v,as_except,verdict,applic", [
     (1.0, False, -0.5, 1.0),                    # S = 3 → raw 1/4 (변화 없음)
     (1.0, True, -1.0, 0.0),                     # gate = 0³
-    (0.5, True, 2 * 0.25 ** 3 - 1, 0.25 ** 3),  # gate = (1−0.75)³
+    (0.5, True, 2 * 0.5 ** 3 - 1, 0.5 ** 3),  # gate = (1−0.5)³
     (-1.0, True, 1.0, 1.0),                     # 비활성 예외는 게이트 1
 ])
 @pytest.mark.parametrize("trace", [False, True])
@@ -378,12 +375,10 @@ def test_except_gate(v, as_except, verdict, applic, trace):
 
 
 def test_except_gate_and_counter_combine():
-    # w(v=1) ← counter(1.0), except(0.0): a_eff = 1·(1−0.5) = 0.5, S = 1
-    # raw = 0.5/2 = 0.25 → verdict −0.5
     g = Graph("t")
     w = g.rule(_const(True))
     g.counter(_const(1.0)).attacks(w)
-    g.except_(_const(0.0)).attacks(w)
+    g.except_(_const(0.5)).attacks(w)
     ctx = MapContext()
     res = g.evaluate(ctx)
     assert next(iter(ctx.get("judgments").values()))["results"][0].applicability == 0.5
@@ -489,8 +484,7 @@ def test_shared_attacker_is_cached(trace):
     ctx = MapContext()
     res = g.evaluate(ctx, EvalOption(trace=trace))
     assert calls == [1]
-    # d verdict 0 → r1·r2 raw = 1/1.5 → verdict 1/3 → w raw = 1/(1+2·(2/3)) = 3/7
-    assert math.isclose(res[0], 2 * 3 / 7 - 1)
+    assert math.isclose(res[0], -1 / 3)
     if trace:
         assert len(next(iter(ctx.get("judgments").values()))["results"][0].trace) == 4
 

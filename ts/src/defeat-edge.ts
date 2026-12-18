@@ -1,6 +1,7 @@
 export interface DefeatEdge {
   from: string;
   to: string;
+  support?: boolean;
   force: number;   // attack force F in [0, 1] (default 1)
 }
 

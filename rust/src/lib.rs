@@ -3,14 +3,16 @@
 //! 규칙은 함수, 예외는 그래프 간선이다. Go 코어(`go/pkg/toulmin`)와
 //! Python·TypeScript·C 포트와 동작을 일치시킨다.
 //!
-//! verdict는 h-Categoriser로 계산하는 연속값 `[-1, +1]`이다:
+//! verdict는 shunting로 계산하는 연속값 `[-1, +1]`이다:
 //!
 //! ```text
-//! a       = (v + 1) / 2                              자기 적용도 (v = 규칙 함수의 verdict)
-//! S       = Σ_반박  F · (v_j + 1) / 2                 반박(Counter): 분모
-//! a_eff   = a · Π_예외 (1 − F · (v_j + 1) / 2)        예외(Except): 곱셈 게이트
-//! raw     = q · a_eff / (1 + S)
-//! verdict = 2 × raw − 1
+//! p_j = max(0, v_j)
+//! S = Σ_지지 F · p_jⁿ
+//! A = Σ_반박 F · p_jⁿ
+//! G = Π_예외 (1 − F · p_j)
+//! u = (alpha · v + S − A) / (alpha + S + A)
+//! verdict = q · G · (1 + u) − 1
+//! a_eff = G · (alpha · (1 + v)/2 + S) / (alpha + S)
 //! ```
 //!
 //! ```

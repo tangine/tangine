@@ -142,11 +142,10 @@ func TestEvalContextCalcTrace(t *testing.T) {
 				},
 			}
 			// a1 -> v=1.0 (raw=1.0), a2 -> v=0.0 (raw=0.5).
-			// sum = (1.0+1.0)/2 + (0.0+1.0)/2 = 1.0 + 0.5 = 1.5
-			// raw = qual[b]/(1+sum) = 1/2.5 = 0.4, v = 2*0.4-1 = -0.2
+			// Only a1 contributes, so b settles at zero.
 			v := ec.calcTrace("b", NewContext(), true)
-			if v < -0.2000001 || v > -0.1999999 {
-				t.Fatalf("expected -0.2, got %v", v)
+			if v != 0 {
+				t.Fatalf("expected zero, got %v", v)
 			}
 			if ec.verdictCache["b"] != v {
 				t.Fatalf("expected verdictCache to be populated with %v, got %v", v, ec.verdictCache["b"])

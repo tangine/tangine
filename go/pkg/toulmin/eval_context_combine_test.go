@@ -20,7 +20,7 @@ func TestEvalContextCombine(t *testing.T) {
 			verdictCache:  map[string]float64{},
 		}
 	}
-	attacker := map[string]float64{"c": 1.0, "x": 0.0} // c fully applies; x half applies
+	attacker := map[string]float64{"c": 1.0, "x": 0.5} // c fully applies; x half applies
 	called := 0
 	eval := func(id string) float64 { called++; return attacker[id] }
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-12 }
@@ -49,7 +49,7 @@ func TestEvalContextCombine(t *testing.T) {
 			}
 		}},
 		{"ExceptGate", func(t *testing.T) {
-			// gate = 1 − 1·(0+1)/2 = 0.5 → a_eff = 0.25 → v = −0.5
+			// gate = 1 − 1·0.5 = 0.5 → a_eff = 0.25 → v = −0.5
 			ec := newEC(Defeasible, []string{"x"}, nil)
 			if v := ec.combine("w", eval); !near(v, -0.5) {
 				t.Fatalf("expected -0.5, got %v", v)

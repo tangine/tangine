@@ -35,7 +35,7 @@ describe("Rule.attacks — force", () => {
     const g = new Graph("default");
     const w = g.rule(warrant);
     g.counter(rebuttal).attacks(w);
-    expect(g.defeats).toEqual([{ from: g.rules[1].name, to: w.id, force: 1 }]);
+    expect(g.defeats).toEqual([{ from: g.rules[1].name, to: w.id, force: 1, support: false }]);
   });
 
   it("rejects more than one value, NaN, and values outside [0, 1]", () => {

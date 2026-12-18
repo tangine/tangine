@@ -622,7 +622,7 @@ fn false_maps_to_minus_one_keeps_evidence() {
 }
 
 // ts/src/__tests__/graph.test.ts "half-force except leaves a partial defeat (counter
-// verdict 0 → warrant 1/3)".
+// verdict 0 → warrant 1)".
 #[test]
 fn half_force_except_on_counter() {
     let g = Graph::new("half-except");
@@ -637,10 +637,7 @@ fn half_force_except_on_counter() {
         .unwrap()
         .attacks_with_force(&r, 0.5)
         .unwrap();
-    close(
-        g.evaluate_trace(new_ctx().as_ref(), None).unwrap().0,
-        1.0 / 3.0,
-    );
+    close(g.evaluate_trace(new_ctx().as_ref(), None).unwrap().0, 1.0);
 }
 
 // ts/src/__tests__/graph.test.ts "duration records a per-rule elapsed time alongside

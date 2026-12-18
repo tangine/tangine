@@ -95,7 +95,7 @@ impl<F> NodeHandler for F where F: Fn(&TraceEntry, &Trace) -> Result<(), Box<dyn
 pub enum Strength {
     #[default]
     Defeasible = 0,
-    /// 반박과 예외를 모두 무시한다.
+    /// 지지와 반박, 예외를 모두 무시한다.
     Strict = 1,
     Defeater = 2,
 }
@@ -105,7 +105,7 @@ pub enum Strength {
 pub enum EvalMethod {
     #[default]
     Matrix = 0,
-    /// 반박 순환에만 고정점 반복을 허용한다.
+    /// 지지·반박 순환에 고정점 반복을 허용한다.
     Recursive = 1,
 }
 
@@ -113,9 +113,9 @@ pub enum EvalMethod {
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct EvalOption {
     pub method: EvalMethod,
-    /// 반박 합을 나누는 양수. 0은 기본값 1을 의미한다.
+    /// 규칙 자체의 판정 가중치. 0은 기본값 1을 의미한다.
     pub alpha: f64,
-    /// 반박자 강도의 양수 지수. 0은 기본값 1을 의미한다.
+    /// 지지와 반박 강도의 양수 지수. 0은 기본값 1을 의미한다.
     pub n: f64,
     pub trace: bool,
     pub duration: bool,
@@ -128,12 +128,12 @@ pub struct TraceEntry {
     pub name: String,
     /// `"rule"` | `"counter"` | `"except"`
     pub role: String,
-    /// 파생값: `rule_verdict > -1`
+    /// 규칙 자체의 판정이 -1보다 크거나 양의 지지가 들어오면 활성화된다.
     pub activated: bool,
     /// 규칙 함수 자신의 v ∈ [-1, 1](공격 반영 전). 실행되지 않은 노드는 -1.
     pub rule_verdict: f64,
     pub qualifier: f64,
-    /// 노드 우세/패배 판별용. Evaluate trace에서는 0이다(다른 포트와 같다).
+    /// 지지와 공격을 반영한 노드 판정값.
     pub verdict: f64,
     pub evidence: Option<Rc<dyn Any>>,
     /// = Ground: Run trace에서는 ctx 그대로, Evaluate trace에서는 `None`.

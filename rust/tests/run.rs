@@ -373,14 +373,14 @@ fn gradient_branch_via_verdict() {
 // test_run.py::test_gradient_branch_soft_when_defeated
 #[test]
 fn gradient_branch_soft_when_defeated() {
-    // internal=True, half-strength (F=0.5) exempt: block applicability 0.5 ->
-    // block verdict 0.0 -> auth verdict ~0.33 -> soft.
+    // internal=True, F=0.25 exempt: block applicability 0.75 ->
+    // block verdict 0.5 -> auth verdict ~0.33 -> soft.
     let g = Graph::new("access-control");
     let a = g.rule(auth).unwrap();
     let b = g.counter(block).unwrap();
     let x = g.except(exempt).unwrap();
     b.attacks(&a).unwrap();
-    x.attacks_with_force(&b, 0.5).unwrap();
+    x.attacks_with_force(&b, 0.25).unwrap();
     let branch: Fired = Rc::default();
     let auth_name = short_of(&a);
     x.run_on(branch_handler(&branch, auth_name));

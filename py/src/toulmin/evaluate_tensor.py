@@ -10,8 +10,8 @@ def evaluate_tensor(
     Graph.evaluate와 같은 식이다. 공격자의 값은 그 공격자의 최종 판정이다(재귀와 같은 값, 근사 없음).
 
         a[i]       = (v[i] + 1) / 2
-        S[i]       = Σ_j f_counter[i, j] · (verdict[j] + 1) / 2
-        G[i]       = Π_j (1 − f_except[i, j] · (verdict[j] + 1) / 2)
+        S[i]       = Σ_j f_counter[i, j] · max(0, verdict[j])
+        G[i]       = Π_j (1 − f_except[i, j] · max(0, verdict[j]))
         verdict[i] = 2 · q[i] · a[i] · G[i] / (1 + S[i]) − 1
 
     - v: [..., N] 규칙 자신의 판정 ∈ [-1, 1]. -1(해당 없음)이면 a = 0이라 판정 -1, 공격자로서 기여 0.
@@ -82,7 +82,7 @@ def evaluate_tensor(
     gate = torch.ones_like(a)
     for idx in groups:
         ix = torch.tensor(idx, device=v.device)
-        att = final.unsqueeze(-2)                                   # [..., 1, N]
+        att = (2 * final - 1).relu().unsqueeze(-2)                                   # [..., 1, N]
         s = (fc.index_select(-2, ix) * att).sum(-1)                 # 반박: 분모 항
         g = torch.prod(1.0 - fx.index_select(-2, ix) * att, dim=-1)  # 예외: 적용도 게이트
         raw = q.index_select(-1, ix) * a.index_select(-1, ix) * g / (1.0 + s)

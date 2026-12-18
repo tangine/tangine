@@ -2,7 +2,7 @@
 //ff:what evalContext — shared state for lazy graph evaluation
 package toulmin
 
-// evalContext holds the shared state for h-Categoriser lazy evaluation.
+// evalContext holds the shared state for shunting lazy evaluation.
 type evalContext struct {
 	alpha, exponent float64
 	cycles          map[string]*rebuttalComponent
@@ -14,9 +14,11 @@ type evalContext struct {
 	edges           map[string][]string
 	attackerSet     map[string]bool
 	ran             map[string]bool
-	active          map[string]bool      // derived: ruleVerdict > -1
-	ruleVerdict     map[string]float64   // rule function's own return value v in [-1, 1]
-	applicability   map[string]float64   // a_eff = (v+1)/2 · Π_except (1 − F·(v_j+1)/2)
+	active          map[string]bool    // derived: ruleVerdict > -1
+	ruleVerdict     map[string]float64 // rule function's own return value v in [-1, 1]
+	applicability   map[string]float64 // a_eff includes support and exception gates
+	supports        map[string][]bool
+	hasSupport      map[string]bool
 	forces          map[string][]float64 // forces[to][i] is the force of edges[to][i]; missing → 1
 	evidence        map[string]any
 	trace           []TraceEntry

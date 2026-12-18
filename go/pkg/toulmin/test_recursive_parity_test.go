@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what TestRecursiveParity — shared asymmetric cycle fixture for all five ports
+//ff:what TestRecursiveParity — asymmetric cycle with a silent exception
 package toulmin
 
 import (
@@ -21,11 +21,11 @@ func TestRecursiveParity(t *testing.T) {
 	if err != nil || len(rows) != 1 || len(tr.All()) != 4 {
 		t.Fatal(rows, err)
 	}
-	if math.Abs(tr.All()[0].Verdict-.6568494870400758) > 1e-11 || math.Abs(tr.All()[1].Verdict-.0603911498607137) > 1e-11 {
+	if math.Abs(tr.All()[0].Verdict-1) > 1e-11 || math.Abs(tr.All()[1].Verdict-(-.1/2.2)) > 1e-11 {
 		t.Fatal(tr.All())
 	}
 	_, ec, err := g.evaluate(NewContext(), opt, false)
-	if err != nil || ec.applicability[a.id] != .875 || ec.applicability[b.id] != .7 {
+	if err != nil || ec.applicability[a.id] != 1 || ec.applicability[b.id] != .7 {
 		t.Fatal(err)
 	}
 }

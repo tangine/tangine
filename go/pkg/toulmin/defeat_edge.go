@@ -6,5 +6,6 @@ type defeatEdge struct {
 	fromIndex, toIndex int
 	from               string
 	to                 string
+	support            bool
 	force              float64 // attack force F in [0, 1] (defeat edges only; unused by supersede edges)
 }

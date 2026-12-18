@@ -11,11 +11,12 @@ void toulmin__eval_state_free(toulmin_eval_state *es) {
     if (es->attackers && es->g) {
         for (size_t i = 0; i < es->g->n_rules; i++) free(es->attackers[i]);
     }
-    if (es->forces && es->g) {
-        for (size_t i = 0; i < es->g->n_rules; i++) free(es->forces[i]);
+    if (es->incoming && es->g) {
+        for (size_t i = 0; i < es->g->n_rules; i++) free(es->incoming[i]);
     }
     free(es->attackers);
-    free(es->forces);
+    free(es->incoming);
+    free(es->has_support);
     free(es->n_attackers);
     free(es->is_attacker);
     free(es->cycles);
@@ -43,7 +44,8 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
     if (n == 0) return TOULMIN_OK;   /* 노드 없음 — 배열은 NULL 유지 */
 
     es->attackers   = calloc(n, sizeof *es->attackers);
-    es->forces      = calloc(n, sizeof *es->forces);
+    es->has_support = calloc(n, sizeof *es->has_support);
+    es->incoming    = calloc(n, sizeof *es->incoming);
     es->n_attackers = calloc(n, sizeof *es->n_attackers);
     es->is_attacker = calloc(n, sizeof *es->is_attacker);
     es->ran         = calloc(n, sizeof *es->ran);
@@ -54,7 +56,7 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
     es->applicability = calloc(n, sizeof *es->applicability);
     es->evidence    = calloc(n, sizeof *es->evidence);
     es->excluded    = calloc(n, sizeof *es->excluded);
-    if (!es->attackers || !es->forces || !es->n_attackers || !es->is_attacker ||
+    if (!es->attackers || !es->incoming || !es->has_support || !es->n_attackers || !es->is_attacker ||
         !es->ran || !es->active || !es->has_verdict || !es->verdict ||
         !es->rule_verdict || !es->applicability || !es->evidence || !es->excluded) {
         toulmin__eval_state_free(es);
@@ -69,8 +71,8 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
     for (size_t i = 0; i < n; i++) {
         if (es->n_attackers[i]) {
             es->attackers[i] = malloc(es->n_attackers[i] * sizeof **es->attackers);
-            es->forces[i]    = malloc(es->n_attackers[i] * sizeof **es->forces);
-            if (!es->attackers[i] || !es->forces[i]) {
+            es->incoming[i]    = malloc(es->n_attackers[i] * sizeof **es->incoming);
+            if (!es->attackers[i] || !es->incoming[i]) {
                 toulmin__eval_state_free(es);
                 return TOULMIN_ERR_NOMEM;
             }
@@ -82,7 +84,8 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
     for (size_t e = 0; e < g->n_defeats; e++) {
         size_t from = g->defeats[e].from_idx;
         size_t to   = g->defeats[e].to_idx;
-        es->forces[to][es->n_attackers[to]]      = g->defeats[e].force;
+        es->incoming[to][es->n_attackers[to]] = &g->defeats[e];
+        if (g->defeats[e].support && g->defeats[e].force > 0) es->has_support[to] = true;
         es->attackers[to][es->n_attackers[to]++] = from;
         es->is_attacker[from] = true;
     }

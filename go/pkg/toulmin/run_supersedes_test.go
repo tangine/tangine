@@ -71,7 +71,7 @@ func TestRunSupersedes(t *testing.T) {
 			t.Fatalf("expected RebuttalB.Excluded==true, got %+v", ye)
 		}
 		ze, _ := tr.Get("WarrantA")
-		// Y still attacks Z: h-Categoriser yields verdict 0 (balanced), not +1.
+		// Y still attacks Z: shunting yields verdict 0 (balanced), not +1.
 		if ze.Verdict != 0 {
 			t.Fatalf("Y's attack must still count against Z; expected verdict 0, got %v", ze.Verdict)
 		}

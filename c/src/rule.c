@@ -7,30 +7,7 @@
 #include <string.h>
 #include <stdlib.h>
 
-/* r → target defeats 간선을 강도 force로 추가한다(인덱스 기반, 검증은 호출자). */
-static toulmin_status toulmin__attacks(toulmin_rule *r, toulmin_rule *target, double force) {
-    toulmin_graph *g = r->graph;
-    if (!toulmin__defeats_reserve(g, g->n_defeats + 1)) return TOULMIN_ERR_NOMEM;
-    toulmin_defeat_edge e;
-    e.from_idx = r->idx;
-    e.to_idx = target->idx;
-    e.force = force;
-    g->defeats[g->n_defeats++] = e;
-    return TOULMIN_OK;
-}
-
-/* r → target defeats 간선을 추가한다(force = 1, 기존 동작). */
-toulmin_status toulmin_rule_attacks(toulmin_rule *r, toulmin_rule *target) {
-    if (!r || !target || r->graph != target->graph) {
-        if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
-        return TOULMIN_ERR_INVALID_ARG;
-    }
-    return toulmin__attacks(r, target, 1.0);
-}
-
-/* 강도 force ∈ [0,1]의 defeats 간선을 추가한다. NaN·범위 밖이면 간선 없이
-   TOULMIN_ERR_INVALID_ARG를 반환하고 빌더 오류를 래치한다(Qualifier 관례 — Go는 panic). */
-toulmin_status toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *target, double force) {
+static toulmin_status connect_edge(toulmin_rule *r, toulmin_rule *target, double force, bool support) {
     if (!r || !target || r->graph != target->graph) {
         if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
         return TOULMIN_ERR_INVALID_ARG;
@@ -40,7 +17,31 @@ toulmin_status toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *ta
                          "force must be between 0.0 and 1.0, got %g", force);
         return TOULMIN_ERR_INVALID_ARG;
     }
-    return toulmin__attacks(r, target, force);
+    toulmin_graph *g = r->graph;
+    if (!toulmin__defeats_reserve(g, g->n_defeats + 1)) return TOULMIN_ERR_NOMEM;
+    toulmin_defeat_edge e;
+    e.from_idx = r->idx;
+    e.to_idx = target->idx;
+    e.support = support;
+    e.force = force;
+    g->defeats[g->n_defeats++] = e;
+    return TOULMIN_OK;
+}
+
+toulmin_status toulmin_rule_attacks(toulmin_rule *r, toulmin_rule *target) {
+    return connect_edge(r, target, 1.0, false);
+}
+
+toulmin_status toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *target, double force) {
+    return connect_edge(r, target, force, false);
+}
+
+toulmin_status toulmin_rule_supports(toulmin_rule *r, toulmin_rule *target) {
+    return connect_edge(r, target, 1.0, true);
+}
+
+toulmin_status toulmin_rule_supports_with_force(toulmin_rule *r, toulmin_rule *target, double force) {
+    return connect_edge(r, target, force, true);
 }
 
 /* r → target supersede 간선을 추가한다(인덱스 기반 — with의 ID 변경에도 재바인딩 불필요).

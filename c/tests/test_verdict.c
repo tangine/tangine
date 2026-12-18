@@ -60,7 +60,7 @@ static const toulmin_eval_result *eval_claim(toulmin_graph *g, bool trace, toulm
     return *res_out;
 }
 
-/* --- bool 호환: bool 규칙, ±1 verdict 규칙, 옛 공식이 정확히 같다 --- */
+/* --- bool 호환: bool 규칙과 ±1 verdict 규칙이 정확히 같다 --- */
 
 static const bool B_T = true;
 
@@ -95,11 +95,8 @@ static void test_bool_compat(void) {
     const void *bud[5] = { &bt0, &bt1, &bf2, &bt3, &bt4 };
     const void *dud[5] = { &dp0, &dp1, &dm2, &dp3, &dp4 };
 
-    /* 옛 공식: raw = q/(1+Σ(v_j+1)/2), v = 2raw−1 */
-    double vc4 = 2 * 0.9 - 1;
-    double vc1 = 2 * (0.7 / (1.0 + (vc4 + 1.0) / 2.0)) - 1;
-    double vc3 = 2 * 0.3 - 1;
-    double legacy = 2 * (0.8 / (1.0 + ((vc1 + 1.0) / 2.0 + 0.0 + (vc3 + 1.0) / 2.0))) - 1;
+    /* All three incoming verdicts are nonpositive. */
+    double expected = 2 * 0.8 - 1;
 
     for (int t = 0; t < 2; t++) {
         toulmin_graph *gb = build_compat(true, bud);
@@ -109,8 +106,8 @@ static void test_bool_compat(void) {
         const toulmin_eval_result *iff = eval_claim(gf, t == 1, &rf);
         ASSERT_TRUE(ib && iff);
         if (ib && iff) {
-            ASSERT_TRUE(ib->verdict == legacy);    /* 비트 단위 동일 */
-            ASSERT_TRUE(iff->verdict == legacy);
+            ASSERT_TRUE(ib->verdict == expected);    /* 비트 단위 동일 */
+            ASSERT_TRUE(iff->verdict == expected);
             ASSERT_TRUE(ib->applicability == 1.0);
         }
         toulmin_eval_result_destroy(rb);
@@ -282,7 +279,7 @@ static void test_except_gate(void) {
     } cases[] = {
         { "three counters",         1.0, false, -0.5,                         1.0 },
         { "three full excepts",     1.0, true,  -1.0,                         0.0 },
-        { "three partial excepts",  0.5, true,  2 * pow(0.25, 3) - 1,         pow(0.25, 3) },
+        { "three partial excepts",  0.5, true,  2 * pow(0.5, 3) - 1,         pow(0.5, 3) },
         { "inactive excepts",      -1.0, true,   1.0,                         1.0 },
     };
     for (size_t k = 0; k < sizeof cases / sizeof cases[0]; k++) {
@@ -309,7 +306,7 @@ static void test_except_gate(void) {
     }
 
     /* bool 예외도 같은 게이트: w ← c ← d(Except, 강도 0.5)
-       → c 적용도 0.5 → c verdict 0 → w = 1/3. 강도 1이면 c가 -1로 게이트되어 w = 1. */
+       → c 적용도 0.5 → c verdict 0 → w = 1. 강도 1이면 c가 -1로 게이트되어 w = 1. */
     for (int full = 0; full < 2; full++) {
         static const bool tw = true, tc = true, td = true;
         toulmin_graph *g = toulmin_graph_create("bool-except");
@@ -323,7 +320,7 @@ static void test_except_gate(void) {
         const toulmin_eval_result *it = eval_claim(g, false, &res);
         ASSERT_NOT_NULL(res);
         if (it) {
-            ASSERT_NEAR(it->verdict, full ? 1.0 : 1.0 / 3.0, 1e-12);
+            ASSERT_NEAR(it->verdict, 1.0, 1e-12);
             ASSERT_TRUE(it->applicability == 1.0);   /* w 자신은 예외에 맞지 않음 */
         }
         toulmin_eval_result_destroy(res);
@@ -385,9 +382,8 @@ static void test_attack_force(void) {
             toulmin_graph_destroy(g);
         }
         ASSERT_TRUE(got[0] == got[1]);
-        /* d: q 0.3 → v_d = -0.4 → x = 0.3; c: v = 0.5, q 1 → x = 0.75.
-           a_eff = 0.7, raw = 0.7/1.75 = 0.4 → verdict -0.2 */
-        ASSERT_NEAR(got[0], -0.2, 1e-12);
+        /* d is negative and c contributes .5. */
+        ASSERT_NEAR(got[0], 1.0 / 3, 1e-12);
     }
 
     /* 검증: NaN·범위 밖 → TOULMIN_ERR_INVALID_ARG + 빌더 오류 래치, 간선 미추가. 경계 0·1은 합법. */
@@ -468,8 +464,8 @@ static void test_trace_rule_verdict(void) {
                 ASSERT_TRUE(it->trace[1].rule_verdict == 0.0);
                 ASSERT_TRUE(it->trace[1].activated);   /* 0은 Active */
             }
-            /* a = 0.75, S = 0.5·(c verdict 0 + 1) = 0.5 → raw 0.5 → verdict 0 */
-            ASSERT_NEAR(it->verdict, 0.0, 1e-12);
+            /* A zero counter has no effect. */
+            ASSERT_NEAR(it->verdict, 0.5, 1e-12);
         }
         toulmin_eval_result_destroy(res);
         toulmin_graph_destroy(g);
@@ -550,12 +546,12 @@ static void test_recursive(void) {
     toulmin_rule *claim=toulmin_graph_rule_verdict(g,probe_fn,&pc);
     toulmin_rule_attacks(a,claim);
     ASSERT_TRUE(toulmin_graph_evaluate_trace(g,ctx,&o,&r)==TOULMIN_OK);
-    double x=(.6568494870400758+1)/2, expected=2/(1+x*x/1.5)-1;
+    double expected = (1.5 - 1) / (1.5 + 1);
     size_t n;
     const toulmin_eval_result *v;
     ASSERT_NEAR(r->verdict,expected,1e-11);
     ASSERT_TRUE(r->n_trace==4);
-    ASSERT_NEAR(r->trace[1].verdict,.6568494870400758,1e-11);
+    ASSERT_NEAR(r->trace[1].verdict,1.0,1e-11);
     toulmin_eval_result_destroy(r);
 
     toulmin_run_result *rr = NULL;
@@ -578,9 +574,9 @@ static void test_recursive(void) {
     ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_OK);
     v = r;
     ASSERT_NOT_NULL(v);
-    ASSERT_NEAR(v->verdict, .7*(sqrt(5)-1)-1, 1e-11);
+    ASSERT_NEAR(v->verdict, 1.4/sqrt(2)-1, 1e-11);
     toulmin_eval_result_destroy(r);
-    o.n = 5;
+    o.alpha = 1e-10;
     ASSERT_TRUE(toulmin_graph_run(g,ctx,&o,&rr) == TOULMIN_ERR_CYCLE);
     ASSERT_NULL(rr);
     ASSERT_NOT_NULL(strstr(toulmin_graph_last_error(g),"did not converge"));
@@ -593,7 +589,7 @@ static void test_recursive(void) {
     o = (toulmin_eval_option){.alpha=2, .n=2};
     ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_OK);
     v = r;
-    ASSERT_NEAR(v->verdict, 2/1.125-1, 1e-11);
+    ASSERT_NEAR(v->verdict, 1.0, 1e-11);
     toulmin_eval_result_destroy(r);
     o.alpha = NAN;
     ASSERT_TRUE(toulmin_graph_evaluate(g,ctx,&o,&r) == TOULMIN_ERR_INVALID_ARG);
@@ -604,7 +600,43 @@ static void test_recursive(void) {
     toulmin_map_context_destroy(ctx);
 }
 
+static void test_supports(void) {
+    toulmin_context *ctx = toulmin_map_context_create();
+    struct probe base = {0,0}, plus = {.5,0}, minus = {1,0};
+    toulmin_graph *g = toulmin_graph_create("support");
+    toulmin_rule *w = toulmin_graph_rule_verdict(g, probe_fn, &base);
+    toulmin_rule *s = toulmin_graph_rule_verdict(g, probe_fn, &plus);
+    toulmin_rule *a = toulmin_graph_counter_verdict(g, probe_fn, &minus);
+    ASSERT_TRUE(toulmin_rule_supports(s, w) == TOULMIN_OK);
+    toulmin_rule_attacks(a, w);
+    toulmin_eval_option o = {.alpha=2, .n=2};
+    toulmin_eval_result *r = NULL;
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &o, &r) == TOULMIN_OK);
+    ASSERT_NEAR(r->verdict, -.75/3.25, 1e-12);
+    ASSERT_NEAR(r->applicability, 1.25/2.25, 1e-12);
+    toulmin_eval_result_destroy(r);
+    base.v = -1;
+    minus.v = 0;
+    ASSERT_TRUE(toulmin_graph_evaluate_trace(g, ctx, NULL, &r) == TOULMIN_OK);
+    ASSERT_TRUE(r->trace[0].activated);
+    ASSERT_NEAR(r->verdict, -1.0/3, 1e-12);
+    toulmin_eval_result_destroy(r);
+    toulmin_rule_supports_with_force(s, s, .5);
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, NULL, &r) == TOULMIN_ERR_CYCLE);
+    o = (toulmin_eval_option){.method=TOULMIN_RECURSIVE};
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &o, &r) == TOULMIN_OK);
+    double x = (sqrt(5)-1)/2;
+    ASSERT_NEAR(r->verdict, (x-1)/(x+1), 1e-11);
+    toulmin_eval_result_destroy(r);
+    toulmin_rule_attacks(s, w);
+    ASSERT_TRUE(toulmin_graph_evaluate(g, ctx, &o, &r) == TOULMIN_ERR_DUPLICATE);
+    ASSERT_TRUE(toulmin_rule_supports_with_force(s, w, NAN) == TOULMIN_ERR_INVALID_ARG);
+    toulmin_map_context_destroy(ctx);
+    toulmin_graph_destroy(g);
+}
+
 void test_verdict(void) {
+    test_supports();
     test_recursive();
     test_bool_compat();
     test_verdict_range();

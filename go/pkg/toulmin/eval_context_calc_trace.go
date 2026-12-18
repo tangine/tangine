@@ -1,5 +1,5 @@
 //ff:func feature=engine type=engine control=sequence
-//ff:what calcTrace — h-Categoriser lazy recursive verdict computation with trace
+//ff:what calcTrace — shunting lazy recursive verdict computation with trace
 package toulmin
 
 // calcTrace computes the verdict like calc, but also collects TraceEntry
@@ -21,7 +21,7 @@ func (ec *evalContext) calcTrace(id string, ctx Context, duration bool) float64 
 		ec.err = err
 		return -1
 	}
-	if !ec.active[id] {
+	if !ec.active[id] && (!ec.hasSupport[id] || ec.strMap[id] == Strict) {
 		return -1.0
 	}
 	return ec.combine(id, func(aid string) float64 { return ec.calcTrace(aid, ctx, duration) })

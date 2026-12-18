@@ -234,6 +234,9 @@ class Graph:
         verdict_cache: dict[str, float] = {}
         trace_entries: list[TraceEntry] = []
 
+        supports = {(d.to, d.from_) for d in self.defeats if d.support}
+        supported = {d.to for d in self.defeats if d.support and d.force > 0}
+
         def is_except_attacker(id: str) -> bool:
             # 예외(Except/Defeater)는 곱셈 게이트, 그 밖의 공격자는 반박(분모)
             return (
@@ -251,27 +254,30 @@ class Graph:
             active[id] = v > -1.0
             evidence[id] = ev
 
-        def combine(id: str, eval_fn: Any) -> float:
-            # a = (v+1)/2, S = Σ_반박 F·((v_j+1)/2)^n / alpha,
-            # a_eff = a · Π_예외 (1 − F·(v_j+1)/2), raw = q·a_eff/(1+S)
-            a = (rule_verdict[id] + 1.0) / 2.0
-            total = 0.0
+        def equilibrium(id: str, eval_fn: Any) -> tuple[float, float]:
+            base = rule_verdict[id]
+            pro = con = 0.0
             gate = 1.0
-            if str_map.get(id) != Strength.STRICT:  # strict는 공격을 모두 무시
-                fs = forces.get(id, [])
-                for i, aid in enumerate(edges.get(id, [])):
-                    f = fs[i] if i < len(fs) else 1.0
-                    h = (eval_fn(aid) + 1.0) / 2.0
-                    if is_except_attacker(aid):
-                        gate *= 1.0 - f * h
+            if str_map[id] != Strength.STRICT:
+                for i, source in enumerate(edges.get(id, [])):
+                    force = forces[id][i]
+                    score = max(0.0, eval_fn(source))
+                    if (id, source) in supports:
+                        pro += force * score ** exponent
+                    elif is_except_attacker(source):
+                        gate *= 1 - force * score
                     else:
-                        total += f * (h if exponent == 1 else h ** exponent)
-            a_eff = a * gate
-            applicability[id] = a_eff
-            q = qual_map.get(id, 1.0)
-            v = 2.0 * (q * a_eff / (1.0 + total / alpha)) - 1.0
-            verdict_cache[id] = v
-            return v
+                        con += force * score ** exponent
+                if base == -1:
+                    active[id] = pro > 0
+            rate = alpha + pro + con
+            v = (alpha / rate) * base + (pro - con) / rate
+            applicability[id] = ((alpha / (alpha + pro)) * ((1 + base) / 2)
+                                 + pro / (alpha + pro)) * gate
+            q = qual_map[id] * gate
+            if q != 1:
+                v = q * (1 + v) - 1
+            return max(-1.0, min(1.0, v)), rate
 
         def bind(name: str, trace: bool) -> None:
             if name in ran:
@@ -289,14 +295,12 @@ class Graph:
                 ))
 
         def solve(group: tuple[str, ...], trace: bool) -> None:
-            # Each pass reads the previous synchronous snapshot. The initial
-            # verdict -1 makes the first pass ignore all internal attacks.
-            prev = dict.fromkeys(group, -1.0)
             for name in group:
                 bind(name, trace)
+            prev = {name: rule_verdict[name] for name in group}
             external = {
                 a: calc(a, trace) for name in group
-                if active[name] and str_map[name] != Strength.STRICT
+                if (active[name] or name in supported) and str_map[name] != Strength.STRICT
                 for a in edges[name] if a not in prev
             }
 
@@ -304,9 +308,16 @@ class Graph:
                 return prev[a] if a in prev else external[a]
 
             for _ in range(4096):
+                residual = 0.0
                 for name in group:
-                    verdict_cache[name] = combine(name, read) if active[name] else -1.0
-                if max(abs(verdict_cache[k] - prev[k]) for k in group) <= 1e-12:
+                    if not active[name] and (name not in supported or str_map[name] == Strength.STRICT):
+                        verdict_cache[name] = -1.0
+                        continue
+                    target, rate = equilibrium(name, read)
+                    diff = target - prev[name]
+                    verdict_cache[name] = prev[name] - math.expm1(-rate) * diff
+                    residual = max(residual, abs(diff))
+                if residual <= 1e-12:
                     return
                 prev.update((k, verdict_cache[k]) for k in group)
             raise RuntimeError(f"rebuttal cycle at {group[0]} did not converge in 4096 rounds")
@@ -320,9 +331,10 @@ class Graph:
             if fn_map.get(id) is None:
                 return -1.0
             bind(id, trace)
-            if not active[id]:
+            if not active[id] and (id not in supported or str_map[id] == Strength.STRICT):
                 return -1.0
-            return combine(id, lambda aid: calc(aid, trace))
+            verdict_cache[id], _ = equilibrium(id, lambda aid: calc(aid, trace))
+            return verdict_cache[id]
 
         def resolve_supersedes() -> set[str]:
             # 보고 전용: 배제자 중 하나라도 a_eff > 0이면 target을 배제한다.
@@ -355,7 +367,7 @@ class Graph:
                         name=short_name(t.name),
                         role=t.role,
                         verdict=verdict_cache.get(t.name, 0.0),
-                        activated=t.activated,
+                        activated=active[t.name],
                         rule_verdict=t.rule_verdict,
                         qualifier=t.qualifier,
                         evidence=t.evidence,

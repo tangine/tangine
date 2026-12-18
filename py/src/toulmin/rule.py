@@ -19,25 +19,26 @@ class Rule:
         self._quantifier = ""
 
     def attacks(self, target: Rule, force: float = 1.0) -> None:
-        """이 규칙이 target을 공격한다는 간선을 선언한다.
+        self._connect(target, force, False)
 
-        force F ∈ [0, 1](기본 1)는 공격의 세기다. 반박(counter·rule 공격자)은
-        target의 분모에 F·(v+1)/2를 더하고, 예외(except)는 target의 적용도에
-        1 − F·(v+1)/2를 곱한다. NaN·범위 밖이면 ValueError.
-        """
+    def supports(self, target: Rule, force: float = 1.0) -> None:
+        """Contribute positive verdicts to the target's support."""
+        self._connect(target, force, True)
+
+    def _connect(self, target: Rule, force: float, support: bool) -> None:
         if not isinstance(target, Rule) or self._graph is not target._graph:
             raise ValueError("edge endpoints must belong to the same graph")
         from toulmin.defeat_edge import DefeatEdge
         f = attack_force(force)
-        self._graph.defeats.append(DefeatEdge(from_=self.id, to=target.id, source_index=self._idx, target_index=target._idx, force=f))
+        self._graph.defeats.append(DefeatEdge(from_=self.id, to=target.id, source_index=self._idx, target_index=target._idx, force=f, support=support))
 
     def supersedes(self, target: Rule) -> None:
         """이 규칙이 target을 크리스프하게 배제(supersede)한다는 간선을 선언한다.
 
-        이 규칙의 적용도 a_eff > 0일 때만 배제한다. a_eff = (v+1)/2 · Π_예외
-        (1 − F·(v_j+1)/2)로 예외 게이트는 반영하고 반박(counter)은 반영하지 않으며,
+        이 규칙의 적용도 a_eff > 0일 때만 배제한다. 적용도에는 지원과 예외 게이트를
+        반영하고 반박(counter)은 반영하지 않는다.
         strict 규칙은 a_eff = (v+1)/2다. 예외가 이 규칙을 완전히 막으면 배제도 풀린다.
-        간선은 h-Categoriser 순회에 들어가지 않고 TraceEntry.excluded만 정한다.
+        간선은 판정 순회에 들어가지 않고 TraceEntry.excluded만 정한다.
         """
         if not isinstance(target, Rule) or self._graph is not target._graph:
             raise ValueError("edge endpoints must belong to the same graph")

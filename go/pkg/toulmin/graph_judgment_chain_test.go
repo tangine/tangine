@@ -18,7 +18,7 @@ func TestGraphJudgmentChain(t *testing.T) {
 		}
 		raw, _ := readRef(ctx, []string{"judgments", "safe", "results"})
 		rows := raw.([]EvalResult)
-		if len(rows) != 1 || rows[0].Verdict != (tc.input+1)/1.5-1 || rows[0].Evidence != "road" || len(rows[0].Trace) == 0 {
+		if len(rows) != 1 || math.Abs(rows[0].Verdict-tc.want) > 1e-12 || rows[0].Evidence != "road" || len(rows[0].Trace) == 0 {
 			t.Fatal(rows)
 		}
 		b := NewGraph("move")
