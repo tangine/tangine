@@ -4,7 +4,6 @@ package toulmin
 
 // EvalOption controls evaluation behavior.
 type EvalOption struct {
-	Retention float64 // Prior verdict fraction in Tick only, from zero to one.
 	// Method selects the verdict computation algorithm. Default is Matrix.
 	Method EvalMethod
 	// Alpha weights the intrinsic verdict relative to incoming signals. Zero selects 1.

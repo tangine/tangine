@@ -19,21 +19,13 @@ export function newContext(): MapContext { return new MapContext(); }
 export function publishJudgment(ctx: Context, name: string, result: EvalResult): void {
   // A quantified child may see the parent's judgments. Publish a fresh
   // index locally only after evaluation succeeds, never mutate an inherited one.
-  publishBatch(ctx, { [name]: result });
-}
-
-function record(result: EvalResult) {
+  const previous = ctx.get("judgments");
   const { verdict, trace, ...rest } = result;
   const detail = Object.freeze({ verdict, ...rest, ...(trace ? {
     trace: Object.freeze(trace.map(item => Object.freeze({ ...item }))),
   } : {}) });
-  return Object.freeze({ verdict, results: Object.freeze([detail]) });
-}
-
-export function publishBatch(ctx: Context, results: Record<string, EvalResult>): void {
-  const previous = ctx.get("judgments");
-  const batch = Object.fromEntries(Object.entries(results).map(([name, row]) => [name, record(row)]));
-  const records = Object.freeze({ ...(isPlainObject(previous) ? previous : {}), ...batch });
+  const judgment = Object.freeze({ verdict, results: Object.freeze([detail]) });
+  const records = Object.freeze({ ...(isPlainObject(previous) ? previous : {}), [name]: judgment });
   if (ctx instanceof MapContext) judgments.set(ctx, records);
   else ctx.set("judgments", records);
 }

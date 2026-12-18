@@ -15,9 +15,6 @@ func resolveOption(opts []EvalOption) (EvalOption, error) {
 		return EvalOption{}, nil
 	}
 	opt := opts[0]
-	if !(opt.Retention >= 0 && opt.Retention <= 1) {
-		return opt, fmt.Errorf("toulmin: retention outside [0,1]")
-	}
 	if opt.Method != Matrix && opt.Method != Recursive {
 		return EvalOption{}, fmt.Errorf("toulmin: unsupported evaluation method %d", opt.Method)
 	}

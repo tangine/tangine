@@ -4,8 +4,7 @@ import math
 from dataclasses import replace
 from typing import Any
 
-from toulmin.context import MapContext, _snapshot
-from toulmin.types import TickTrace, TickEdgeTrace
+from toulmin.context import _snapshot
 from toulmin.types import (
     Context, EvalMethod, EvalOption, EvalResult, Strength, TraceEntry,
     RunResult,
@@ -218,16 +217,12 @@ class Graph:
         return fn_map, qual_map, str_map, specs_map, edges, forces, supersede_by, cycles, claim
 
     def _evaluate(
-        self, ctx: Context, opt: EvalOption, full: bool, current=None
+        self, ctx: Context, opt: EvalOption, full: bool
     ) -> tuple[
         list[EvalResult], dict[str, bool], dict[str, float], dict[str, Any],
         dict[str, float], set[str],
     ]:
         fn_map, qual_map, str_map, specs_map, edges, forces, supersede_by, cycles, claim = self._prepare(opt)
-        if current is not None:
-            forces = {}
-            for edge, force in zip(self.defeats, current):
-                forces.setdefault(edge.to, []).append(force)
         alpha, exponent = opt.alpha or 1.0, opt.n or 1.0
 
         # Eval state
@@ -270,7 +265,7 @@ class Graph:
                     if (id, source) in supports:
                         pro += force * score ** exponent
                     elif is_except_attacker(source):
-                        gate *= max(0., 1 - force * score)
+                        gate *= 1 - force * score
                     else:
                         con += force * score ** exponent
                 if base == -1:
@@ -400,8 +395,6 @@ def _resolve_option(opt: EvalOption | None) -> EvalOption:
         raise ValueError(f"unsupported evaluation method {opt.method}")
     if any(not math.isfinite(x) or x < 0 for x in (opt.alpha, opt.n)):
         raise ValueError("alpha and n must be finite and positive or zero for defaults")
-    if not 0 <= opt.retention <= 1:
-        raise ValueError('retention must be in [0,1]')
     if opt.duration:
         opt = replace(opt, trace=True)
     return opt
@@ -439,69 +432,3 @@ def _components(edges: dict[str, list[str]], nodes: dict[str, Any]) -> dict[str,
         if name not in index:
             visit(name)
     return cycles
-
-
-def _tick_row(graph, ctx, prior, opt):
-    # The plan belongs to the caller. Override forces on a private edge list.
-    previous = prior["verdict"]
-    rows = prior["results"]
-    saved = rows[0]._next_forces if len(rows) == 1 else ()
-    current = [
-        saved[i] if edge.rates and len(saved) == len(graph.defeats) else edge.force
-        for i, edge in enumerate(graph.defeats)
-    ]
-    results, _, cache, *_ = graph._evaluate(ctx, opt, full=False, current=current)
-    row = results[0]
-    raw = row.verdict
-    row.verdict = opt.retention * previous + (1 - opt.retention) * raw
-    forces, edges = [], []
-    for edge, f in zip(graph.defeats, current):
-        if not edge.rates or edge.rates[:2] == (0, 0):
-            forces.append(edge.force)
-            continue
-        decay, recovery, floor, ceiling = edge.rates
-        activation = max(0., cache.get(edge.from_, 0.))
-        value = f * (1 - decay * activation) + recovery * (edge.force - f)
-        forces.append(max(floor, min(ceiling, value)))
-        if opt.trace:
-            edges.append(TickEdgeTrace(edge.from_, edge.to, edge.force, f, activation, forces[-1]))
-    row._next_forces = tuple(forces)
-    if opt.trace:
-        row.tick_trace = TickTrace(previous, raw, row.verdict, tuple(edges))
-    return row
-
-
-def tick(ctx: Context, graphs: list[Graph], stops: list[Graph],
-         options: dict[str, EvalOption] | None = None) -> dict[str, EvalResult]:
-    # Evaluate a synchronous claim phase and stop phase, then publish both.
-    if ctx is None or not graphs or not stops:
-        raise ValueError("tick requires context, claims and stop graphs")
-    options = options or {}
-    old = ctx.get("judgments", {})
-    if not isinstance(old, dict):
-        raise ValueError("invalid tick judgments")
-    snapshot = dict(old)
-    names = set()
-    for graph in [*graphs, *stops]:
-        if not graph or not graph.name or graph.name in names:
-            raise ValueError("tick requires distinct named graphs")
-        names.add(graph.name)
-        snapshot.setdefault(graph.name, {"verdict": 0., "results": []})
-    if options.keys() - names:
-        raise ValueError("unknown tick graph")
-    pending = {}
-    for group in (graphs, stops):
-        phase = {}
-        for graph in group:
-            local = MapContext(ctx)
-            local._judgments = {k: (r["verdict"], r["results"]) for k, r in snapshot.items()}
-            opt = _resolve_option(options.get(graph.name))
-            row = _tick_row(graph, local, snapshot[graph.name], opt)
-            pending[graph.name] = {"verdict": row.verdict, "results": _snapshot([row])}
-            phase[graph.name] = row
-        snapshot.update(pending)
-    if isinstance(ctx, MapContext):
-        ctx._judgments.update({k: (r["verdict"], r["results"]) for k, r in pending.items()})
-    else:
-        ctx.set("judgments", snapshot)
-    return phase

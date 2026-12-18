@@ -117,8 +117,6 @@ pub struct EvalOption {
     pub alpha: f64,
     /// 지지와 반박 강도의 양수 지수. 0은 기본값 1을 의미한다.
     pub n: f64,
-    /// Tick에서 이전 판정을 유지하는 비율.
-    pub retention: f64,
     pub trace: bool,
     pub duration: bool,
 }
@@ -190,31 +188,10 @@ pub struct EvalResult {
     pub name: String,
     pub verdict: f64,
     pub evidence: Option<Rc<dyn Any>>,
-    /// 지지와 예외 게이트가 반영된 적용도.
+    /// 유효 적용도 a_eff ∈ [0, 1] = (v+1)/2 · Π_예외 (1 − F·(v_j+1)/2)
     pub applicability: f64,
     /// `EvalOption::trace`가 켜졌을 때만 채운다.
     pub trace: Vec<TraceEntry>,
-    pub tick_trace: Option<TickTrace>,
-    #[doc(hidden)]
-    pub next_forces: Vec<f64>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct TickTrace {
-    pub previous: f64,
-    pub raw: f64,
-    pub retained: f64,
-    pub edges: Vec<TickEdgeTrace>,
-}
-
-#[derive(Clone, Debug)]
-pub struct TickEdgeTrace {
-    pub source: String,
-    pub target: String,
-    pub base: f64,
-    pub current: f64,
-    pub activation: f64,
-    pub next: f64,
 }
 
 impl fmt::Debug for EvalResult {

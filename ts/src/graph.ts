@@ -8,42 +8,12 @@ import { shortName } from "./short-name.js";
 import { detectCycle } from "./detect-cycle.js";
 import { detectRunCycle } from "./detect-run-cycle.js";
 import { createTrace } from "./trace.js";
-import type { TickEdgeTrace } from './types.js';
-import { isPlainObject } from './ctx-path.js';
-import { publishBatch, publishJudgment } from "./map-context.js";
+import { publishJudgment } from "./map-context.js";
 import { safeCall } from "./safe-call.js";
 
 const runMaxDepth = 64;   // 깊이 백스톱 (모듈 스코프)
 
-const evaluateTick = Symbol();
-const nextForces = Symbol();
-type TickRow = EvalResult & { [nextForces]?: readonly number[] };
-type RecordRow = { verdict: number; results: TickRow[] };
-
 export class Graph {
-  [evaluateTick](ctx: Context, prior: RecordRow, opt: Required<EvalOption>): TickRow {
-    const saved = prior.results[0]?.[nextForces];
-    const strengths = this.defeats.map((edge, i) => edge.rates && saved?.length === this.defeats.length
-      ? saved[i] : edge.force);
-    const { results, verdictCache } = this._evaluate(ctx, opt, false, strengths);
-    const row: TickRow = results[0];
-    const raw = row.verdict, previous = prior.verdict;
-    row.verdict = opt.retention * previous + (1 - opt.retention) * raw;
-    const edges: TickEdgeTrace[] = [];
-    row[nextForces] = Object.freeze(this.defeats.map((edge, i) => {
-      if (!edge.rates) return edge.force;
-      const { decay, recovery, floor, ceiling } = edge.rates;
-      if (!decay && !recovery) return edge.force;
-      const current = strengths[i], base = edge.force;
-      const activation = Math.max(0, verdictCache.get(edge.from) ?? 0);
-      const next = Math.max(floor, Math.min(ceiling, current * (1 - decay * activation) + recovery * (base - current)));
-      if (opt.trace) edges.push(Object.freeze({ source: edge.from, target: edge.to, base, current, activation, next }));
-      return next;
-    }));
-    if (opt.trace) row.tickTrace = Object.freeze({ previous, raw, retained: row.verdict, edges: Object.freeze(edges) });
-    return row;
-  }
-
   readonly name: string;
   rules: RuleMeta[] = [];
   roles = new Map<string, string>();
@@ -225,7 +195,7 @@ export class Graph {
     return { fnMap, qualMap, strMap, specsMap, edges, forces, roleMap, cycles, supersedeBy, attackerSet, claims };
   }
 
-  private _evaluate(ctx: Context, opt: Required<EvalOption>, full: boolean, current?: number[]): {
+  private _evaluate(ctx: Context, opt: Required<EvalOption>, full: boolean): {
     results: EvalResult[];
     active: Map<string, boolean>;
     ruleVerdict: Map<string, number>;
@@ -234,14 +204,6 @@ export class Graph {
     excluded: Set<string>;
   } {
     const { fnMap, qualMap, strMap, specsMap, edges, forces, roleMap, cycles, supersedeBy, attackerSet, claims } = this.plan(opt);
-    if (current) {
-      const positions = new Map<string, number>();
-      this.defeats.forEach(({ to }, i) => {
-        const index = positions.get(to) ?? 0;
-        forces.get(to)![index] = current[i];
-        positions.set(to, index + 1);
-      });
-    }
     // Evaluation state
     const ran = new Set<string>();
     const active = new Map<string, boolean>();          // derived: ruleVerdict > -1
@@ -293,7 +255,7 @@ export class Graph {
         (edges.get(id) ?? []).forEach((source, i) => {
           const score = Math.max(0, evalFn(source));
           if (supports.get(id)?.has(source)) pro += fl[i] * score ** opt.n;
-          else if (isExceptAttacker(source)) gate *= Math.max(0, 1 - fl[i] * score);
+          else if (isExceptAttacker(source)) gate *= 1 - fl[i] * score;
           else con += fl[i] * score ** opt.n;
         });
         if (base === -1) active.set(id, pro > 0);
@@ -431,14 +393,12 @@ function resolveOption(opt?: EvalOption): Required<EvalOption> {
     return value;
   };
   const resolved = {
-    retention: opt?.retention ?? 0,
     alpha: scale(opt?.alpha),
     n: scale(opt?.n),
     method: opt?.method ?? EvalMethod.Matrix,
     trace: opt?.trace ?? false,
     duration: opt?.duration ?? false,
   };
-  if (!Number.isFinite(resolved.retention) || resolved.retention < 0 || resolved.retention > 1) throw new Error('invalid retention');
   if (resolved.method !== EvalMethod.Matrix && resolved.method !== EvalMethod.Recursive) {
     throw new Error("toulmin: unsupported evaluation method");
   }
@@ -481,43 +441,4 @@ function cyclicComponents(ids: Iterable<string>, edges: Map<string, string[]>): 
   }
   for (const id of ids) if (!index.has(id)) visit(id);
   return cycles;
-}
-
-/** Advance claims against the prior snapshot, then stops against all new claims. */
-export function tick(ctx: Context, graphs: Graph[], stops: Graph[], options: Record<string, EvalOption> = {}): Record<string, EvalResult> {
-  if (!ctx || !graphs.length || !stops.length) throw new Error("tick requires context, claims and stop graphs");
-  const old = ctx.get("judgments");
-  if (old != null && !isPlainObject(old)) throw new Error("invalid tick judgments");
-  const snapshot: Record<string, RecordRow> = Object.assign(Object.create(null), old);
-  const names = new Set<string>();
-  for (const graph of [...graphs, ...stops]) {
-    if (!graph?.name || names.has(graph.name)) throw new Error("tick requires distinct named graphs");
-    names.add(graph.name);
-    snapshot[graph.name] ??= { verdict: 0, results: [] };
-  }
-  if (Object.keys(options).some(k => !names.has(k))) throw new Error("unknown tick graph");
-  const pending: Record<string, EvalResult> = Object.create(null);
-  function phase(group: Graph[]) {
-    const results: Record<string, EvalResult> = Object.create(null);
-    for (const g of group) {
-      const values = new Map<string, unknown>();
-      const local: Context = {
-        get(key) {
-          if (values.has(key)) return values.get(key);
-          if (key !== "judgments") return ctx.get(key);
-          return Object.fromEntries(Object.entries(snapshot).map(([name, r]) => [name, {
-            verdict: r.verdict, results: r.results.map(row => ({ ...row, trace: row.trace?.map(t => ({ ...t })) })),
-          }]));
-        },
-        set(key, value) { values.set(key, value); },
-      };
-      const opt = Object.hasOwn(options, g.name) ? options[g.name] : undefined;
-      results[g.name] = pending[g.name] = g[evaluateTick](local, snapshot[g.name], resolveOption(opt));
-    }
-    return results;
-  }
-  for (const [name, row] of Object.entries(phase(graphs))) snapshot[name] = { verdict: row.verdict, results: [row] };
-  const result = phase(stops);
-  publishBatch(ctx, pending);
-  return result;
 }

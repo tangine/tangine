@@ -57,78 +57,10 @@ impl Rule {
             ));
         }
         self.graph.inner.borrow_mut().defeats.push(Edge {
-            rates: None,
             from: self.idx,
             to: target.idx,
             force,
             support,
-        });
-        Ok(())
-    }
-
-    /// 틱마다 활성도에 비례해 현재 강도를 약화한다. 절대 하한은 0부터 초기 세기까지이며 기본값은 0이다.
-    pub fn weaken(
-        &self,
-        target: &Rule,
-        decay: f64,
-        recovery: f64,
-        floor: Option<f64>,
-    ) -> Result<(), Error> {
-        self.tick_rates(target, decay, recovery, false, floor)
-    }
-
-    /// 틱마다 활성도에 비례해 현재 강도를 강화한다. 절대 상한은 초기 세기 이상 2.0 이하이며 기본값은 2.0이다.
-    pub fn strengthen(
-        &self,
-        target: &Rule,
-        growth: f64,
-        recovery: f64,
-        ceiling: Option<f64>,
-    ) -> Result<(), Error> {
-        self.tick_rates(target, growth, recovery, true, ceiling)
-    }
-
-    fn tick_rates(
-        &self,
-        target: &Rule,
-        rate: f64,
-        recovery: f64,
-        grow: bool,
-        limit: Option<f64>,
-    ) -> Result<(), Error> {
-        self.same_graph(target, "tick")?;
-        let mut graph = self.graph.inner.borrow_mut();
-        let edge = graph
-            .defeats
-            .iter_mut()
-            .rev()
-            .find(|e| e.from == self.idx && e.to == target.idx)
-            .ok_or_else(|| {
-                Error::new(ErrorKind::InvalidArg, "wire edge before setting tick rates")
-            })?;
-        if edge.rates.is_some() {
-            return Err(Error::new(ErrorKind::Duplicate, "duplicate tick rates"));
-        }
-        let (floor, ceiling) = if grow {
-            (0., limit.unwrap_or(2.))
-        } else {
-            (limit.unwrap_or(0.), 1.)
-        };
-        if ![rate, recovery].iter().all(|x| (0.0..=1.0).contains(x))
-            || !(0.0..=edge.force).contains(&floor)
-            || !(edge.force..=2.0).contains(&ceiling)
-        {
-            return Err(Error::new(
-                ErrorKind::InvalidArg,
-                "invalid tick rate or bound",
-            ));
-        }
-        edge.rates = Some(crate::graph::TickRates {
-            base: edge.force,
-            growth: if grow { rate } else { -rate },
-            recovery,
-            floor,
-            ceiling,
         });
         Ok(())
     }
@@ -139,7 +71,6 @@ impl Rule {
     pub fn supersedes(&self, target: &Rule) -> Result<(), Error> {
         self.same_graph(target, "supersedes")?;
         self.graph.inner.borrow_mut().supersedes.push(Edge {
-            rates: None,
             from: self.idx,
             to: target.idx,
             force: 1.0,

@@ -46,25 +46,6 @@ class EvalOption:
     duration: bool = False
     alpha: float = 0.0
     n: float = 0.0
-    retention: float = 0.0
-
-
-@dataclass(frozen=True)
-class TickEdgeTrace:
-    source: str
-    target: str
-    base: float
-    current: float
-    activation: float
-    next: float
-
-
-@dataclass(frozen=True)
-class TickTrace:
-    previous: float
-    raw: float
-    retained: float
-    edges: tuple[TickEdgeTrace, ...]
 
 
 @dataclass
@@ -91,8 +72,6 @@ class EvalResult:
     # 유효 적용도 = (alpha · (1+base)/2 + support) / (alpha+support) · gate
     applicability: float = 0.0
     trace: list[TraceEntry] = field(default_factory=list)
-    tick_trace: TickTrace | None = None
-    _next_forces: tuple[float, ...] = field(default=(), repr=False)
 
 
 # EvalResult 이후 -- 타입 별칭은 런타임 즉시 평가

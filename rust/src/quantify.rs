@@ -103,7 +103,7 @@ impl Rule {
                     verdict: score,
                     evidence: ev,
                     applicability: (score + 1.0) / 2.0,
-                    ..Default::default()
+                    trace: vec![],
                 });
             }
             Ok((v, Some(Rc::new(evidence))))

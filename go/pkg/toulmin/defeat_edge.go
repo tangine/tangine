@@ -3,9 +3,6 @@
 package toulmin
 
 type defeatEdge struct {
-	ratesSet           bool
-	floor, ceiling     float64
-	decay, recovery    float64
 	fromIndex, toIndex int
 	from               string
 	to                 string

@@ -43,29 +43,11 @@ export interface EvalOption {
   alpha?: number;
   /** Power applied to each positive support or rebuttal score. Zero or omitted selects 1. */
   n?: number;
-  retention?: number;
   trace?: boolean;
   duration?: boolean;
 }
 
-export interface TickEdgeTrace {
-  source: string;
-  target: string;
-  base: number;
-  current: number;
-  activation: number;
-  next: number;
-}
-
-export interface TickTrace {
-  previous: number;
-  raw: number;
-  retained: number;
-  edges: readonly TickEdgeTrace[];
-}
-
 export interface EvalResult {
-  tickTrace?: TickTrace;
   name: string;
   verdict: number;
   evidence?: unknown;

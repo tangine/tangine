@@ -43,16 +43,6 @@ pub(crate) struct Edge {
     pub to: usize,
     pub force: f64,
     pub support: bool,
-    pub rates: Option<TickRates>,
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct TickRates {
-    pub base: f64,
-    pub growth: f64,
-    pub recovery: f64,
-    pub floor: f64,
-    pub ceiling: f64,
 }
 
 pub(crate) struct GraphInner {
@@ -264,7 +254,7 @@ impl Graph {
         })
     }
 
-    pub(crate) fn snapshot(&self) -> Snapshot {
+    fn snapshot(&self) -> Snapshot {
         let g = self.inner.borrow();
         Snapshot {
             names: g.rules.iter().map(|r| r.name.clone()).collect(),
