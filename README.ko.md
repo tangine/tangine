@@ -332,3 +332,19 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 ## 라이선스
 
 MIT. 논문은 CC BY 4.0이다 — `NOTICE` 참조.
+
+## Go에서 여러 논증을 한 틱 평가하기
+
+한 그래프는 한 논증이다. 한 틱에는 일반 그래프와 종료 그래프가 각각 하나 이상 있어야 한다. 두 집합에 속하는 모든 그래프의 이름은 비어 있지 않고 서로 달라야 한다.
+
+```go
+stops, err := toulmin.Tick(ctx, []*toulmin.Graph{a, b}, []*toulmin.Graph{done}, nil)
+if err != nil {
+    return err
+}
+finished := stops["done"].Verdict > 0 // 종료 그래프 이름이 done인 예
+```
+
+일반 그래프들은 직전 판정만 읽는다. 처음 참여해 판정이 없는 그래프의 초기값은 0이고 근거는 없다. 종료 그래프들은 이번 일반 판정과 직전 종료 판정을 읽는다. 두 단계가 성공하면 모든 판정을 함께 `ctx["judgments"]`에 저장하고 종료 판정들을 이름별로 반환한다. 네 번째 인자로 그래프 이름별 `map[string]toulmin.EvalOption`을 줄 수 있다.
+
+호출자가 같은 맥락으로 다음 틱을 시작하고 종료 조건과 횟수 상한을 관리한다. 다른 입력을 평가할 때는 새 맥락을 사용한다. 한 맥락에는 한 번에 하나의 틱만 실행한다. 규칙은 입력과 근거를 변경하지 않아야 한다. 각 그래프가 맥락에 쓴 임시 값은 공유하지 않는다. 외부 부작용은 되돌릴 수 없다.

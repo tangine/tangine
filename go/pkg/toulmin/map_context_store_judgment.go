@@ -3,5 +3,7 @@
 package toulmin
 
 func (c *MapContext) storeJudgment(name string, verdict float64, results []EvalResult) {
+	c.judgmentMu.RLock()
+	defer c.judgmentMu.RUnlock()
 	c.judgments.Store(name, judgmentRecord(verdict, results))
 }

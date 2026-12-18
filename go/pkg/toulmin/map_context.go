@@ -11,7 +11,8 @@ import "sync"
 // generation that forgets earlier results. A host Context that embeds
 // *MapContext keeps the memo as long as its writes go through MapContext.Set.
 type MapContext struct {
-	judgments sync.Map
-	data      map[string]any
-	memo      *ruleMemo
+	judgmentMu sync.RWMutex
+	judgments  sync.Map
+	data       map[string]any
+	memo       *ruleMemo
 }

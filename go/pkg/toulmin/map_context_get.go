@@ -5,6 +5,8 @@ package toulmin
 // Get returns the value for key and whether it was found.
 func (c *MapContext) Get(key string) (any, bool) {
 	if key == "judgments" {
+		c.judgmentMu.RLock()
+		defer c.judgmentMu.RUnlock()
 		values := map[string]any{}
 		c.judgments.Range(func(k, v any) bool {
 			record := v.(map[string]any)
