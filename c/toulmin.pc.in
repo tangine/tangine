@@ -4,6 +4,6 @@ libdir=${prefix}/lib
 
 Name: toulmin
 Description: Toulmin argumentation-based rule engine for C
-Version: 0.10.0
+Version: 1.0.0
 Cflags: -I${includedir}
 Libs: -L${libdir} -ltoulmin -lm

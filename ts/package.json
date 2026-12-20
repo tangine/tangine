@@ -1,6 +1,6 @@
 {
   "name": "toulmin",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "description": "Toulmin argumentation-based rule engine for TypeScript",
   "type": "module",
   "main": "./dist/index.js",

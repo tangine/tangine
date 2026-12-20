@@ -1,6 +1,6 @@
 [package]
 name = "toulmin"
-version = "0.10.0"
+version = "1.0.0"
 edition = "2021"
 description = "Toulmin argumentation-based rule engine for Rust"
 license = "MIT"
