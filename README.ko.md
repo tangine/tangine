@@ -329,6 +329,10 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 
 이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
+## 기여자
+
+[박준우](https://github.com/park-jun-woo)가 설계와 개발을 주도하고, [OpenAI Codex](https://github.com/codex)와 Claude가 구현과 문서 작성에 참여했다.
+
 ## 라이선스
 
 MIT. 논문은 CC BY 4.0이다 — `NOTICE` 참조.

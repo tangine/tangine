@@ -405,6 +405,10 @@ TANGEUL, the markdown policy language that compiles onto this engine (parser, va
 
 This project implements the argumentation model of the philosopher Stephen Toulmin (1922–2009) and takes its name from that model. It is an independent project. It is not affiliated with, endorsed by, or sponsored by Stephen Toulmin, his estate, or any institution associated with him.
 
+## Contributors
+
+[Park Jun Woo](https://github.com/park-jun-woo) leads design and development. [OpenAI Codex](https://github.com/codex) and Claude contributed to the implementation and documentation.
+
 ## License
 
 MIT. The papers are CC BY 4.0 — see `NOTICE`.
