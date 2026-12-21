@@ -2,12 +2,14 @@ name: c
 on:
   push: { paths: ["c/**"] }
   pull_request: { paths: ["c/**"] }
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix: { cc: [gcc, clang] }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: make -C c clean test CC=${{ matrix.cc }}
       - run: make -C c clean test CC=${{ matrix.cc }} CFLAGS="-std=c11 -Wall -Wextra -Werror -g -fsanitize=address,undefined -Iinclude"
