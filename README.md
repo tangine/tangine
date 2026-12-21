@@ -1,4 +1,4 @@
-# tangine
+# Tangine · 천신(天神)
 
 <p align="center">
   <img src="images/toulmin.webp" alt="tangine" width="100%">
