@@ -1,22 +1,22 @@
-# toulmin — Go
+# tangine — Go
 
-[toulmin](https://github.com/toulminhq/toulmin)(Toulmin 논증 모델 기반 규칙 엔진)의 Go 포트이자 참조 구현이다. 규칙은 Go 함수다. 예외는 그래프 엣지다.
+[tangine](https://github.com/tangine/tangine)(Toulmin 논증 모델 기반 규칙 엔진)의 Go 포트이자 참조 구현이다. 규칙은 Go 함수다. 예외는 그래프 엣지다.
 
-모든 포트가 공유하는 개념(defeats graph, verdict, 등급 규칙, 공격 강도, Level, Run)은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin/blob/main/README.ko.md)에 있다. 이 README는 Go API를 다룬다.
+모든 포트가 공유하는 개념(defeats graph, verdict, 등급 규칙, 공격 강도, Level, Run)은 [tangine 저장소 README](https://github.com/tangine/tangine/blob/main/README.ko.md)에 있다. 이 README는 Go API를 다룬다.
 
 - [`MANUAL.md`](MANUAL.md) — AI 에이전트용 매뉴얼(영어)
-- [`pkg/README.md`](pkg/README.md), [`pkg/toulmin/README.md`](pkg/toulmin/README.md) — 패키지 참조
+- [`pkg/README.md`](pkg/README.md), [`pkg/tangine/README.md`](pkg/tangine/README.md) — 패키지 참조
 
 ## 설치
 
 ```bash
-go get github.com/toulminhq/toulmin/go/pkg/toulmin
+go get github.com/tangine/tangine/go/pkg/tangine
 ```
 
 ## 빠른 시작
 
 ```go
-g := toulmin.NewGraph("api:access")
+g := tangine.NewGraph("api:access")
 auth    := g.Rule(isAuthenticated)
 blocked := g.Counter(isIPBlocked)
 exempt  := g.Except(isInternalIP)
@@ -39,11 +39,11 @@ func fn(ctx Context, backing Backing) (float64, any) // v ∈ [-1, +1]. (bool, a
 ## 평가 옵션
 
 ```go
-ctx := toulmin.NewContext()
+ctx := tangine.NewContext()
 ctx.Set("req", req)
 verdict, evidence, err := g.Evaluate(ctx)                                                         // 기본 (비순환)
-verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                          // trace 포함
-verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // 소요시간 측정 (trace 자동 활성화)
+verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Trace: true})                          // trace 포함
+verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Duration: true})                       // 소요시간 측정 (trace 자동 활성화)
 ```
 
 ### 지지와 반박의 계산
@@ -51,7 +51,7 @@ verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})    
 기본값 `Matrix`는 DAG만 허용한다. `Evaluate`와 `Run`에서 `Recursive`를 선택하면 자기 반박과 상호 반박을 허용한다. `Trace`는 평가 기록을 남기며 `Duration`은 기록과 실행 시간 측정을 함께 켠다.
 
 ```go
-opt := toulmin.EvalOption{Method: toulmin.Recursive, Alpha: 2, N: 1}
+opt := tangine.EvalOption{Method: tangine.Recursive, Alpha: 2, N: 1}
 verdict, evidence, err := g.Evaluate(ctx, opt)
 ```
 
@@ -73,14 +73,14 @@ Alpha와 N은 생략하거나 0이면 1을 사용한다. 음수와 비유한 값
 상호 반박도 기존 `Attacks`로 연결한다. 아래에서 B와 C는 한 번씩 실행되고, 두 판정의 수치만 반복 갱신한다. 최종 판정과 근거는 A에 속한다. 각 순환 묶음은 최대 4,096회까지 갱신한다. 수렴하지 않으면 오류를 반환하며 기존 판정 기록을 덮어쓰지 않는다.
 
 ```go
-g := toulmin.NewGraph("advance")
+g := tangine.NewGraph("advance")
 a := g.Rule(hasFreeSpace)
 b := g.Counter(hasObstacle)
 c := g.Counter(isFalseDetection)
 b.Attacks(a)
 c.Attacks(b)
 b.Attacks(c)
-verdict, evidence, trace, err := g.EvaluateTrace(ctx, toulmin.EvalOption{Method: toulmin.Recursive})
+verdict, evidence, trace, err := g.EvaluateTrace(ctx, tangine.EvalOption{Method: tangine.Recursive})
 ```
 
 현재 판정과 평형값 사이의 최대 오차가 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 해당 그래프는 오류를 반환한다. 특히 N이 1보다 크면 진동할 수 있다. 순환에 포함된 Except, Supersedes 간 순환, Run 하위 그래프의 실행 순환은 계속 금지한다. 순환 밖에서 들어오는 예외는 허용한다.
@@ -99,7 +99,7 @@ type Spec interface {
 같은 함수 + 다른 spec = 다른 규칙. 클로저 팩토리 없이 규칙을 재사용한다:
 
 ```go
-g := toulmin.NewGraph("access")
+g := tangine.NewGraph("access")
 admin  := g.Rule(isInRole).With(&RoleSpec{Role: "admin"})
 editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 ```
@@ -111,7 +111,7 @@ spec이 `nil`이면 규칙에 판정 기준이 필요 없다는 뜻이다. Spec 
 `EvalOption{Trace: true}`로 각 규칙의 판정 근거를 추적한다:
 
 ```go
-ctx := toulmin.NewContext()
+ctx := tangine.NewContext()
 verdict, evidence, trace, err := g.EvaluateTrace(ctx)
 for _, t := range trace {
     fmt.Printf("%s role=%s activated=%v level=%v excluded=%v evidence=%v\n",
@@ -119,7 +119,7 @@ for _, t := range trace {
 }
 ```
 
-`Excluded`는 크리스프하게 배제(superseded)된 노드를 표시하고, `Level`은 그 크리스프 리포팅 레벨이다(위 참조). `Evidence`는 규칙 함수의 두 번째 반환값이다 — 위치·수량이 명시된 위반을 담으려면 `Fact{Where, Expected, Actual}`를 반환하고 하류에서 `t.Evidence.(toulmin.Fact)`로 회수한다.
+`Excluded`는 크리스프하게 배제(superseded)된 노드를 표시하고, `Level`은 그 크리스프 리포팅 레벨이다(위 참조). `Evidence`는 규칙 함수의 두 번째 반환값이다 — 위치·수량이 명시된 위반을 담으려면 `Fact{Where, Expected, Actual}`를 반환하고 하류에서 `t.Evidence.(tangine.Fact)`로 회수한다.
 
 모더레이션 로그, 감사 추적, 디버깅 — 별도 로깅 없이 엔진이 제공한다.
 
@@ -133,7 +133,7 @@ for _, t := range trace {
 
 ```go
 g.Rule(isAuthenticated).
-    RunOn(func(self toulmin.TraceEntry, t toulmin.Trace) error {
+    RunOn(func(self tangine.TraceEntry, t tangine.Trace) error {
         return audit(self)                  // self = 이 핸들러가 달린 자기 노드 (적용되어 우세)
     })
 
@@ -171,11 +171,11 @@ order.RunOn(logOrder).Run(notifyGraph)   // Active order → notify 그래프 Ru
 ```go
 func TestAccessPolicy(t *testing.T) {
     g := buildAccessGraph()
-    toulmin.RunCases(t, g, []toulmin.TestCase{
-        {Name: "admin 허용",      Context: &Ctx{Role: "admin"},  Expect: toulmin.VerdictAbove(0)},
-        {Name: "차단 IP 거부",     Context: &Ctx{IP: "blocked"},  Expect: toulmin.VerdictAtMost(0)},
-        {Name: "미인증 거부",      Context: &Ctx{User: nil},      Expect: toulmin.NoResult},
-        {Name: "부분 재정의",      Context: &Ctx{Role: "editor"}, Expect: toulmin.VerdictBetween(0, 0.5)},
+    tangine.RunCases(t, g, []tangine.TestCase{
+        {Name: "admin 허용",      Context: &Ctx{Role: "admin"},  Expect: tangine.VerdictAbove(0)},
+        {Name: "차단 IP 거부",     Context: &Ctx{IP: "blocked"},  Expect: tangine.VerdictAtMost(0)},
+        {Name: "미인증 거부",      Context: &Ctx{User: nil},      Expect: tangine.NoResult},
+        {Name: "부분 재정의",      Context: &Ctx{Role: "editor"}, Expect: tangine.VerdictBetween(0, 0.5)},
     })
 }
 ```
@@ -190,7 +190,7 @@ func TestAccessPolicy(t *testing.T) {
 ## CLI
 
 ```bash
-toulmin evaluate    # 예시 실행
+tangine evaluate    # 예시 실행
 ```
 
 ## 프레임워크 패키지
@@ -199,25 +199,25 @@ toulmin evaluate    # 예시 실행
 
 | 패키지 | 도메인 | 핵심 API |
 |---|---|---|
-| `pkg/toulmin` | 코어 엔진 | `Graph`, `EvalOption` |
-| `tangostd/policy` | 접근 제어 (인증, 인가, IP, Rate limit) | `Guard` (net/http 미들웨어) |
-| `tangostd/state` | 상태 전이 (FSM) | `Machine.Can`, `Mermaid()` |
-| `tangostd/approve` | 다단계 결재 | `Flow.Evaluate` |
-| `tangostd/price` | 할인 판정 (쿠폰, 멤버십) | `Pricer.Evaluate` |
-| `tangostd/feature` | 피처 플래그 (롤아웃, 토글) | `Flags.IsEnabled` |
-| `tangostd/moderate` | 콘텐츠 모더레이션 (혐오, 스팸) | `Moderator.Review` |
+| `pkg/tangine` | 코어 엔진 | `Graph`, `EvalOption` |
+| `tangstd/policy` | 접근 제어 (인증, 인가, IP, Rate limit) | `Guard` (net/http 미들웨어) |
+| `tangstd/state` | 상태 전이 (FSM) | `Machine.Can`, `Mermaid()` |
+| `tangstd/approve` | 다단계 결재 | `Flow.Evaluate` |
+| `tangstd/price` | 할인 판정 (쿠폰, 멤버십) | `Pricer.Evaluate` |
+| `tangstd/feature` | 피처 플래그 (롤아웃, 토글) | `Flags.IsEnabled` |
+| `tangstd/moderate` | 콘텐츠 모더레이션 (혐오, 스팸) | `Moderator.Review` |
 
-프레임워크 패키지와 TANGO 런타임 패키지(auth, cache, response, queue 등)는 별도 저장소 [github.com/toulminhq/tangostd](https://github.com/toulminhq/tangostd)에 있고 `github.com/toulminhq/tangostd/<패키지>`로 import한다. 이 저장소에는 코어 `pkg/toulmin`만 남아 있다.
+프레임워크 패키지와 TANGDOWN 런타임 패키지(auth, cache, response, queue 등)는 별도 저장소 [github.com/tangine/tangstd](https://github.com/tangine/tangstd)에 있고 `github.com/tangine/tangstd/<패키지>`로 import한다. 이 저장소에는 코어 `pkg/tangine`만 남아 있다.
 
-프레임워크 없이 코어만 써도 된다. [toulmin 색인](https://github.com/toulminhq/toulmin/blob/main/README.ko.md)의 킬러 예제처럼 직접 규칙 함수를 작성하는 게 가장 유연하다.
+프레임워크 없이 코어만 써도 된다. [tangine 색인](https://github.com/tangine/tangine/blob/main/README.ko.md)의 킬러 예제처럼 직접 규칙 함수를 작성하는 게 가장 유연하다.
 
 ## TANGEUL
 
-이 엔진 위에 컴파일되는 마크다운 정책 언어 TANGEUL(파서·검증기·코드 생성·effect 분석·saga 런타임·`tango` CLI)은 별도 저장소에 있다: [github.com/toulminhq/tango](https://github.com/toulminhq/tango).
+이 엔진 위에 컴파일되는 마크다운 정책 언어 TANGEUL(파서·검증기·코드 생성·effect 분석·saga 런타임·`tangdown` CLI)은 별도 저장소에 있다: [github.com/tangine/tangdown](https://github.com/tangine/tangdown).
 
 ## 이름
 
-이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
+이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현한다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
 ## 라이선스
 

@@ -6,7 +6,7 @@
 
 소프트웨어 규칙 엔진(Rego/OPA, Drools, Semgrep, JSON Schema 등)은 대개 검증 대상 데이터를 "fact(사실)"로 다룬다. 본 논문은 검증 대상이 fact가 아니라 **claim(주장)**이며, 툴민의 논증 모델(1958)이 규칙 엔진 설계에서 거의 쓰이지 않았지만 그 설계 기초로 알맞다고 논증한다.
 
-이 관점을 구현한 규칙 엔진 `toulmin`을 제시한다(이 판은 v0.9.0 기준). 툴민의 6요소(Claim, Ground, Warrant, Backing, Qualifier, Rebuttal)를 엔진 구성 요소에 대응시키고, 규칙 강도에는 Nute의 strict/defeasible/defeater 분류를, 판정값 계산에는 가중 h-Categoriser를 [-1, 1]로 옮겨 쓴다. 규칙은 판정 대상 맥락과 판정 기준(spec)을 받아 규칙값 v ∈ [-1, 1]과 증거를 돌려주는 함수이고, 규칙들은 공격 간선으로 이어진 그래프를 이룬다. v0.9.0의 판정 계산은 h-Categoriser를 네 방향으로 넓힌다: 규칙값으로 정해지는 적용도, 분모에 들어가는 반박과 적용도를 곱으로 깎는 예외의 구분, 공격 간선의 세기 F ∈ [0, 1], 그리고 판정값을 바꾸지 않고 하류 집계에서 뺄 노드를 표시하는 크리스프 배제(Supersedes)다. 같은 계산이 Go 참조 구현과 TypeScript·Python·C 포트에 있으며, 마크다운 정책 언어 TANGEUL이 코어 위의 선택적 선언 표면을 제공한다.
+이 관점을 구현한 규칙 엔진 `tangine`을 제시한다(이 판은 v0.9.0 기준). 툴민의 6요소(Claim, Ground, Warrant, Backing, Qualifier, Rebuttal)를 엔진 구성 요소에 대응시키고, 규칙 강도에는 Nute의 strict/defeasible/defeater 분류를, 판정값 계산에는 가중 h-Categoriser를 [-1, 1]로 옮겨 쓴다. 규칙은 판정 대상 맥락과 판정 기준(spec)을 받아 규칙값 v ∈ [-1, 1]과 증거를 돌려주는 함수이고, 규칙들은 공격 간선으로 이어진 그래프를 이룬다. v0.9.0의 판정 계산은 h-Categoriser를 네 방향으로 넓힌다: 규칙값으로 정해지는 적용도, 분모에 들어가는 반박과 적용도를 곱으로 깎는 예외의 구분, 공격 간선의 세기 F ∈ [0, 1], 그리고 판정값을 바꾸지 않고 하류 집계에서 뺄 노드를 표시하는 크리스프 배제(Supersedes)다. 같은 계산이 Go 참조 구현과 TypeScript·Python·C 포트에 있으며, 마크다운 정책 언어 TANGEUL이 코어 위의 선택적 선언 표면을 제공한다.
 
 설계를 두 사례로 살핀다. filefunc의 코드 구조 규칙 22개를 툴민 warrant로 옮기고 그 규칙 집합을 적용한 세 프로젝트의 수치를 보고하며, fullend의 컴파일타임·런타임 정책을 한 규칙 함수로 묶는 시점 선택적 설계를 보인다.
 
@@ -32,7 +32,7 @@
 
 1. **개념**: 검증 대상을 claim으로 보는 관점을 제시하고, 툴민의 6요소를 규칙 엔진 구성 요소에 대응시킨다(§3).
 2. **형식 정의**: 가중 h-Categoriser[3]를 규칙값·적용도, 반박과 예외의 구분, 공격 세기, 보고용 배제로 넓힌 판정 계산을 정의한다(§4).
-3. **구현**: 이 계산을 구현한 `toulmin`의 Go 참조 구현과 TypeScript·Python·C 포트, 선언 표면 TANGEUL을 기술한다(§5).
+3. **구현**: 이 계산을 구현한 `tangine`의 Go 참조 구현과 TypeScript·Python·C 포트, 선언 표면 TANGEUL을 기술한다(§5).
 4. **사례**: filefunc 규칙 22개의 변환(§6)과 fullend의 시점 통합 설계(§7)로 설계를 살핀다.
 
 ---
@@ -150,7 +150,7 @@ JWT(RFC 7519[20])는 토큰 필드를 "facts"가 아니라 "claims"라 부른다
 
 ## 4. 판정 모델
 
-본 절은 `toulmin` v0.9.0의 판정 계산을 정의한다. 정의는 Go 참조 구현(`go/pkg/toulmin`)과 그 테스트를 따르며, 네 포트가 같은 계산을 구현한다(§5.5).
+본 절은 `tangine` v0.9.0의 판정 계산을 정의한다. 정의는 Go 참조 구현(`go/pkg/tangine`)과 그 테스트를 따르며, 네 포트가 같은 계산을 구현한다(§5.5).
 
 ### 4.1 판정 그래프
 
@@ -273,7 +273,7 @@ Excluded(x)  ⇔  ∃ y : (y, x) ∈ P  그리고  a_eff(y) > 0
 모든 규칙(일반 규칙, 반박, 예외)은 같은 시그니처를 갖는다. Go에서는
 
 ```go
-func(ctx toulmin.Context, backing toulmin.Backing) (float64, any) // 규칙값 v ∈ [-1, 1], 증거
+func(ctx tangine.Context, backing tangine.Backing) (float64, any) // 규칙값 v ∈ [-1, 1], 증거
 ```
 
 이다. 첫 매개변수 `ctx`는 `Get(key string) (any, bool)`과 `Set(key string, value any)`를 가진 `Context` 인터페이스이고, 둘째 매개변수 `specs`는 규칙의 판정 기준을 런타임 값으로 전달한다. 둘째 반환값은 도메인 특화 증거(예: 위반 위치와 기대값)이며, 엔진은 이를 해석하지 않고 결과와 trace로 넘긴다. 위치·기대값·실제값을 담는 선택적 관례 타입 `Fact{Where, Expected, Actual}`도 있다.
@@ -287,7 +287,7 @@ func(ctx toulmin.Context, backing toulmin.Backing) (float64, any) // 규칙값 v
 
 ```go
 // 이진 규칙: +1 또는 -1을 돌려준다.
-func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func CheckOneFileOneFunc(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     if len(f.Funcs) > 1 {
@@ -297,7 +297,7 @@ func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64,
 }
 
 // spec을 판정 기준으로 쓰는 규칙
-func CheckLineCount(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func CheckLineCount(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     limit := specs[0].(*LineLimit)
@@ -308,7 +308,7 @@ func CheckLineCount(ctx toulmin.Context, backing toulmin.Backing) (float64, any)
 }
 
 // 등급 규칙: 분류기 점수 p ∈ [0, 1]을 규칙값 v = 2p − 1로 옮긴다.
-func LooksLikeSpam(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func LooksLikeSpam(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     p, _ := ctx.Get("spam_score")
     score := p.(float64)
     return 2*score - 1, score
@@ -328,7 +328,7 @@ warrant, 반박, 예외의 구분은 함수 시그니처가 아니라 그래프�
 Graph API는 규칙 로직(함수)과 그래프 구조(역할, qualifier, 공격, 배제)를 분리한다.
 
 ```go
-g := toulmin.NewGraph("api:access")
+g := tangine.NewGraph("api:access")
 auth    := g.Rule(isAuthenticated)
 blocked := g.Counter(isIPBlocked)
 exempt  := g.Except(isInternalIP)
@@ -343,7 +343,7 @@ hint.Attacks(auth, 0.3)      // 세기 0.3의 약한 반박
 같은 함수를 서로 다른 spec으로 등록하면 별개의 노드가 된다. 노드 식별자는 함수 식별자에 spec들의 이름과 값 직렬화를 붙여 만든다.
 
 ```go
-g := toulmin.NewGraph("access")
+g := tangine.NewGraph("access")
 admin  := g.Rule(isInRole).With(&RoleSpec{Role: "admin"})
 editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 ```
@@ -352,12 +352,12 @@ editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 
 ```go
 // 같은 IsAdult 함수, 다른 그래프, 다른 공격 관계
-votingGraph := toulmin.NewGraph("voting")
+votingGraph := tangine.NewGraph("voting")
 vw := votingGraph.Rule(IsAdult)
 vr := votingGraph.Counter(HasCriminalRecord)
 vr.Attacks(vw)
 
-contractGraph := toulmin.NewGraph("contract")
+contractGraph := tangine.NewGraph("contract")
 cw := contractGraph.Rule(IsAdult)
 cr := contractGraph.Counter(IsBankrupt)
 cr.Attacks(cw)
@@ -400,8 +400,8 @@ g.Except(suspendedVIP).Attacks(vip)   // vip를 완전히 막으면 배제도 �
 
 ```go
 results, err := g.Evaluate(ctx)                                   // 판정값 + 증거
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})   // + 노드별 trace
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true}) // + 실행 시간(trace 자동 켜짐)
+results, err = g.Evaluate(ctx, tangine.EvalOption{Trace: true})   // + 노드별 trace
+results, err = g.Evaluate(ctx, tangine.EvalOption{Duration: true}) // + 실행 시간(trace 자동 켜짐)
 ```
 
 ```go
@@ -435,7 +435,7 @@ type TraceEntry struct {
 
 ### 5.5 네 포트
 
-같은 판정 계산이 저장소의 네 디렉터리에 구현되어 있다: `go/`(참조 구현, 모듈 `github.com/park-jun-woo/toulmin/go`), `ts/`, `py/`, `c/`. Go 모듈은 GEUL 라이브러리 `github.com/geul-org/gogeul`에 의존하며, 이 의존은 TANGEUL 툴체인이 쓴다.
+같은 판정 계산이 저장소의 네 디렉터리에 구현되어 있다: `go/`(참조 구현, 모듈 `github.com/park-jun-woo/tangine/go`), `ts/`, `py/`, `c/`. Go 모듈은 GEUL 라이브러리 `github.com/geul-org/gogeul`에 의존하며, 이 의존은 TANGEUL 툴체인이 쓴다.
 
 | | Go | TypeScript | Python | C |
 |---|---|---|---|---|
@@ -451,17 +451,17 @@ type TraceEntry struct {
 
 ### 5.6 선언 표면: TANGEUL
 
-코어 엔진은 별도의 DSL을 요구하지 않는다. 규칙은 각 언어의 함수다. 그 위에 선택적으로, 비개발자가 읽고 감사할 수 있는 마크다운 정책 언어 TANGEUL(Toulmin Amgoud Nute Graph - General Encoding Unified Language)이 있다(Go 포트 `go/pkg/tango`, `go/pkg/tangeul`, CLI `tango`). TANGEUL 문서는 별도 런타임 없이 `toulmin.Graph`로 컴파일된다.
+코어 엔진은 별도의 DSL을 요구하지 않는다. 규칙은 각 언어의 함수다. 그 위에 선택적으로, 비개발자가 읽고 감사할 수 있는 마크다운 정책 언어 TANGEUL(Toulmin Amgoud Nute Graph - General Encoding Unified Language)이 있다(Go 포트 `go/pkg/tangdown`, `go/pkg/tangeul`, CLI `tangdown`). TANGEUL 문서는 별도 런타임 없이 `tangine.Graph`로 컴파일된다.
 
-- **규칙과 사안의 분리.** `tango:Rules` 절이 판정의 구현(조건식 규칙, 또는 호스트 함수를 쓰는 `uses` 규칙)과 판정 입력(`with` spec, `grounded on` 근거)을 가진다. `tango:Cases` 절은 같은 이름을 인용해 역할(일반·반박·예외), qualifier, 보고 등급만 붙인다.
+- **규칙과 사안의 분리.** `tangdown:Rules` 절이 판정의 구현(조건식 규칙, 또는 호스트 함수를 쓰는 `uses` 규칙)과 판정 입력(`with` spec, `grounded on` 근거)을 가진다. `tangdown:Cases` 절은 같은 이름을 인용해 역할(일반·반박·예외), qualifier, 보고 등급만 붙인다.
 - **정의.** 문자열 목록 정의(`` `domains` means ["a.com", "b.com"] ``)는 정확 일치 소속 검사를 하는 내장 spec이 되고, 파일 정의(`` `domains` reads `JSON list` from "./domains.json" ``)는 평가나 코드 생성 전에 한 번만 읽어 고정한다.
 - **공격과 세기.** `` don't `X` when `Y` ``는 세기 1의 공격, `` `Y` attacks `X` with force 0.5 ``는 `Y.Attacks(X, 0.5)`로 컴파일된다. 세기는 [0, 1], 소수 넷째 자리까지다. 같은 공격 문장이라도 공격자가 예외 규칙이면 게이트로, 그 밖이면 분모 항으로 계산된다(§4.4).
 - **배제.** `` `X` supersedes `Y` ``는 배제 간선이고, `` supersede in order: `A` > `B` > `C` ``는 앞→뒤의 모든 쌍(A→B, A→C, B→C)으로 펼쳐진다.
-- **원본은 `.geul`.** `tango encode`는 저작한 `.md` 표면을 로케일에 독립인 `.geul` 파일, 곧 TOULMIN 코덱을 따르는 GEUL 문서 하나[21]로 흡수한다. 이 파일은 AST와 저작한 원문 바이트를 함께 담으며, 공격 세기는 ATTACKS 레코드의 `F_FORCE` 슬롯에 실린다. 검사·효과 분석·코드 생성은 이 스트림 위에서 돌고, `tango decode`는 원문을 바이트 그대로 되살리거나(모드 1) AST에서 영어·한국어 표면을 다시 만든다(모드 2). 영어와 한국어 표면은 같은 AST로 파싱된다.
+- **원본은 `.geul`.** `tangdown encode`는 저작한 `.md` 표면을 로케일에 독립인 `.geul` 파일, 곧 TOULMIN 코덱을 따르는 GEUL 문서 하나[21]로 흡수한다. 이 파일은 AST와 저작한 원문 바이트를 함께 담으며, 공격 세기는 ATTACKS 레코드의 `F_FORCE` 슬롯에 실린다. 검사·효과 분석·코드 생성은 이 스트림 위에서 돌고, `tangdown decode`는 원문을 바이트 그대로 되살리거나(모드 1) AST에서 영어·한국어 표면을 다시 만든다(모드 2). 영어와 한국어 표면은 같은 AST로 파싱된다.
 
 TANGEUL의 조건식 규칙과 사안 합성(`checking`)은 참·거짓만 낸다(+1/−1). 등급 판정은 `(float64, any)` 호스트 함수를 `uses`로 쓸 때만 나오며, 참조 평가기는 그 판정값을 그대로 넘긴다. 다른 문서의 사안을 참조하는 `checking`은 파서와 코드 생성기는 받지만 `.geul`에는 아직 실을 수 없다.
 
-> 주(저장소 변경): 이 절이 가리키는 TANGEUL Go 구현(`go/pkg/tango`, `go/pkg/tangeul`, `tango` CLI)은 이후 별도 저장소 https://github.com/toulminhq/tango로 옮겨졌다. 위 서술은 그대로 둔다.
+> 주(저장소 변경): 이 절이 가리키는 TANGEUL Go 구현(`go/pkg/tangdown`, `go/pkg/tangeul`, `tangdown` CLI)은 이후 별도 저장소 https://github.com/tangine/tangdown로 옮겨졌다. 위 서술은 그대로 둔다.
 
 ---
 
@@ -528,7 +528,7 @@ allow if {
 
 ```go
 // OWASP API Security Top 10 (2023) API2: Broken Authentication
-func AuthEndpointRequiresClaims(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func AuthEndpointRequiresClaims(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Security.Contains("bearerAuth") && !g.PolicyRule.References("claims") {
@@ -538,7 +538,7 @@ func AuthEndpointRequiresClaims(ctx toulmin.Context, backing toulmin.Backing) (f
 }
 
 // 공개 API endpoint는 설계상 인증이 필요 없다
-func PublicEndpointException(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func PublicEndpointException(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Annotation.Contains("x-public") {
@@ -548,7 +548,7 @@ func PublicEndpointException(ctx toulmin.Context, backing toulmin.Backing) (floa
 }
 
 // 그래프 정의
-g := toulmin.NewGraph("endpoint-auth")
+g := tangine.NewGraph("endpoint-auth")
 w := g.Rule(AuthEndpointRequiresClaims)
 d := g.Except(PublicEndpointException)
 d.Attacks(w)   // 공개 endpoint면 유효 적용도 0 → 판정값 -1
@@ -597,11 +597,11 @@ d.Attacks(w)   // 공개 endpoint면 유효 적용도 0 → 판정값 -1
 
 생산 규칙 시스템이 나온 이래 소프트웨어 규칙 엔진은 검증 대상을 "fact"로 다루고 이 전제 위에 설계를 쌓아 왔다. 툴민의 논증 모델(1958)은 이미 알맞은 구조, 곧 Claim(fact가 아닌), Ground, Warrant, Backing, Qualifier, Rebuttal을 제공했지만 규칙 엔진 설계에는 거의 쓰이지 않았다.
 
-우리는 이 간극을 메우는 규칙 엔진 `toulmin`을 구현했다. 규칙은 맥락과 spec을 받아 규칙값과 증거를 돌려주는 함수다. spec은 선언 시점에 고정되는 판정 기준(Backing)이고, 맥락은 요청마다 달라지는 판정 대상의 사실(Ground)이다. 엔진은 규칙을 공격 그래프로 조직하고, 가중 h-Categoriser를 넓힌 계산으로 [-1, 1]의 판정값을 낸다. 반박은 분모로, 예외는 적용도 게이트로 계산되고, 공격 간선에는 세기를 달 수 있으며, 배제는 판정값을 건드리지 않는 크리스프 우선권을 보고한다. 같은 계산이 Go, TypeScript, Python, C 네 포트에 있고, TANGEUL이 코어 위에 감사 가능한 선언 표면과 `.geul` 원본 형식을 더한다. trace는 어떤 규칙이 어떤 역할로, 어떤 spec과 증거로 판정에 참여했는지 남긴다.
+우리는 이 간극을 메우는 규칙 엔진 `tangine`을 구현했다. 규칙은 맥락과 spec을 받아 규칙값과 증거를 돌려주는 함수다. spec은 선언 시점에 고정되는 판정 기준(Backing)이고, 맥락은 요청마다 달라지는 판정 대상의 사실(Ground)이다. 엔진은 규칙을 공격 그래프로 조직하고, 가중 h-Categoriser를 넓힌 계산으로 [-1, 1]의 판정값을 낸다. 반박은 분모로, 예외는 적용도 게이트로 계산되고, 공격 간선에는 세기를 달 수 있으며, 배제는 판정값을 건드리지 않는 크리스프 우선권을 보고한다. 같은 계산이 Go, TypeScript, Python, C 네 포트에 있고, TANGEUL이 코어 위에 감사 가능한 선언 표면과 `.geul` 원본 형식을 더한다. trace는 어떤 규칙이 어떤 역할로, 어떤 spec과 증거로 판정에 참여했는지 남긴다.
 
-코어에는 별도의 DSL이 필요 없다. v0.9.0의 Go 코어(`go/pkg/toulmin`)는 테스트를 뺀 Go 파일 95개, 빈 줄과 `//` 주석 줄을 뺀 1,078줄이다(커밋 `4a6e568`, Linux에서 `find go/pkg/toulmin -name '*.go' ! -name '*_test.go' | xargs cat | grep -v '^\s*//' | grep -v '^\s*$' | wc -l`로 잰 값). 같은 규칙 함수를 다른 그래프에서 다른 공격 관계로, 또는 다른 spec으로 다시 쓸 수 있어 규칙 로직과 그래프 구조가 분리된다. filefunc의 22개 규칙 변환은 툴민 모델이 규칙 강도 분류, 구조화된 defeasibility, 명시적 spec을 자연스럽게 수용함을 보여 주고, fullend 사례는 Ground Adapter로 같은 규칙을 여러 시점에서 다시 쓰는 설계를 보여 준다.
+코어에는 별도의 DSL이 필요 없다. v0.9.0의 Go 코어(`go/pkg/tangine`)는 테스트를 뺀 Go 파일 95개, 빈 줄과 `//` 주석 줄을 뺀 1,078줄이다(커밋 `4a6e568`, Linux에서 `find go/pkg/tangine -name '*.go' ! -name '*_test.go' | xargs cat | grep -v '^\s*//' | grep -v '^\s*$' | wc -l`로 잰 값). 같은 규칙 함수를 다른 그래프에서 다른 공격 관계로, 또는 다른 spec으로 다시 쓸 수 있어 규칙 로직과 그래프 구조가 분리된다. filefunc의 22개 규칙 변환은 툴민 모델이 규칙 강도 분류, 구조화된 defeasibility, 명시적 spec을 자연스럽게 수용함을 보여 주고, fullend 사례는 Ground Adapter로 같은 규칙을 여러 시점에서 다시 쓰는 설계를 보여 준다.
 
-`toulmin` 소프트웨어는 MIT 라이선스로 공개된다.
+`tangine` 소프트웨어는 MIT 라이선스로 공개된다.
 
 ---
 

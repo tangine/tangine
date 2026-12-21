@@ -3,7 +3,7 @@
 use std::any::Any;
 use std::rc::Rc;
 
-use toulmin::{Context, EvalOption, Graph, MapContext, Spec};
+use tangine::{Context, EvalOption, Graph, MapContext, Spec};
 
 fn ctx() -> Rc<dyn Context> {
     Rc::new(MapContext::new())

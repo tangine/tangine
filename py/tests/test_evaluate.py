@@ -1,5 +1,5 @@
 import pytest
-from toulmin import Graph, MapContext
+from tangine import Graph, MapContext
 
 
 def test_single_warrant():

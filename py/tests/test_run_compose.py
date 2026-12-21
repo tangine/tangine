@@ -1,5 +1,5 @@
 import pytest
-from toulmin import Graph, MapContext
+from tangine import Graph, MapContext
 
 
 def _active(ctx, specs):
@@ -146,7 +146,7 @@ def test_run_cycle_raises():
 
 
 def test_depth_guard_raises_on_long_chain():
-    from toulmin.graph import run_max_depth
+    from tangine.graph import run_max_depth
 
     def chain_rule(ctx, specs):
         return (True, "chain")
@@ -249,7 +249,7 @@ def test_sub_handler_error_wrapped_and_propagated():
 
 @pytest.mark.parametrize("active", [False, True])
 def test_invalid_descendant_prevents_all_callbacks(active):
-    from toulmin import EvalMethod, EvalOption
+    from tangine import EvalMethod, EvalOption
     calls = []
     root, branch, leaf = Graph("root"), Graph("branch"), Graph("leaf")
     parent = root.rule(lambda c, b: (active, calls.append("root")))

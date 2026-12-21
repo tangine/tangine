@@ -7,7 +7,7 @@ use std::any::Any;
 use std::error::Error as StdError;
 use std::rc::Rc;
 
-use toulmin::{Context, ErrorKind, Graph, MapContext, Spec};
+use tangine::{Context, ErrorKind, Graph, MapContext, Spec};
 
 #[derive(Debug)]
 struct TestSpec {

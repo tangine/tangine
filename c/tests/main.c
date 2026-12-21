@@ -2,8 +2,8 @@
 
 #include <stdio.h>
 
-int toulmin_test_checks = 0;
-int toulmin_test_failures = 0;
+int tangine_test_checks = 0;
+int tangine_test_failures = 0;
 
 /* 각 테스트 파일이 노출하는 진입점. Phase가 늘면 여기에 등록한다. */
 void test_map_context(void);
@@ -33,6 +33,6 @@ int main(void) {
     test_quantify();
     test_contract();
 
-    printf("%d checks, %d failures\n", toulmin_test_checks, toulmin_test_failures);
-    return toulmin_test_failures == 0 ? 0 : 1;
+    printf("%d checks, %d failures\n", tangine_test_checks, tangine_test_failures);
+    return tangine_test_failures == 0 ? 0 : 1;
 }

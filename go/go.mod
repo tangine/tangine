@@ -1,4 +1,4 @@
-module github.com/toulminhq/toulmin/go
+module github.com/tangine/tangine/go
 
 go 1.27.5
 

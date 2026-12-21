@@ -7,7 +7,7 @@ use crate::types::Spec;
 /// do 출력 하나가 쓰일 ctx 경로(1–2단계)(Go `OutSpec`).
 ///
 /// ```
-/// use toulmin::OutSpec;
+/// use tangine::OutSpec;
 ///
 /// let total = OutSpec { name: "total".into(), path: vec!["total".into()] };
 /// assert_eq!(total.path, vec!["total".to_string()]);

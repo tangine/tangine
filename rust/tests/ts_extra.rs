@@ -7,7 +7,7 @@ use std::cell::{Cell, RefCell};
 use std::error::Error as StdError;
 use std::rc::Rc;
 
-use toulmin::{Context, ErrorKind, EvalOption, Graph, MapContext, Spec, Trace, TraceEntry};
+use tangine::{Context, ErrorKind, EvalOption, Graph, MapContext, Spec, Trace, TraceEntry};
 
 type Out<V> = Result<(V, Option<Rc<dyn Any>>), Box<dyn StdError>>;
 

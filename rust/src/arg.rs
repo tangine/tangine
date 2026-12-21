@@ -58,7 +58,7 @@ fn cast<T: Clone + 'static>(name: &str, v: &Rc<dyn Any>) -> Result<T, Box<dyn Er
         return Ok(t.clone());
     }
     Err(format!(
-        "toulmin: input {name:?}: want {}, got {}",
+        "tangine: input {name:?}: want {}, got {}",
         want_name::<T>(),
         type_name_of(v.as_ref())
     )
@@ -88,26 +88,26 @@ pub fn arg<T: Clone + 'static>(
     name: &str,
 ) -> Result<T, Box<dyn Error>> {
     let Some(i) = input(specs, name) else {
-        return Err(format!("toulmin: missing input {name:?}").into());
+        return Err(format!("tangine: missing input {name:?}").into());
     };
     let (v, ok, mut missing) = i.resolve(ctx);
     if !missing.is_empty() {
         missing.sort();
         return Err(format!(
-            "toulmin: input {name:?}: unresolved ref {}",
+            "tangine: input {name:?}: unresolved ref {}",
             missing.join(", ")
         )
         .into());
     }
     if !ok {
         return Err(format!(
-            "toulmin: missing input {name:?}: path {} absent",
+            "tangine: missing input {name:?}: path {} absent",
             i.path.join(".")
         )
         .into());
     }
     if is_nil(v.as_ref()) {
-        return Err(format!("toulmin: input {name:?}: nil value").into());
+        return Err(format!("tangine: input {name:?}: nil value").into());
     }
     cast::<T>(name, &v)
 }

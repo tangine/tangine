@@ -5,8 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* toulmin_eval_state의 모든 배열을 해제한다(evidence 자체는 소유권 규약상 손대지 않음). */
-void toulmin__eval_state_free(toulmin_eval_state *es) {
+/* tangine_eval_state의 모든 배열을 해제한다(evidence 자체는 소유권 규약상 손대지 않음). */
+void tangine__eval_state_free(tangine_eval_state *es) {
     if (!es) return;
     if (es->attackers && es->g) {
         for (size_t i = 0; i < es->g->n_rules; i++) free(es->attackers[i]);
@@ -34,14 +34,14 @@ void toulmin__eval_state_free(toulmin_eval_state *es) {
 
 /* 인덱스 배열과 attacker 인접 리스트를 구성한다.
    0 초기화가 곧 기본값(ran=false, verdict 캐시 없음). */
-toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g, toulmin_context *ctx) {
+tangine_status tangine__eval_state_init(tangine_eval_state *es, tangine_graph *g, tangine_context *ctx) {
     memset(es, 0, sizeof *es);
     es->g = g;
     es->ctx = ctx;
-    es->err = TOULMIN_OK;
+    es->err = TANGINE_OK;
 
     size_t n = g->n_rules;
-    if (n == 0) return TOULMIN_OK;   /* 노드 없음 — 배열은 NULL 유지 */
+    if (n == 0) return TANGINE_OK;   /* 노드 없음 — 배열은 NULL 유지 */
 
     es->attackers   = calloc(n, sizeof *es->attackers);
     es->has_support = calloc(n, sizeof *es->has_support);
@@ -59,8 +59,8 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
     if (!es->attackers || !es->incoming || !es->has_support || !es->n_attackers || !es->is_attacker ||
         !es->ran || !es->active || !es->has_verdict || !es->verdict ||
         !es->rule_verdict || !es->applicability || !es->evidence || !es->excluded) {
-        toulmin__eval_state_free(es);
-        return TOULMIN_ERR_NOMEM;
+        tangine__eval_state_free(es);
+        return TANGINE_ERR_NOMEM;
     }
 
     /* 1) 노드별 attacker 수 집계 */
@@ -73,8 +73,8 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
             es->attackers[i] = malloc(es->n_attackers[i] * sizeof **es->attackers);
             es->incoming[i]    = malloc(es->n_attackers[i] * sizeof **es->incoming);
             if (!es->attackers[i] || !es->incoming[i]) {
-                toulmin__eval_state_free(es);
-                return TOULMIN_ERR_NOMEM;
+                tangine__eval_state_free(es);
+                return TANGINE_ERR_NOMEM;
             }
         }
         es->n_attackers[i] = 0;
@@ -90,5 +90,5 @@ toulmin_status toulmin__eval_state_init(toulmin_eval_state *es, toulmin_graph *g
         es->is_attacker[from] = true;
     }
 
-    return TOULMIN_OK;
+    return TANGINE_OK;
 }

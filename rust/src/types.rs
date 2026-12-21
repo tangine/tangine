@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::trace::Trace;
 
-/// 요청마다 바뀌는 사실을 담는 저장소(Go `Context`, Python·TS `Context`, C `toulmin_context`).
+/// 요청마다 바뀌는 사실을 담는 저장소(Go `Context`, Python·TS `Context`, C `tangine_context`).
 ///
 /// `set`이 `&self`를 받는 것은 Run 핸들러가 `Trace::ctx()`로 받은 공유 참조에 값을
 /// 쓸 수 있게 하기 위해서다(다른 포트의 ctx는 공유·가변 객체다). 구현체는 내부

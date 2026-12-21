@@ -19,7 +19,7 @@ use crate::value_fmt::fmt_value;
 ///
 /// ```
 /// use std::rc::Rc;
-/// use toulmin::InSpec;
+/// use tangine::InSpec;
 ///
 /// let list = InSpec { name: "list".into(), path: vec!["exam-list".into()], ..Default::default() };
 /// let key = InSpec { name: "key".into(), value: Rc::new("money".to_string()), ..Default::default() };

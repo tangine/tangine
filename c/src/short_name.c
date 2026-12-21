@@ -8,7 +8,7 @@
    연속 부분열을 돌려준다 (Python/Go 포트와 동작 일치). 결과는 항상 full의 접미사이므로
    새 할당 없이 full 내부를 가리키는 포인터를 반환한다.
    예: "github.com/example/pkg.IsAdult#Spec{...}" → "IsAdult#Spec{...}" */
-const char *toulmin__short_name(const char *full) {
+const char *tangine__short_name(const char *full) {
     const char *hash = strchr(full, '#');
     const char *base_end = hash ? hash : full + strlen(full);
     const char *dot = NULL;

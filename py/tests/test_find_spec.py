@@ -1,4 +1,4 @@
-from toulmin import find_spec
+from tangine import find_spec
 
 
 class TestSpec:

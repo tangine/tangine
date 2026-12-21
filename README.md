@@ -1,29 +1,29 @@
-# toulmin
+# tangine
 
 <p align="center">
-  <img src="images/toulmin.webp" alt="toulmin" width="100%">
+  <img src="images/toulmin.webp" alt="tangine" width="100%">
 </p>
 
-[![version](https://img.shields.io/badge/version-v1.0.1-blue)](https://github.com/toulminhq/toulmin/releases)
+[![version](https://img.shields.io/badge/version-v1.0.1-blue)](https://github.com/tangine/tangine/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](https://opensource.org/licenses/MIT)
 
 **if-else를 그만 중첩하라. 규칙을 선언하고, 관계를 선언하라.**
 
 TypeScript, Python, Go, C, Rust 룰 엔진. 규칙은 함수다. 예외는 그래프 엣지다. DSL 없음. 사이드카 없음. 새 언어 없음.
 
-이 저장소는 toulmin의 모든 포트를 언어별 폴더(`go/`, `ts/`, `py/`, `c/`, `rust/`)로 한곳에 담고, 포트들이 공유하는 개념과 논문을 함께 둔다. 설치·사용법·API 세부는 각 폴더의 README에 있다.
+이 저장소는 tangine의 모든 포트를 언어별 폴더(`go/`, `ts/`, `py/`, `c/`, `rust/`)로 한곳에 담고, 포트들이 공유하는 개념과 논문을 함께 둔다. 설치·사용법·API 세부는 각 폴더의 README에 있다.
 
 ## 포트
 
 | 언어 | 폴더 | 패키지 | 설치 |
 |---|---|---|---|
-| Go | [go/](https://github.com/toulminhq/toulmin/tree/main/go) | `github.com/toulminhq/toulmin/go/pkg/toulmin` | `go get github.com/toulminhq/toulmin/go/pkg/toulmin` |
-| TypeScript | [ts/](https://github.com/toulminhq/toulmin/tree/main/ts) | npm `toulmin` | `npm install toulmin` |
-| Python | [py/](https://github.com/toulminhq/toulmin/tree/main/py) | PyPI `toulmin` (planned) | `pip install toulmin` |
-| C | [c/](https://github.com/toulminhq/toulmin/tree/main/c) | `toulmin` (C11 정적 라이브러리) | `c/` 폴더를 vendoring하고 `make build`, 또는 `make install` (그 README 참조) |
-| Rust | [rust/](https://github.com/toulminhq/toulmin/tree/main/rust) | crate `toulmin` | `cargo add toulmin --git https://github.com/toulminhq/toulmin` |
+| Go | [go/](https://github.com/tangine/tangine/tree/main/go) | `github.com/tangine/tangine/go/pkg/tangine` | `go get github.com/tangine/tangine/go/pkg/tangine` |
+| TypeScript | [ts/](https://github.com/tangine/tangine/tree/main/ts) | npm `tangine` | `npm install ./ts` |
+| Python | [py/](https://github.com/tangine/tangine/tree/main/py) | PyPI `tangine` (planned) | `pip install ./py` |
+| C | [c/](https://github.com/tangine/tangine/tree/main/c) | `tangine` (C11 정적 라이브러리) | `c/` 폴더를 vendoring하고 `make build`, 또는 `make install` (그 README 참조) |
+| Rust | [rust/](https://github.com/tangine/tangine/tree/main/rust) | crate `tangine` | `cargo add tangine --git https://github.com/tangine/tangine` |
 
-Go 포트가 참조 구현이다. AI 에이전트용 매뉴얼은 [`go/MANUAL.md`](https://github.com/toulminhq/toulmin/blob/main/go/MANUAL.md)다.
+Go 포트가 참조 구현이다. AI 에이전트용 매뉴얼은 [`go/MANUAL.md`](https://github.com/tangine/tangine/blob/main/go/MANUAL.md)다.
 
 ## 예시
 
@@ -71,7 +71,7 @@ verdict, evidence = g.evaluate(MapContext())
 ### Go
 
 ```go
-g := toulmin.NewGraph("api:access")
+g := tangine.NewGraph("api:access")
 auth    := g.Rule(isAuthenticated)
 blocked := g.Counter(isIPBlocked)
 exempt  := g.Except(isInternalIP)
@@ -84,17 +84,17 @@ verdict, evidence, err := g.Evaluate(ctx)
 ### C
 
 ```c
-toulmin_graph *g = toulmin_graph_create("api:access");
-toulmin_rule *auth    = toulmin_graph_rule(g, is_authenticated, NULL);
-toulmin_rule *blocked = toulmin_graph_counter(g, is_ip_blocked, NULL);
-toulmin_rule *exempt  = toulmin_graph_except(g, is_internal_ip, NULL);
-toulmin_rule_attacks(blocked, auth);
-toulmin_rule_attacks(exempt, blocked);
+tangine_graph *g = tangine_graph_create("api:access");
+tangine_rule *auth    = tangine_graph_rule(g, is_authenticated, NULL);
+tangine_rule *blocked = tangine_graph_counter(g, is_ip_blocked, NULL);
+tangine_rule *exempt  = tangine_graph_except(g, is_internal_ip, NULL);
+tangine_rule_attacks(blocked, auth);
+tangine_rule_attacks(exempt, blocked);
 
-toulmin_eval_result *res = NULL;
-if (toulmin_graph_evaluate(g, ctx, NULL, &res) == TOULMIN_OK) {
+tangine_eval_result *res = NULL;
+if (tangine_graph_evaluate(g, ctx, NULL, &res) == TANGINE_OK) {
     bool allowed = res->verdict > 0;
-    toulmin_eval_result_destroy(res);
+    tangine_eval_result_destroy(res);
 }
 ```
 
@@ -182,7 +182,7 @@ if user != nil {
 }
 ```
 
-toulmin: **요구사항마다 2줄, 기존 코드 변경 없음.** if-else: **매번 전체 구조 재작성.**
+tangine: **요구사항마다 2줄, 기존 코드 변경 없음.** if-else: **매번 전체 구조 재작성.**
 
 ## 핵심 개념
 
@@ -201,8 +201,8 @@ def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 func fn(ctx Context, backing Backing) (float64, any) // v in [-1, +1]; the (bool, any) form is deprecated, removed in the next cleanup
 
 // C
-bool toulmin_rule_func(...);     /* register with toulmin_graph_rule / _counter / _except */
-toulmin_verdict_func(... double *out_verdict); /* register with toulmin_graph_rule_verdict / _counter_verdict / _except_verdict */
+bool tangine_rule_func(...);     /* register with tangine_graph_rule / _counter / _except */
+tangine_verdict_func(... double *out_verdict); /* register with tangine_graph_rule_verdict / _counter_verdict / _except_verdict */
 ```
 
 - `ctx` = get/set 기반의 요청별 컨텍스트 (사용자, IP, 컨텍스트)
@@ -229,7 +229,7 @@ const isInRole: RuleFunc = (ctx, specs) => {
 | **Except** | 예외 — 공격만 한다 (자기 결론 없음) |
 
 ```go
-g := toulmin.NewGraph("voting")
+g := tangine.NewGraph("voting")
 auth     := g.Rule(isAdult)
 criminal := g.Counter(hasCriminalRecord)
 expunged := g.Except(isExpunged)
@@ -241,7 +241,7 @@ expunged.Attacks(criminal)  // expungement neutralizes criminal record
 
 **Supersedes는 크리스프한 우선권이다.** `Attacks`는 h-Categoriser에 가중치로 반영되지만 `winner.Supersedes(loser)`는 그렇지 않다. `winner`의 적용도 `a_eff > 0`이면 `loser`는 verdict가 낮아지는 게 아니라 집계에서 통째로 배제된다 — trace에 `Excluded`로 표시되고 순회 자체에 들어가지 않는다. 한 규칙이 다른 규칙과 저울질하는 게 아니라 그냥 우선해야 할 때 쓴다.
 
-`a_eff`는 `winner` 자신의 `(v+1)/2`에 `Except` 게이트를 곱한 값이다(아래 참조). `Counter` 반박은 반영하지 않고, `Strict`인 winner는 `(v+1)/2` 그대로다. `a_eff`가 0.3처럼 일부만 남아도 loser 전체를 배제한다. 예: VIP 할인이 일반 할인을 배제한다. "정지된 VIP" 예외가 VIP 할인을 완전히 막으면 일반 할인은 배제되지 않아 고객은 일반 할인을 받는다. 예외 force가 0.5이거나 VIP 할인에 반박이 붙으면 배제는 유지된다. 배제된 규칙도 자기 배제권은 유지한다(`X > Y > Z`에서 `Y`가 배제돼도 `Z`는 배제된다). 네 포트 모두 지원한다(TS·Python `supersedes`, C `toulmin_rule_supersedes`).
+`a_eff`는 `winner` 자신의 `(v+1)/2`에 `Except` 게이트를 곱한 값이다(아래 참조). `Counter` 반박은 반영하지 않고, `Strict`인 winner는 `(v+1)/2` 그대로다. `a_eff`가 0.3처럼 일부만 남아도 loser 전체를 배제한다. 예: VIP 할인이 일반 할인을 배제한다. "정지된 VIP" 예외가 VIP 할인을 완전히 막으면 일반 할인은 배제되지 않아 고객은 일반 할인을 받는다. 예외 force가 0.5이거나 VIP 할인에 반박이 붙으면 배제는 유지된다. 배제된 규칙도 자기 배제권은 유지한다(`X > Y > Z`에서 `Y`가 배제돼도 `Z`는 배제된다). 네 포트 모두 지원한다(TS·Python `supersedes`, C `tangine_rule_supersedes`).
 
 ### 순환 반박과 정규화
 
@@ -289,12 +289,12 @@ verdict = 2 × raw - 1
 
 | | Go | TypeScript | Python | C |
 |---|---|---|---|---|
-| 등급 규칙 | `(float64, any)` | `[number, unknown]` | `(float, Any)` | `toulmin_verdict_func` + `toulmin_graph_*_verdict` |
-| 공격 강도 | `Attacks(t, f)` | `attacks(t, f)` | `attacks(t, force=f)` | `toulmin_rule_attacks_with_force(r, t, f)` |
-| 적용도 | `EvalResult.Applicability` | `applicability` | `applicability` | `toulmin_eval_result.applicability` |
-| 규칙 자체의 v | `TraceEntry.RuleVerdict` | `ruleVerdict` | `rule_verdict` | `toulmin_trace_entry.rule_verdict` |
-| 잘못된 force·qualifier | panic | 예외 | `ValueError` | `TOULMIN_ERR_INVALID_ARG` |
-| 잘못된 규칙 verdict | `Evaluate` 오류 | 오류 | `RuntimeError` | `TOULMIN_ERR_RULE` |
+| 등급 규칙 | `(float64, any)` | `[number, unknown]` | `(float, Any)` | `tangine_verdict_func` + `tangine_graph_*_verdict` |
+| 공격 강도 | `Attacks(t, f)` | `attacks(t, f)` | `attacks(t, force=f)` | `tangine_rule_attacks_with_force(r, t, f)` |
+| 적용도 | `EvalResult.Applicability` | `applicability` | `applicability` | `tangine_eval_result.applicability` |
+| 규칙 자체의 v | `TraceEntry.RuleVerdict` | `ruleVerdict` | `rule_verdict` | `tangine_trace_entry.rule_verdict` |
+| 잘못된 force·qualifier | panic | 예외 | `ValueError` | `TANGINE_ERR_INVALID_ARG` |
+| 잘못된 규칙 verdict | `Evaluate` 오류 | 오류 | `RuntimeError` | `TANGINE_ERR_RULE` |
 
 TypeScript와 Python에서 수도 boolean도 아닌 반환값(`undefined`, `None`)은 "거짓"이 아니라 오류다.
 
@@ -345,7 +345,7 @@ partial.Attacks(rule, 0.5)  // an exception that removes at most half of the app
 연속값 verdict와 직교하는 축으로, 각 규칙은 크리스프한 리포팅 `Level`을 가진다 — `Unset` / `Fail` / `Review` — 하류 집계용이다(예: `Fail`이 하나라도 있으면 FAIL, 없고 `Review`가 있으면 REVIEW, 아니면 PASS). 기본값으로 `Counter`는 `Fail`, `Except`는 `Review`를 보고하며, `rule.Level(l)`로 이를 재정의한다(`Unset`으로 되돌리는 것도 가능). `TraceEntry.Level`로 노출된다.
 
 ```go
-overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
+overdrawn := g.Counter(isOverdrawn).Level(tangine.Fail)
 ```
 
 ## Run
@@ -365,9 +365,9 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 
 ## TANGEUL
 
-이 엔진 위에 컴파일되는 마크다운 정책 언어 TANGEUL(파서·검증기·코드 생성·effect 분석·saga 런타임·`tango` CLI)은 별도 저장소에 있다: [github.com/toulminhq/tango](https://github.com/toulminhq/tango).
+이 엔진 위에 컴파일되는 마크다운 정책 언어 Tangdown(파서·검증기·코드 생성·effect 분석·saga 런타임·`tangdown` CLI)은 별도 저장소에 있다: [github.com/tangine/tangdown](https://github.com/tangine/tangdown).
 
-## 왜 toulmin인가
+## 왜 tangine인가
 
 ### vs if-else
 
@@ -378,7 +378,7 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 
 ### vs OPA/Casbin/Cedar
 
-| | toulmin | OPA | Casbin | Cedar |
+| | tangine | OPA | Casbin | Cedar |
 |---|---|---|---|---|
 | 규칙 언어 | **TS/Python/Go/C 함수** | Rego (DSL) | PERM 모델 (설정) | Cedar (DSL) |
 | 예외 처리 | **defeats graph** | 규칙 우선순위 | 정책 우선순위 | forbid/permit |
@@ -402,11 +402,11 @@ overdrawn := g.Counter(isOverdrawn).Level(toulmin.Fail)
 
 ## 사용 사례
 
-- **[filefunc](https://github.com/park-jun-woo/filefunc)** — LLM 네이티브 Go 코드 구조 도구. `validate` 명령이 toulmin defeats graph로 규칙 예외(F5, F6 등)를 처리한다.
+- **[filefunc](https://github.com/park-jun-woo/filefunc)** — LLM 네이티브 Go 코드 구조 도구. `validate` 명령이 tangine defeats graph로 규칙 예외(F5, F6 등)를 처리한다.
 
 ## 이름
 
-이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
+이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현한다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
 ## 기여자
 
@@ -421,13 +421,13 @@ MIT. 논문은 CC BY 4.0이다 — `NOTICE` 참조.
 한 그래프는 한 논증이다. 한 틱에는 일반 그래프와 종료 그래프가 각각 하나 이상 있어야 한다. 두 집합에 속하는 모든 그래프의 이름은 비어 있지 않고 서로 달라야 한다.
 
 ```go
-stops, err := toulmin.Tick(ctx, []*toulmin.Graph{a, b}, []*toulmin.Graph{done}, nil)
+stops, err := tangine.Tick(ctx, []*tangine.Graph{a, b}, []*tangine.Graph{done}, nil)
 if err != nil {
     return err
 }
 finished := stops["done"].Verdict > 0 // 종료 그래프 이름이 done인 예
 ```
 
-일반 그래프들은 직전 판정만 읽는다. 처음 참여해 판정이 없는 그래프의 초기값은 0이고 근거는 없다. 종료 그래프들은 이번 일반 판정과 직전 종료 판정을 읽는다. 두 단계가 성공하면 모든 판정을 함께 `ctx["judgments"]`에 저장하고 종료 판정들을 이름별로 반환한다. 네 번째 인자로 그래프 이름별 `map[string]toulmin.EvalOption`을 줄 수 있다.
+일반 그래프들은 직전 판정만 읽는다. 처음 참여해 판정이 없는 그래프의 초기값은 0이고 근거는 없다. 종료 그래프들은 이번 일반 판정과 직전 종료 판정을 읽는다. 두 단계가 성공하면 모든 판정을 함께 `ctx["judgments"]`에 저장하고 종료 판정들을 이름별로 반환한다. 네 번째 인자로 그래프 이름별 `map[string]tangine.EvalOption`을 줄 수 있다.
 
 호출자가 같은 맥락으로 다음 틱을 시작하고 종료 조건과 횟수 상한을 관리한다. 다른 입력을 평가할 때는 새 맥락을 사용한다. 한 맥락에는 한 번에 하나의 틱만 실행한다. 규칙은 입력과 근거를 변경하지 않아야 한다. 각 그래프가 맥락에 쓴 임시 값은 공유하지 않는다. 외부 부작용은 되돌릴 수 없다.

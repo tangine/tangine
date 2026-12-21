@@ -1,4 +1,4 @@
-toulmin (Python)
+tangine (Python)
 Copyright (c) 2026 park-jun-woo
 
 This product is licensed under the MIT License. See the LICENSE file for the
@@ -9,10 +9,10 @@ This product includes software developed by third parties.
 ================================================================================
 
 --------------------------------------------------------------------------------
-Python (PyPI package: toulmin)
+Python (PyPI package: tangine)
 --------------------------------------------------------------------------------
 The following runtime dependency is used by the library code (Registry
-usage parsing, toulmin.registry).
+usage parsing, tangine.registry).
 
 * PyYAML  (>=6)
     License:     MIT

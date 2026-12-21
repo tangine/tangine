@@ -5,14 +5,14 @@ package cli
 import "testing"
 
 // TestNewRootCmd covers the single branch of NewRootCmd: it always returns a
-// *cobra.Command populated with the "toulmin" use string, short description,
+// *cobra.Command populated with the "tangine" use string, short description,
 // and the evaluate subcommand registered as a child.
 func TestNewRootCmd(t *testing.T) {
 	cmd := NewRootCmd()
 	if cmd == nil {
 		t.Fatal("NewRootCmd() returned nil")
 	}
-	if got, want := cmd.Use, "toulmin"; got != want {
+	if got, want := cmd.Use, "tangine"; got != want {
 		t.Errorf("Use = %q, want %q", got, want)
 	}
 	if got, want := cmd.Short, "Toulmin argumentation-based rule engine"; got != want {

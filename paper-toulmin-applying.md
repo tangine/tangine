@@ -6,7 +6,7 @@
 
 Software rule engines (Rego/OPA, Drools, Semgrep, JSON Schema, and others) typically treat the data being validated as "facts." This paper argues that validation targets are not facts but **claims**, and that Toulmin's argumentation model (1958), although rarely used in rule engine design, is a suitable design foundation for it.
 
-We present `toulmin`, a rule engine that implements this view (this edition describes v0.9.0). It maps Toulmin's six elements (Claim, Ground, Warrant, Backing, Qualifier, Rebuttal) onto engine components, uses Nute's strict/defeasible/defeater classification for rule strength, and computes verdicts with a weighted h-Categoriser rescaled to [-1, 1]. A rule is a function that takes the judgment context and its judgment criteria (spec) and returns a rule verdict v ∈ [-1, 1] together with evidence; rules form a graph connected by attack edges. The v0.9.0 verdict computation extends the h-Categoriser in four directions: an applicability determined by the rule verdict; a distinction between rebuttals, which enter the denominator, and exceptions, which multiplicatively reduce applicability; an attack force F ∈ [0, 1] on each attack edge; and crisp exclusion (Supersedes), which marks a node to be dropped from downstream tallies without changing any verdict. The same computation exists in a Go reference implementation and in TypeScript, Python, and C ports, and the markdown policy language TANGEUL provides an optional declarative surface over the core.
+We present `tangine`, a rule engine that implements this view (this edition describes v0.9.0). It maps Toulmin's six elements (Claim, Ground, Warrant, Backing, Qualifier, Rebuttal) onto engine components, uses Nute's strict/defeasible/defeater classification for rule strength, and computes verdicts with a weighted h-Categoriser rescaled to [-1, 1]. A rule is a function that takes the judgment context and its judgment criteria (spec) and returns a rule verdict v ∈ [-1, 1] together with evidence; rules form a graph connected by attack edges. The v0.9.0 verdict computation extends the h-Categoriser in four directions: an applicability determined by the rule verdict; a distinction between rebuttals, which enter the denominator, and exceptions, which multiplicatively reduce applicability; an attack force F ∈ [0, 1] on each attack edge; and crisp exclusion (Supersedes), which marks a node to be dropped from downstream tallies without changing any verdict. The same computation exists in a Go reference implementation and in TypeScript, Python, and C ports, and the markdown policy language TANGEUL provides an optional declarative surface over the core.
 
 We examine the design through two case studies. We convert filefunc's 22 code structure rules into Toulmin warrants and report figures from three projects to which the rule set was applied, and we show a phase-optional design that unifies fullend's compile-time and runtime policies in a single rule function.
 
@@ -32,7 +32,7 @@ One possible reason is that Toulmin's work has been read in philosophy and rheto
 
 1. **Concept**: We present the view of validation targets as claims and map Toulmin's six elements onto rule engine components (§3).
 2. **Formal definition**: We define a verdict computation that extends the weighted h-Categoriser [3] with rule verdicts and applicability, a distinction between rebuttals and exceptions, attack force, and reporting-only exclusion (§4).
-3. **Implementation**: We describe `toulmin`, which implements this computation in a Go reference implementation and TypeScript, Python, and C ports, together with the declarative surface TANGEUL (§5).
+3. **Implementation**: We describe `tangine`, which implements this computation in a Go reference implementation and TypeScript, Python, and C ports, together with the declarative surface TANGEUL (§5).
 4. **Case studies**: We examine the design through the conversion of filefunc's 22 rules (§6) and fullend's phase-integration design (§7).
 
 ---
@@ -150,7 +150,7 @@ This model therefore takes a pragmatic decision: **warrants are treated as facts
 
 ## 4. The Judgment Model
 
-This section defines the verdict computation of `toulmin` v0.9.0. The definition follows the Go reference implementation (`go/pkg/toulmin`) and its tests, and the four ports implement the same computation (§5.5).
+This section defines the verdict computation of `tangine` v0.9.0. The definition follows the Go reference implementation (`go/pkg/tangine`) and its tests, and the four ports implement the same computation (§5.5).
 
 ### 4.1 Judgment Graph
 
@@ -273,7 +273,7 @@ The verdict is **the degree to which the claim holds**. The positive side is aff
 All rules (general rules, rebuttals, exceptions) share the same signature. In Go:
 
 ```go
-func(ctx toulmin.Context, backing toulmin.Backing) (float64, any) // rule verdict v ∈ [-1, 1], evidence
+func(ctx tangine.Context, backing tangine.Backing) (float64, any) // rule verdict v ∈ [-1, 1], evidence
 ```
 
 The first parameter, `ctx`, is a `Context` interface with `Get(key string) (any, bool)` and `Set(key string, value any)`; the second, `specs`, carries the rule's judgment criteria as runtime values. The second return value is domain-specific evidence (e.g., the location of a violation and the expected value); the engine does not interpret it and passes it to results and trace. An optional convention type `Fact{Where, Expected, Actual}` holds location, expected value, and actual value.
@@ -287,7 +287,7 @@ The first parameter, `ctx`, is a `Context` interface with `Get(key string) (any,
 
 ```go
 // Binary rule: returns +1 or -1.
-func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func CheckOneFileOneFunc(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     if len(f.Funcs) > 1 {
@@ -297,7 +297,7 @@ func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64,
 }
 
 // Rule that uses its spec as the judgment criterion
-func CheckLineCount(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func CheckLineCount(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     limit := specs[0].(*LineLimit)
@@ -308,7 +308,7 @@ func CheckLineCount(ctx toulmin.Context, backing toulmin.Backing) (float64, any)
 }
 
 // Graded rule: maps a classifier score p ∈ [0, 1] to the rule verdict v = 2p − 1.
-func LooksLikeSpam(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func LooksLikeSpam(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     p, _ := ctx.Get("spam_score")
     score := p.(float64)
     return 2*score - 1, score
@@ -328,7 +328,7 @@ The distinction between warrant, rebuttal, and exception lies not in the functio
 The Graph API separates rule logic (functions) from graph structure (roles, qualifiers, attacks, exclusions).
 
 ```go
-g := toulmin.NewGraph("api:access")
+g := tangine.NewGraph("api:access")
 auth    := g.Rule(isAuthenticated)
 blocked := g.Counter(isIPBlocked)
 exempt  := g.Except(isInternalIP)
@@ -343,7 +343,7 @@ hint.Attacks(auth, 0.3)      // weak rebuttal with force 0.3
 Registering the same function with different specs yields distinct nodes. The node identifier is the function identifier followed by the names and serialized values of its specs.
 
 ```go
-g := toulmin.NewGraph("access")
+g := tangine.NewGraph("access")
 admin  := g.Rule(isInRole).With(&RoleSpec{Role: "admin"})
 editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 ```
@@ -352,12 +352,12 @@ Functions are identifiers, so no string names are needed. The same function can 
 
 ```go
 // Same IsAdult function, different graphs, different attack relations
-votingGraph := toulmin.NewGraph("voting")
+votingGraph := tangine.NewGraph("voting")
 vw := votingGraph.Rule(IsAdult)
 vr := votingGraph.Counter(HasCriminalRecord)
 vr.Attacks(vw)
 
-contractGraph := toulmin.NewGraph("contract")
+contractGraph := tangine.NewGraph("contract")
 cw := contractGraph.Rule(IsAdult)
 cr := contractGraph.Counter(IsBankrupt)
 cr.Attacks(cw)
@@ -402,8 +402,8 @@ Because of lazy evaluation, `Evaluate` with trace off executes only the rules re
 
 ```go
 results, err := g.Evaluate(ctx)                                    // verdict + evidence
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})    // + per-node trace
-results, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true}) // + execution time (trace auto-enabled)
+results, err = g.Evaluate(ctx, tangine.EvalOption{Trace: true})    // + per-node trace
+results, err = g.Evaluate(ctx, tangine.EvalOption{Duration: true}) // + execution time (trace auto-enabled)
 ```
 
 ```go
@@ -437,7 +437,7 @@ For each warrant, the trace of `Evaluate` records the role, rule verdict, applie
 
 ### 5.5 Four Ports
 
-The same verdict computation is implemented in four directories of the repository: `go/` (reference implementation, module `github.com/park-jun-woo/toulmin/go`), `ts/`, `py/`, and `c/`. The Go module depends on the GEUL library `github.com/geul-org/gogeul`, which is used by the TANGEUL toolchain.
+The same verdict computation is implemented in four directories of the repository: `go/` (reference implementation, module `github.com/park-jun-woo/tangine/go`), `ts/`, `py/`, and `c/`. The Go module depends on the GEUL library `github.com/geul-org/gogeul`, which is used by the TANGEUL toolchain.
 
 | | Go | TypeScript | Python | C |
 |---|---|---|---|---|
@@ -453,17 +453,17 @@ The verdict computation (§4.3) and the exclusion test (§4.6) are the same in a
 
 ### 5.6 Declarative Surface: TANGEUL
 
-The core engine requires no separate DSL; rules are functions in each language. On top of it, optionally, sits TANGEUL (Toulmin Amgoud Nute Graph - General Encoding Unified Language), a markdown policy language that non-developers can read and audit (Go port `go/pkg/tango`, `go/pkg/tangeul`, CLI `tango`). A TANGEUL document compiles to a `toulmin.Graph` without a separate runtime.
+The core engine requires no separate DSL; rules are functions in each language. On top of it, optionally, sits TANGEUL (Toulmin Amgoud Nute Graph - General Encoding Unified Language), a markdown policy language that non-developers can read and audit (Go port `go/pkg/tangdown`, `go/pkg/tangeul`, CLI `tangdown`). A TANGEUL document compiles to a `tangine.Graph` without a separate runtime.
 
-- **Rules and cases are separate.** The `tango:Rules` section owns the implementation of a judgment (an expression rule, or a `uses` rule that calls a host function) and its inputs (`with` specs, `grounded on` grounds). The `tango:Cases` section cites the same name and adds only the role (general, counter, except), the qualifier, and the reporting level.
+- **Rules and cases are separate.** The `tangdown:Rules` section owns the implementation of a judgment (an expression rule, or a `uses` rule that calls a host function) and its inputs (`with` specs, `grounded on` grounds). The `tangdown:Cases` section cites the same name and adds only the role (general, counter, except), the qualifier, and the reporting level.
 - **Definitions.** A string-list definition (`` `domains` means ["a.com", "b.com"] ``) becomes a built-in spec with exact membership checking, and a file definition (`` `domains` reads `JSON list` from "./domains.json" ``) is read once and frozen before evaluation or code generation.
 - **Attacks and force.** `` don't `X` when `Y` `` is an attack of force 1, and `` `Y` attacks `X` with force 0.5 `` compiles to `Y.Attacks(X, 0.5)`. The force lies in [0, 1] with at most four decimal places. The same attack statement is computed as a gate if the attacker is an except rule and as a denominator term otherwise (§4.4).
 - **Exclusion.** `` `X` supersedes `Y` `` is a supersede edge, and `` supersede in order: `A` > `B` > `C` `` expands to every earlier→later pair (A→B, A→C, B→C).
-- **The source of truth is `.geul`.** `tango encode` absorbs an authored `.md` surface into a locale-independent `.geul` file, that is, one GEUL document following the TOULMIN codec [21]. The file holds both the AST and the authored source bytes, and the attack force is carried in the `F_FORCE` slot of the ATTACKS record. Checking, effect analysis, and code generation run on this stream, and `tango decode` either restores the source byte for byte (mode 1) or regenerates an English or Korean surface from the AST (mode 2). The English and Korean surfaces parse to the same AST.
+- **The source of truth is `.geul`.** `tangdown encode` absorbs an authored `.md` surface into a locale-independent `.geul` file, that is, one GEUL document following the TOULMIN codec [21]. The file holds both the AST and the authored source bytes, and the attack force is carried in the `F_FORCE` slot of the ATTACKS record. Checking, effect analysis, and code generation run on this stream, and `tangdown decode` either restores the source byte for byte (mode 1) or regenerates an English or Korean surface from the AST (mode 2). The English and Korean surfaces parse to the same AST.
 
 TANGEUL expression rules and case composition (`checking`) yield only true or false (+1/−1). Graded judgments arise only when a `(float64, any)` host function is used through `uses`; the reference evaluator passes such a verdict through unchanged. A `checking` that refers to a case in another document is accepted by the parsers and the code generator but cannot yet be stored in `.geul`.
 
-> Note (repository change): the Go implementation of TANGEUL named in this section (`go/pkg/tango`, `go/pkg/tangeul`, the `tango` CLI) has since moved to its own repository, https://github.com/toulminhq/tango. The description above is unchanged.
+> Note (repository change): the Go implementation of TANGEUL named in this section (`go/pkg/tangdown`, `go/pkg/tangeul`, the `tangdown` CLI) has since moved to its own repository, https://github.com/tangine/tangdown. The description above is unchanged.
 
 ---
 
@@ -530,7 +530,7 @@ These are binary judgments, so they return +1 or -1 (§5.1).
 
 ```go
 // OWASP API Security Top 10 (2023) API2: Broken Authentication
-func AuthEndpointRequiresClaims(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func AuthEndpointRequiresClaims(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Security.Contains("bearerAuth") && !g.PolicyRule.References("claims") {
@@ -540,7 +540,7 @@ func AuthEndpointRequiresClaims(ctx toulmin.Context, backing toulmin.Backing) (f
 }
 
 // Public API endpoints do not require authentication by design
-func PublicEndpointException(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func PublicEndpointException(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     ep, _ := ctx.Get("endpoint")
     g := ep.(*EndpointGround)
     if g.Annotation.Contains("x-public") {
@@ -550,7 +550,7 @@ func PublicEndpointException(ctx toulmin.Context, backing toulmin.Backing) (floa
 }
 
 // Graph definition
-g := toulmin.NewGraph("endpoint-auth")
+g := tangine.NewGraph("endpoint-auth")
 w := g.Rule(AuthEndpointRequiresClaims)
 d := g.Except(PublicEndpointException)
 d.Attacks(w)   // for a public endpoint: effective applicability 0 → verdict -1
@@ -599,11 +599,11 @@ This engine does not replace Rego, Drools, or Semgrep; it provides a **superordi
 
 Since the advent of production rule systems, software rule engines have treated validation targets as "facts" and built their designs on that assumption. Toulmin's argumentation model (1958) already provided a suitable structure, namely Claim (not fact), Ground, Warrant, Backing, Qualifier, and Rebuttal, but it has rarely been used in rule engine design.
 
-We implemented `toulmin`, a rule engine that bridges this gap. Rules are functions that take a context and specs and return a rule verdict and evidence. Spec is the judgment criterion fixed at declaration time (Backing), and the context holds the per-request facts about the judgment target (Ground). The engine organizes rules into an attack graph and computes verdicts in [-1, 1] with an extension of the weighted h-Categoriser. Rebuttals are computed in the denominator and exceptions as an applicability gate, attack edges can carry a force, and exclusion reports a crisp priority without touching verdicts. The same computation exists in four ports (Go, TypeScript, Python, C), and TANGEUL adds an auditable declarative surface and the `.geul` source format on top of the core. The trace records which rules took part in the judgment, in what role, and with what spec and evidence.
+We implemented `tangine`, a rule engine that bridges this gap. Rules are functions that take a context and specs and return a rule verdict and evidence. Spec is the judgment criterion fixed at declaration time (Backing), and the context holds the per-request facts about the judgment target (Ground). The engine organizes rules into an attack graph and computes verdicts in [-1, 1] with an extension of the weighted h-Categoriser. Rebuttals are computed in the denominator and exceptions as an applicability gate, attack edges can carry a force, and exclusion reports a crisp priority without touching verdicts. The same computation exists in four ports (Go, TypeScript, Python, C), and TANGEUL adds an auditable declarative surface and the `.geul` source format on top of the core. The trace records which rules took part in the judgment, in what role, and with what spec and evidence.
 
-The core needs no separate DSL. The v0.9.0 Go core (`go/pkg/toulmin`) consists of 95 Go files excluding tests, totaling 1,078 lines excluding blank lines and `//` comment lines (measured on Linux at commit `4a6e568` with `find go/pkg/toulmin -name '*.go' ! -name '*_test.go' | xargs cat | grep -v '^\s*//' | grep -v '^\s*$' | wc -l`). The same rule function can be reused across graphs with different attack relations or with different specs, separating rule logic from graph structure. The conversion of filefunc's 22 rules shows that the Toulmin model naturally accommodates rule strength classification, structured defeasibility, and explicit spec, and the fullend case shows a design in which Ground Adapters let the same rule be reused across phases.
+The core needs no separate DSL. The v0.9.0 Go core (`go/pkg/tangine`) consists of 95 Go files excluding tests, totaling 1,078 lines excluding blank lines and `//` comment lines (measured on Linux at commit `4a6e568` with `find go/pkg/tangine -name '*.go' ! -name '*_test.go' | xargs cat | grep -v '^\s*//' | grep -v '^\s*$' | wc -l`). The same rule function can be reused across graphs with different attack relations or with different specs, separating rule logic from graph structure. The conversion of filefunc's 22 rules shows that the Toulmin model naturally accommodates rule strength classification, structured defeasibility, and explicit spec, and the fullend case shows a design in which Ground Adapters let the same rule be reused across phases.
 
-The `toulmin` software is available under the MIT License.
+The `tangine` software is available under the MIT License.
 
 ---
 

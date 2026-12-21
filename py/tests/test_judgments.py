@@ -1,5 +1,5 @@
 import pytest
-from toulmin import Graph, MapContext, EvalOption
+from tangine import Graph, MapContext, EvalOption
 
 
 def test_judgments():
@@ -61,7 +61,7 @@ def test_invalid_graph_before_callbacks(method, kind):
 
 
 def test_identity_changes_preserve_roles_and_endpoints():
-    from toulmin import InSpec
+    from tangine import InSpec
 
     def fn(c, backing):
         return 1., "yes"

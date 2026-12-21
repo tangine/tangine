@@ -73,7 +73,7 @@ export class Graph {
 
   private _runDepth(ctx: Context, opt: Required<EvalOption>, depth: number): RunResult {
     if (depth > runMaxDepth) {
-      throw new Error(`toulmin: run depth exceeded ${runMaxDepth} (possible runaway composition)`);
+      throw new Error(`tangine: run depth exceeded ${runMaxDepth} (possible runaway composition)`);
     }
     const st = this._evaluate(ctx, opt, true);   // full pass
 
@@ -165,7 +165,7 @@ export class Graph {
     if (cycleErr && opt.method !== EvalMethod.Recursive) throw cycleErr;
     const cycles = cycleErr ? cyclicComponents(fnMap.keys(), edges) : undefined;
     for (const id of cycles?.keys() ?? []) {
-      if (strMap.get(id) === Strength.Defeater || roleMap.get(id) === "except") throw new Error(`toulmin: exception in defeat cycle at "${id}"`);
+      if (strMap.get(id) === Strength.Defeater || roleMap.get(id) === "except") throw new Error(`tangine: exception in defeat cycle at "${id}"`);
     }
 
     // Supersede edges: target → superseders. Never traversed; a cycle is an authoring error.
@@ -176,7 +176,7 @@ export class Graph {
       supersedeAdj.set(s.from, [...(supersedeAdj.get(s.from) ?? []), s.to]);
     }
     const supCycleErr = detectCycle(supersedeAdj);
-    if (supCycleErr) throw new Error(`toulmin: supersede ${supCycleErr.message}`);
+    if (supCycleErr) throw new Error(`tangine: supersede ${supCycleErr.message}`);
 
     // Build attacker set
     const attackerSet = new Set<string>();
@@ -334,7 +334,7 @@ export class Graph {
         if (delta <= 1e-12) return verdictCache.get(id)!;
         for (const v of component) previous.set(v, verdictCache.get(v)!);
       }
-      throw new Error(`toulmin: rebuttal cycle at "${id}" did not converge in 4096 rounds`);
+      throw new Error(`tangine: rebuttal cycle at "${id}" did not converge in 4096 rounds`);
     }
 
     // Reporting-only pass: a target is excluded when any superseder has a_eff > 0
@@ -389,7 +389,7 @@ export class Graph {
 function resolveOption(opt?: EvalOption): Required<EvalOption> {
   const scale = (value: number | undefined): number => {
     if (value === undefined || value === 0) return 1;
-    if (!Number.isFinite(value) || value < 0) throw new Error("toulmin: alpha and n must be finite and positive or zero for defaults");
+    if (!Number.isFinite(value) || value < 0) throw new Error("tangine: alpha and n must be finite and positive or zero for defaults");
     return value;
   };
   const resolved = {
@@ -400,7 +400,7 @@ function resolveOption(opt?: EvalOption): Required<EvalOption> {
     duration: opt?.duration ?? false,
   };
   if (resolved.method !== EvalMethod.Matrix && resolved.method !== EvalMethod.Recursive) {
-    throw new Error("toulmin: unsupported evaluation method");
+    throw new Error("tangine: unsupported evaluation method");
   }
   if (resolved.duration) resolved.trace = true;
   return resolved;

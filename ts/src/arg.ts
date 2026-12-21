@@ -54,7 +54,7 @@ export function specsSet(specs: Specs, ctx: Context, name: string, v: unknown): 
 export function castArg<T>(name: string, v: unknown, want?: TypeCheck<T>): T {
   if (v === null || v === undefined) return null as T;
   if (want && !want.is(v)) {
-    throw new Error(`toulmin: input ${JSON.stringify(name)}: want ${want.name}, got ${goTypeName(v)}`);
+    throw new Error(`tangine: input ${JSON.stringify(name)}: want ${want.name}, got ${goTypeName(v)}`);
   }
   return v as T;
 }
@@ -67,17 +67,17 @@ export function castArg<T>(name: string, v: unknown, want?: TypeCheck<T>): T {
  */
 export function arg<T = unknown>(ctx: Context, specs: Specs, name: string, want?: TypeCheck<T>): T {
   const input = specsInput(specs, name);
-  if (!input) throw new Error(`toulmin: missing input ${JSON.stringify(name)}`);
+  if (!input) throw new Error(`tangine: missing input ${JSON.stringify(name)}`);
   const { value, ok, missing } = input.resolve(ctx);
   if (missing.length > 0) {
     missing.sort();
-    throw new Error(`toulmin: input ${JSON.stringify(name)}: unresolved ref ${missing.join(", ")}`);
+    throw new Error(`tangine: input ${JSON.stringify(name)}: unresolved ref ${missing.join(", ")}`);
   }
   if (!ok) {
-    throw new Error(`toulmin: missing input ${JSON.stringify(name)}: path ${(input.path ?? []).join(".")} absent`);
+    throw new Error(`tangine: missing input ${JSON.stringify(name)}: path ${(input.path ?? []).join(".")} absent`);
   }
   if (value === null || value === undefined) {
-    throw new Error(`toulmin: input ${JSON.stringify(name)}: nil value`);
+    throw new Error(`tangine: input ${JSON.stringify(name)}: nil value`);
   }
   return castArg(name, value, want);
 }

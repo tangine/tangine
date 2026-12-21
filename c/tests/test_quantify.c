@@ -1,5 +1,5 @@
 #include "test.h"
-#include <toulmin/toulmin.h>
+#include <tangine/tangine.h>
 #include <string.h>
 
 static int calls, released;
@@ -8,50 +8,50 @@ static void release(void *ev) {
     released++;
 }
 
-static toulmin_status score(toulmin_context *c, toulmin_spec *const *s, size_t n,
+static tangine_status score(tangine_context *c, tangine_spec *const *s, size_t n,
                             void *ud, double *v, void **ev) {
     (void)s; (void)n; (void)ud;
     ASSERT_TRUE(c->get(c, "parent") == &calls && !c->get(c, "seen"));
     c->set(c, "seen", &calls);
-    *v = toulmin_value_as_float(c->get(c, "x"));
+    *v = tangine_value_as_float(c->get(c, "x"));
     *ev = &calls;
     calls++;
-    return TOULMIN_OK;
+    return TANGINE_OK;
 }
 
 void test_quantify(void) {
-    toulmin_graph *g = toulmin_graph_create("quantify");
-    toulmin_graph_set_evidence_destructor(g, release);
-    toulmin_rule *a = toulmin_rule_all(toulmin_graph_rule_verdict(g, score, NULL), "xs", "x");
-    toulmin_rule *b = toulmin_rule_any(toulmin_graph_rule_verdict(g, score, NULL), "xs", "x");
-    toulmin_rule_attacks_with_force(b,a,0);
-    ASSERT_TRUE(a && b && strcmp(toulmin_rule_id(a), toulmin_rule_id(b)));
-    toulmin_context *c = toulmin_map_context_create();
+    tangine_graph *g = tangine_graph_create("quantify");
+    tangine_graph_set_evidence_destructor(g, release);
+    tangine_rule *a = tangine_rule_all(tangine_graph_rule_verdict(g, score, NULL), "xs", "x");
+    tangine_rule *b = tangine_rule_any(tangine_graph_rule_verdict(g, score, NULL), "xs", "x");
+    tangine_rule_attacks_with_force(b,a,0);
+    ASSERT_TRUE(a && b && strcmp(tangine_rule_id(a), tangine_rule_id(b)));
+    tangine_context *c = tangine_map_context_create();
     c->set(c, "parent", &calls);
-    toulmin_eval_result *r = NULL;
-    ASSERT_TRUE(toulmin_graph_evaluate(g, c, NULL, &r) == TOULMIN_ERR_RULE);
-    toulmin_value *xs = toulmin_value_list();
+    tangine_eval_result *r = NULL;
+    ASSERT_TRUE(tangine_graph_evaluate(g, c, NULL, &r) == TANGINE_ERR_RULE);
+    tangine_value *xs = tangine_value_list();
     c->set(c, "xs", xs);
-    ASSERT_TRUE(!toulmin_graph_evaluate(g, c, NULL, &r));
+    ASSERT_TRUE(!tangine_graph_evaluate(g, c, NULL, &r));
     size_t n;
     ASSERT_TRUE(r && r->verdict == 1);
-    toulmin_eval_result_destroy(r);
-    toulmin_value_list_append(xs, toulmin_value_float(-0.5));
-    toulmin_value_list_append(xs, toulmin_value_float(0.75));
-    toulmin_eval_option opt = {.trace = true};
-    ASSERT_TRUE(!toulmin_graph_evaluate(g, c, &opt, &r));
+    tangine_eval_result_destroy(r);
+    tangine_value_list_append(xs, tangine_value_float(-0.5));
+    tangine_value_list_append(xs, tangine_value_float(0.75));
+    tangine_eval_option opt = {.trace = true};
+    ASSERT_TRUE(!tangine_graph_evaluate(g, c, &opt, &r));
     ASSERT_TRUE(r && r->verdict == -0.5 && r->trace[1].verdict == 0.75);
-    const toulmin_eval_result *rows = toulmin_results_items(r->evidence, &n);
+    const tangine_eval_result *rows = tangine_results_items(r->evidence, &n);
     ASSERT_TRUE(n == 2 && !strcmp(rows[1].name, "xs[1]") && rows[0].applicability == 0.25);
     ASSERT_TRUE(calls == 4 && !c->get(c, "seen") && !c->get(c, "x"));
-    toulmin_eval_result_destroy(r);
+    tangine_eval_result_destroy(r);
     ASSERT_TRUE(released == 1);
-    toulmin_value_list_append(xs, toulmin_value_float(2));
-    ASSERT_TRUE(toulmin_graph_evaluate(g, c, NULL, &r) == TOULMIN_ERR_RULE);
-    ASSERT_TRUE(released == 2 && strstr(toulmin_graph_last_error(g), "xs[2]"));
-    toulmin_rule_any(a, "xs", "x");
-    ASSERT_TRUE(toulmin_graph_evaluate(g, c, NULL, &r) == TOULMIN_ERR_BUILDER);
-    toulmin_map_context_destroy(c);
-    toulmin_value_release(xs);
-    toulmin_graph_destroy(g);
+    tangine_value_list_append(xs, tangine_value_float(2));
+    ASSERT_TRUE(tangine_graph_evaluate(g, c, NULL, &r) == TANGINE_ERR_RULE);
+    ASSERT_TRUE(released == 2 && strstr(tangine_graph_last_error(g), "xs[2]"));
+    tangine_rule_any(a, "xs", "x");
+    ASSERT_TRUE(tangine_graph_evaluate(g, c, NULL, &r) == TANGINE_ERR_BUILDER);
+    tangine_map_context_destroy(c);
+    tangine_value_release(xs);
+    tangine_graph_destroy(g);
 }

@@ -1,6 +1,6 @@
-//! toulmin — Toulmin 논증 모델 기반 규칙 엔진의 Rust 포트.
+//! tangine — Tangine 논증 모델 기반 규칙 엔진의 Rust 포트.
 //!
-//! 규칙은 함수, 예외는 그래프 간선이다. Go 코어(`go/pkg/toulmin`)와
+//! 규칙은 함수, 예외는 그래프 간선이다. Go 코어(`go/pkg/tangine`)와
 //! Python·TypeScript·C 포트와 동작을 일치시킨다.
 //!
 //! verdict는 shunting로 계산하는 연속값 `[-1, +1]`이다:
@@ -17,13 +17,13 @@
 //!
 //! ```
 //! use std::rc::Rc;
-//! use toulmin::{Context, Graph, MapContext};
+//! use tangine::{Context, Graph, MapContext};
 //!
 //! let g = Graph::new("api:access");
-//! let auth = g.rule(|ctx: &dyn Context, _: &[Rc<dyn toulmin::Spec>]| {
+//! let auth = g.rule(|ctx: &dyn Context, _: &[Rc<dyn tangine::Spec>]| {
 //!     Ok((ctx.get("user").is_some(), None))
 //! }).unwrap();
-//! let blocked = g.counter(|ctx: &dyn Context, _: &[Rc<dyn toulmin::Spec>]| {
+//! let blocked = g.counter(|ctx: &dyn Context, _: &[Rc<dyn tangine::Spec>]| {
 //!     Ok((ctx.get("blocked").is_some(), None))
 //! }).unwrap();
 //! blocked.attacks(&auth).unwrap();

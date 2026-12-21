@@ -61,11 +61,11 @@ typedef struct yline { size_t indent; const char *text; size_t len; int lineno; 
 typedef struct yparser {
     yline         *lines;
     size_t         n, idx;
-    toulmin_error *err;
+    tangine_error *err;
 } yparser;
 
 static void yfail(yparser *p, int lineno, const char *what) {
-    if (!p->err) p->err = toulmin_errorf("usage: yaml: line %d: %s", lineno, what);
+    if (!p->err) p->err = tangine_errorf("usage: yaml: line %d: %s", lineno, what);
 }
 
 /* 줄 나누기 + 주석 떼기 + 빈 줄 건너뛰기. 들여쓰기 탭은 오류. */
@@ -100,7 +100,7 @@ static bool ysplit(yparser *p, const char *s) {
             if (p->n == cap) {
                 size_t nc = cap ? cap * 2 : 16;
                 yline *g = realloc(p->lines, nc * sizeof *g);
-                if (!g) { p->err = toulmin_errorf("toulmin: out of memory"); return false; }
+                if (!g) { p->err = tangine_errorf("tangine: out of memory"); return false; }
                 p->lines = g;
                 cap = nc;
             }
@@ -114,14 +114,14 @@ static bool ysplit(yparser *p, const char *s) {
 /* 따옴표 스칼라를 읽는다. s[*i]는 여는 따옴표. 실패 시 NULL. */
 static ynode *yquoted(yparser *p, const char *s, size_t n, size_t *i, int lineno) {
     char q = s[*i];
-    toulmin__buf b = {0};
-    toulmin__buf_puts(&b, "");
+    tangine__buf b = {0};
+    tangine__buf_puts(&b, "");
     size_t k = *i + 1;
     for (;;) {
         if (k >= n) { free(b.data); yfail(p, lineno, "found unexpected end of stream"); return NULL; }
         char c = s[k];
         if (q == '\'' && c == '\'') {
-            if (k + 1 < n && s[k + 1] == '\'') { toulmin__buf_putn(&b, "'", 1); k += 2; continue; }
+            if (k + 1 < n && s[k + 1] == '\'') { tangine__buf_putn(&b, "'", 1); k += 2; continue; }
             break;
         }
         if (q == '"' && c == '"') break;
@@ -135,15 +135,15 @@ static ynode *yquoted(yparser *p, const char *s, size_t n, size_t *i, int lineno
             case '"': case '\\': case '/': case ' ': out = e; break;
             default: free(b.data); yfail(p, lineno, "found unknown escape character while parsing a quoted scalar"); return NULL;
             }
-            toulmin__buf_putn(&b, &out, 1);
+            tangine__buf_putn(&b, &out, 1);
             k += 2;
             continue;
         }
-        toulmin__buf_putn(&b, &c, 1);
+        tangine__buf_putn(&b, &c, 1);
         k++;
     }
     *i = k + 1;
-    if (b.failed) { free(b.data); p->err = toulmin_errorf("toulmin: out of memory"); return NULL; }
+    if (b.failed) { free(b.data); p->err = tangine_errorf("tangine: out of memory"); return NULL; }
     ynode *y = ynode_scalar(b.data, b.len);
     free(b.data);
     return y;
@@ -164,7 +164,7 @@ static ynode *yflow_collection(yparser *p, const char *s, size_t n, size_t *i, i
     bool is_map = s[*i] == '{';
     char close = is_map ? '}' : ']';
     ynode *y = ynode_new(is_map ? Y_MAP : Y_SEQ);
-    if (!y) { p->err = toulmin_errorf("toulmin: out of memory"); return NULL; }
+    if (!y) { p->err = tangine_errorf("tangine: out of memory"); return NULL; }
     (*i)++;
     for (;;) {
         yskip_ws(s, n, i);
@@ -183,9 +183,9 @@ static ynode *yflow_collection(yparser *p, const char *s, size_t n, size_t *i, i
             } else {
                 v = ynode_scalar("", 0);
             }
-            if (!ynode_push(y, k) || !ynode_push(y, v)) { if (!p->err) p->err = toulmin_errorf("toulmin: out of memory"); break; }
+            if (!ynode_push(y, k) || !ynode_push(y, v)) { if (!p->err) p->err = tangine_errorf("tangine: out of memory"); break; }
         } else if (!ynode_push(y, k)) {
-            if (!p->err) p->err = toulmin_errorf("toulmin: out of memory");
+            if (!p->err) p->err = tangine_errorf("tangine: out of memory");
             break;
         }
         yskip_ws(s, n, i);
@@ -220,7 +220,7 @@ static ynode *yflow(yparser *p, const char *s, size_t n, size_t *i, int lineno, 
     *i = e;
     while (e > st && (s[e - 1] == ' ' || s[e - 1] == '\t')) e--;
     ynode *y = ynode_scalar(s + st, e - st);
-    if (!y) p->err = toulmin_errorf("toulmin: out of memory");
+    if (!y) p->err = tangine_errorf("tangine: out of memory");
     return y;
 }
 
@@ -247,7 +247,7 @@ static bool ykey(yparser *p, const yline *l, ynode **key, size_t *vstart) {
     if (s[0] == '"' || s[0] == '\'') {
         yparser probe = { 0 };
         ynode *k = yquoted(&probe, s, n, &i, l->lineno);
-        if (!k) { toulmin_error_free(probe.err); return false; }
+        if (!k) { tangine_error_free(probe.err); return false; }
         yskip_ws(s, n, &i);
         if (i < n && s[i] == ':' && (i + 1 == n || s[i + 1] == ' ')) {
             *key = k;
@@ -262,7 +262,7 @@ static bool ykey(yparser *p, const yline *l, ynode **key, size_t *vstart) {
             size_t e = i;
             while (e && s[e - 1] == ' ') e--;
             *key = ynode_scalar(s, e);
-            if (!*key) { p->err = toulmin_errorf("toulmin: out of memory"); return false; }
+            if (!*key) { p->err = tangine_errorf("tangine: out of memory"); return false; }
             *vstart = i + 1;
             return true;
         }
@@ -287,7 +287,7 @@ static ynode *yvalue_after(yparser *p, const yline *l, size_t vstart, size_t par
             return yblock(p);
     }
     ynode *y = ynode_scalar("", 0);
-    if (!y) p->err = toulmin_errorf("toulmin: out of memory");
+    if (!y) p->err = tangine_errorf("tangine: out of memory");
     return y;
 }
 
@@ -296,11 +296,11 @@ static ynode *yblock(yparser *p) {
     size_t ind = first->indent;
     if (yis_seq_item(first)) {
         ynode *y = ynode_new(Y_SEQ);
-        if (!y) { p->err = toulmin_errorf("toulmin: out of memory"); return NULL; }
+        if (!y) { p->err = tangine_errorf("tangine: out of memory"); return NULL; }
         while (p->idx < p->n && p->lines[p->idx].indent == ind && yis_seq_item(&p->lines[p->idx])) {
             const yline *l = &p->lines[p->idx++];
             if (!ynode_push(y, yvalue_after(p, l, 1, ind, false)) || p->err) {
-                if (!p->err) p->err = toulmin_errorf("toulmin: out of memory");
+                if (!p->err) p->err = tangine_errorf("tangine: out of memory");
                 ynode_free(y);
                 return NULL;
             }
@@ -319,13 +319,13 @@ static ynode *yblock(yparser *p) {
         return yflow_full(p, first->text, first->len, first->lineno);
     }
     ynode *y = ynode_new(Y_MAP);
-    if (!y) { ynode_free(key); p->err = toulmin_errorf("toulmin: out of memory"); return NULL; }
+    if (!y) { ynode_free(key); p->err = tangine_errorf("tangine: out of memory"); return NULL; }
     for (;;) {
         const yline *l = &p->lines[p->idx++];
         ynode *v = yvalue_after(p, l, vstart, ind, true);
         if (!v) ynode_free(key);
         if (!v || !ynode_push(y, key) || !ynode_push(y, v)) {
-            if (!p->err) p->err = toulmin_errorf("toulmin: out of memory");
+            if (!p->err) p->err = tangine_errorf("tangine: out of memory");
             ynode_free(y);
             return NULL;
         }
@@ -343,19 +343,19 @@ static ynode *yblock(yparser *p) {
 
 /* --- Usage --- */
 
-static void toulmin__params_free(toulmin_param *ps, size_t n) {
+static void tangine__params_free(tangine_param *ps, size_t n) {
     for (size_t i = 0; i < n; i++) { free(ps[i].name); free(ps[i].type); }
     free(ps);
 }
 
-void toulmin_usage_free(toulmin_usage *u) {
+void tangine_usage_free(tangine_usage *u) {
     if (!u) return;
-    toulmin__params_free(u->in, u->n_in);
-    toulmin__params_free(u->out, u->n_out);
+    tangine__params_free(u->in, u->n_in);
+    tangine__params_free(u->out, u->n_out);
     memset(u, 0, sizeof *u);
 }
 
-static bool toulmin__is_kebab(const char *s) {
+static bool tangine__is_kebab(const char *s) {
     /* ^[a-z][a-z0-9]*(-[a-z0-9]+)*$ */
     if (!(*s >= 'a' && *s <= 'z')) return false;
     for (const char *c = s + 1; *c; c++) {
@@ -368,56 +368,56 @@ static bool toulmin__is_kebab(const char *s) {
     return true;
 }
 
-toulmin_error *toulmin__validate_param(const char *section, const char *name, const char *type) {
-    bool wild = strcmp(name, TOULMIN_WILDCARD_NAME) == 0;
+tangine_error *tangine__validate_param(const char *section, const char *name, const char *type) {
+    bool wild = strcmp(name, TANGINE_WILDCARD_NAME) == 0;
     if (wild && strcmp(section, "in") != 0)
-        return toulmin_errorf("name \"%s\" (any input name) is allowed only in in:", TOULMIN_WILDCARD_NAME);
-    if (!wild && !toulmin__is_kebab(name)) return toulmin_errorf("name must be lowercase kebab-case");
-    if (!toulmin__is_type_expr(type)) return toulmin_errorf("type \"%s\" is not a Go type", type);
+        return tangine_errorf("name \"%s\" (any input name) is allowed only in in:", TANGINE_WILDCARD_NAME);
+    if (!wild && !tangine__is_kebab(name)) return tangine_errorf("name must be lowercase kebab-case");
+    if (!tangine__is_type_expr(type)) return tangine_errorf("type \"%s\" is not a Go type", type);
     return NULL;
 }
 
-static toulmin_error *toulmin__parse_params(const char *section, const ynode *node,
-                                            toulmin_param **out, size_t *out_n) {
+static tangine_error *tangine__parse_params(const char *section, const ynode *node,
+                                            tangine_param **out, size_t *out_n) {
     *out = NULL;
     *out_n = 0;
-    if (node->kind != Y_MAP) return toulmin_errorf("usage: %s must be a map of name: type", section);
+    if (node->kind != Y_MAP) return tangine_errorf("usage: %s must be a map of name: type", section);
     size_t cnt = node->n / 2;
-    toulmin_param *ps = calloc(cnt ? cnt : 1, sizeof *ps);
-    if (!ps) return toulmin_errorf("toulmin: out of memory");
+    tangine_param *ps = calloc(cnt ? cnt : 1, sizeof *ps);
+    if (!ps) return tangine_errorf("tangine: out of memory");
     size_t n = 0;
     bool wild = false;
     for (size_t i = 0; i + 1 < node->n; i += 2) {
         const ynode *k = node->items[i], *v = node->items[i + 1];
         const char *kv = k->kind == Y_SCALAR ? k->value : "";
-        toulmin_error *e = NULL;
+        tangine_error *e = NULL;
         if (v->kind != Y_SCALAR) {
-            e = toulmin_errorf("usage: %s.%s: type must be a string (quote types like \"[]T\" or \"*T\")", section, kv);
+            e = tangine_errorf("usage: %s.%s: type must be a string (quote types like \"[]T\" or \"*T\")", section, kv);
         } else {
             for (size_t j = 0; j < n && !e; j++)
-                if (strcmp(ps[j].name, kv) == 0) e = toulmin_errorf("usage: %s.%s: duplicate name", section, kv);
+                if (strcmp(ps[j].name, kv) == 0) e = tangine_errorf("usage: %s.%s: duplicate name", section, kv);
             if (!e) {
-                toulmin_error *pe = toulmin__validate_param(section, kv, v->value);
-                if (pe) e = toulmin_error_wrap(pe, "usage: %s.%s", section, kv);
+                tangine_error *pe = tangine__validate_param(section, kv, v->value);
+                if (pe) e = tangine_error_wrap(pe, "usage: %s.%s", section, kv);
             }
         }
-        if (e) { toulmin__params_free(ps, n); return e; }
+        if (e) { tangine__params_free(ps, n); return e; }
         ps[n].name = strdup(kv);
         ps[n].type = strdup(v->value);
         n++;
-        if (!ps[n - 1].name || !ps[n - 1].type) { toulmin__params_free(ps, n); return toulmin_errorf("toulmin: out of memory"); }
-        if (strcmp(kv, TOULMIN_WILDCARD_NAME) == 0) wild = true;
+        if (!ps[n - 1].name || !ps[n - 1].type) { tangine__params_free(ps, n); return tangine_errorf("tangine: out of memory"); }
+        if (strcmp(kv, TANGINE_WILDCARD_NAME) == 0) wild = true;
     }
     if (wild && n > 1) {
-        toulmin__params_free(ps, n);
-        return toulmin_errorf("usage: %s: \"%s\" (any input name) must be the only name", section, TOULMIN_WILDCARD_NAME);
+        tangine__params_free(ps, n);
+        return tangine_errorf("usage: %s: \"%s\" (any input name) must be the only name", section, TANGINE_WILDCARD_NAME);
     }
     *out = ps;
     *out_n = n;
     return NULL;
 }
 
-toulmin_error *toulmin_parse_usage(const char *s, toulmin_usage *out) {
+tangine_error *tangine_parse_usage(const char *s, tangine_usage *out) {
     memset(out, 0, sizeof *out);
     yparser p = { 0 };
     if (!ysplit(&p, s ? s : "")) { free(p.lines); return p.err; }
@@ -426,18 +426,18 @@ toulmin_error *toulmin_parse_usage(const char *s, toulmin_usage *out) {
     if (!p.err && p.idx < p.n) yfail(&p, p.lines[p.idx].lineno, "did not find expected <document start>");
     free(p.lines);
     if (p.err) { ynode_free(root); return p.err; }
-    toulmin_error *err = NULL;
-    if (root->kind != Y_MAP) err = toulmin_errorf("usage: top level must be a map with in/out");
+    tangine_error *err = NULL;
+    if (root->kind != Y_MAP) err = tangine_errorf("usage: top level must be a map with in/out");
     for (size_t i = 0; !err && i + 1 < root->n; i += 2) {
         const char *key = root->items[i]->kind == Y_SCALAR ? root->items[i]->value : "";
         bool is_in = strcmp(key, "in") == 0, is_out = strcmp(key, "out") == 0;
-        if (!is_in && !is_out) { err = toulmin_errorf("usage: unknown key \"%s\" (want in or out)", key); break; }
-        if ((is_in && out->has_in) || (is_out && out->has_out)) { err = toulmin_errorf("usage: duplicate \"%s\"", key); break; }
-        if (is_in) { err = toulmin__parse_params("in", root->items[i + 1], &out->in, &out->n_in); out->has_in = !err; }
-        else       { err = toulmin__parse_params("out", root->items[i + 1], &out->out, &out->n_out); out->has_out = !err; }
+        if (!is_in && !is_out) { err = tangine_errorf("usage: unknown key \"%s\" (want in or out)", key); break; }
+        if ((is_in && out->has_in) || (is_out && out->has_out)) { err = tangine_errorf("usage: duplicate \"%s\"", key); break; }
+        if (is_in) { err = tangine__parse_params("in", root->items[i + 1], &out->in, &out->n_in); out->has_in = !err; }
+        else       { err = tangine__parse_params("out", root->items[i + 1], &out->out, &out->n_out); out->has_out = !err; }
     }
     ynode_free(root);
-    if (err) toulmin_usage_free(out);
+    if (err) tangine_usage_free(out);
     return err;
 }
 
@@ -569,7 +569,7 @@ static bool gtype(gparser *g) {
     return !g->bad;
 }
 
-bool toulmin__is_type_expr(const char *s) {
+bool tangine__is_type_expr(const char *s) {
     if (!s) return false;
     gparser g = { s, 0, { s, 0 }, false };
     gnext(&g);

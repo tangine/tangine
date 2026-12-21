@@ -4,10 +4,10 @@ package cli
 
 import "github.com/spf13/cobra"
 
-// NewRootCmd returns the root cobra command for the toulmin CLI.
+// NewRootCmd returns the root cobra command for the tangine CLI.
 func NewRootCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "toulmin",
+		Use:   "tangine",
 		Short: "Toulmin argumentation-based rule engine",
 	}
 	cmd.AddCommand(NewEvaluateCmd())

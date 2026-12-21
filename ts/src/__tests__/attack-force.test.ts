@@ -13,12 +13,12 @@ describe("attackForce", () => {
   });
 
   it("throws on more than one value", () => {
-    expect(() => attackForce([0.5, 0.5])).toThrow("toulmin: attacks accepts at most one force value");
+    expect(() => attackForce([0.5, 0.5])).toThrow("tangine: attacks accepts at most one force value");
   });
 
   it("throws on NaN, out-of-range, and non-number values", () => {
     for (const bad of [NaN, -0.1, 1.1, Infinity, "0.5" as unknown as number]) {
-      expect(() => attackForce([bad])).toThrow("toulmin: force must be between 0.0 and 1.0");
+      expect(() => attackForce([bad])).toThrow("tangine: force must be between 0.0 and 1.0");
     }
   });
 });

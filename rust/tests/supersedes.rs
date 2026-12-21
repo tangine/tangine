@@ -10,7 +10,7 @@ use std::any::Any;
 use std::error::Error as StdError;
 use std::rc::Rc;
 
-use toulmin::{Context, ErrorKind, EvalOption, Graph, MapContext, Rule, Spec};
+use tangine::{Context, ErrorKind, EvalOption, Graph, MapContext, Rule, Spec};
 
 type Out = Result<(bool, Option<Rc<dyn Any>>), Box<dyn StdError>>;
 

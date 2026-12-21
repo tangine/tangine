@@ -1,11 +1,11 @@
-//! Port of py `src/toulmin/test_graph.py`.
+//! Port of py `src/tangine/test_graph.py`.
 
 use std::any::Any;
 use std::cell::RefCell;
 use std::error::Error as StdError;
 use std::rc::Rc;
 
-use toulmin::{
+use tangine::{
     Context, ErrorKind, EvalOption, Graph, IntoVerdict, MapContext, Spec, Trace, TraceEntry,
 };
 
@@ -714,7 +714,7 @@ fn test_foreign_attacker_is_not_applicable() {
         assert_eq!(err.kind(), ErrorKind::InvalidArg);
         assert_eq!(
             err.to_string(),
-            "toulmin: attacks target belongs to a different graph"
+            "tangine: attacks target belongs to a different graph"
         );
         let res = recorded(&g, &ctx(), Some(&opt(trace)));
         assert_eq!(res.verdict, 1.0);
@@ -766,10 +766,10 @@ fn test_run_full_pass_surfaces_error_in_unreached_node() {
 
 // Verify that the trace and applicability snapshot describes the returned claim.
 fn recorded(
-    g: &toulmin::Graph,
-    ctx: &std::rc::Rc<dyn toulmin::Context>,
-    opt: Option<&toulmin::EvalOption>,
-) -> toulmin::EvalResult {
+    g: &tangine::Graph,
+    ctx: &std::rc::Rc<dyn tangine::Context>,
+    opt: Option<&tangine::EvalOption>,
+) -> tangine::EvalResult {
     type Map = std::collections::HashMap<String, std::rc::Rc<dyn std::any::Any>>;
     let (v, ev) = g.evaluate(ctx, opt).unwrap();
     let index = ctx.get("judgments").unwrap().downcast::<Map>().unwrap();
@@ -780,7 +780,7 @@ fn recorded(
         .downcast_ref::<Map>()
         .unwrap();
     let rows = record["results"]
-        .downcast_ref::<Vec<toulmin::EvalResult>>()
+        .downcast_ref::<Vec<tangine::EvalResult>>()
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].verdict, v);

@@ -33,7 +33,7 @@ pub(crate) fn type_name_of(v: &dyn Any) -> &'static str {
         Vec<String> => "[]string",
         Vec<i64> => "[]int64",
         Vec<u8> => "[]byte",
-        CtxRef => "toulmin.CtxRef",
+        CtxRef => "tangine.CtxRef",
     }
     "unknown"
 }

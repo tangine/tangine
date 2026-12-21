@@ -70,7 +70,7 @@ export function writePath(ctx: Context, path: string[], v: unknown): void {
     ctx.set(path[0], { ...cur, [path[1]]: v });
     return;
   }
-  throw new Error(`toulmin: cannot write ${path[0]}[${JSON.stringify(path[1])}]: ctx[${JSON.stringify(path[0])}] is ${goTypeName(cur)}, not map[string]any`);
+  throw new Error(`tangine: cannot write ${path[0]}[${JSON.stringify(path[1])}]: ctx[${JSON.stringify(path[0])}] is ${goTypeName(cur)}, not map[string]any`);
 }
 
 /** validatePath checks that path has 1 or 2 steps, none empty. */

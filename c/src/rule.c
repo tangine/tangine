@@ -7,71 +7,71 @@
 #include <string.h>
 #include <stdlib.h>
 
-static toulmin_status connect_edge(toulmin_rule *r, toulmin_rule *target, double force, bool support) {
+static tangine_status connect_edge(tangine_rule *r, tangine_rule *target, double force, bool support) {
     if (!r || !target || r->graph != target->graph) {
-        if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
-        return TOULMIN_ERR_INVALID_ARG;
+        if (r || target) tangine__builder_fail((r?r:target)->graph, TANGINE_ERR_INVALID_ARG, "invalid edge endpoint");
+        return TANGINE_ERR_INVALID_ARG;
     }
     if (isnan(force) || force < 0.0 || force > 1.0) {
-        toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG,
+        tangine__builder_fail(r->graph, TANGINE_ERR_INVALID_ARG,
                          "force must be between 0.0 and 1.0, got %g", force);
-        return TOULMIN_ERR_INVALID_ARG;
+        return TANGINE_ERR_INVALID_ARG;
     }
-    toulmin_graph *g = r->graph;
-    if (!toulmin__defeats_reserve(g, g->n_defeats + 1)) return TOULMIN_ERR_NOMEM;
-    toulmin_defeat_edge e;
+    tangine_graph *g = r->graph;
+    if (!tangine__defeats_reserve(g, g->n_defeats + 1)) return TANGINE_ERR_NOMEM;
+    tangine_defeat_edge e;
     e.from_idx = r->idx;
     e.to_idx = target->idx;
     e.support = support;
     e.force = force;
     g->defeats[g->n_defeats++] = e;
-    return TOULMIN_OK;
+    return TANGINE_OK;
 }
 
-toulmin_status toulmin_rule_attacks(toulmin_rule *r, toulmin_rule *target) {
+tangine_status tangine_rule_attacks(tangine_rule *r, tangine_rule *target) {
     return connect_edge(r, target, 1.0, false);
 }
 
-toulmin_status toulmin_rule_attacks_with_force(toulmin_rule *r, toulmin_rule *target, double force) {
+tangine_status tangine_rule_attacks_with_force(tangine_rule *r, tangine_rule *target, double force) {
     return connect_edge(r, target, force, false);
 }
 
-toulmin_status toulmin_rule_supports(toulmin_rule *r, toulmin_rule *target) {
+tangine_status tangine_rule_supports(tangine_rule *r, tangine_rule *target) {
     return connect_edge(r, target, 1.0, true);
 }
 
-toulmin_status toulmin_rule_supports_with_force(toulmin_rule *r, toulmin_rule *target, double force) {
+tangine_status tangine_rule_supports_with_force(tangine_rule *r, tangine_rule *target, double force) {
     return connect_edge(r, target, force, true);
 }
 
 /* r → target supersede 간선을 추가한다(인덱스 기반 — with의 ID 변경에도 재바인딩 불필요).
-   r의 a_eff > 0일 때 target이 배제된다(판정은 toulmin__resolve_supersedes). */
-toulmin_status toulmin_rule_supersedes(toulmin_rule *r, toulmin_rule *target) {
+   r의 a_eff > 0일 때 target이 배제된다(판정은 tangine__resolve_supersedes). */
+tangine_status tangine_rule_supersedes(tangine_rule *r, tangine_rule *target) {
     if (!r || !target || r->graph != target->graph) {
-        if (r || target) toulmin__builder_fail((r?r:target)->graph, TOULMIN_ERR_INVALID_ARG, "invalid edge endpoint");
-        return TOULMIN_ERR_INVALID_ARG;
+        if (r || target) tangine__builder_fail((r?r:target)->graph, TANGINE_ERR_INVALID_ARG, "invalid edge endpoint");
+        return TANGINE_ERR_INVALID_ARG;
     }
-    toulmin_graph *g = r->graph;
-    if (!toulmin__supersedes_reserve(g, g->n_supersedes + 1)) return TOULMIN_ERR_NOMEM;
+    tangine_graph *g = r->graph;
+    if (!tangine__supersedes_reserve(g, g->n_supersedes + 1)) return TANGINE_ERR_NOMEM;
     g->supersedes[g->n_supersedes].from_idx = r->idx;
     g->supersedes[g->n_supersedes].to_idx = target->idx;
     g->supersedes[g->n_supersedes].force = 1.0;   /* 미사용 */
     g->n_supersedes++;
-    return TOULMIN_OK;
+    return TANGINE_OK;
 }
 
-static toulmin_rule *refresh(toulmin_rule *r) {
-    toulmin_graph *g = r->graph;
-    toulmin_rule_meta *m = &g->rules[r->idx];
+static tangine_rule *refresh(tangine_rule *r) {
+    tangine_graph *g = r->graph;
+    tangine_rule_meta *m = &g->rules[r->idx];
     /* ID 재계산 (간선은 인덱스 기반이라 재바인딩 불필요) */
-    char *new_id = toulmin__rule_id(g, toulmin__meta_fn(m), m->user_data, m->specs, m->n_specs);
-    if (!new_id) { toulmin__builder_fail(g, TOULMIN_ERR_NOMEM, "out of memory"); return r; }
+    char *new_id = tangine__rule_id(g, tangine__meta_fn(m), m->user_data, m->specs, m->n_specs);
+    if (!new_id) { tangine__builder_fail(g, TANGINE_ERR_NOMEM, "out of memory"); return r; }
     if (m->list) {
         size_t len = strlen(new_id), cap = len + strlen(m->list) + strlen(m->item) + 64;
         char *id = realloc(new_id, cap);
         if (!id) {
             free(new_id);
-            toulmin__builder_fail(g, TOULMIN_ERR_NOMEM, "out of memory");
+            tangine__builder_fail(g, TANGINE_ERR_NOMEM, "out of memory");
             return r;
         }
         snprintf(id + len, cap - len, "#%s(%zu:%s,%zu:%s)", m->any ? "Any" : "All",
@@ -81,21 +81,21 @@ static toulmin_rule *refresh(toulmin_rule *r) {
     free(m->name);
     m->name = new_id;
     /* short_name은 옛 name 내부를 가리켰던 비소유 포인터 — free 금지, 재지정만 */
-    m->short_name = toulmin__short_name(new_id);
+    m->short_name = tangine__short_name(new_id);
     return r;
 }
 
-static toulmin_rule *quantify(toulmin_rule *r, const char *list, const char *item, bool any) {
+static tangine_rule *quantify(tangine_rule *r, const char *list, const char *item, bool any) {
     if (!r) return NULL;
-    toulmin_rule_meta *m = &r->graph->rules[r->idx];
+    tangine_rule_meta *m = &r->graph->rules[r->idx];
     if (m->list || !list || !*list || !item || !*item || !strcmp(item, "judgments")) {
-        toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG, "invalid or repeated All/Any");
+        tangine__builder_fail(r->graph, TANGINE_ERR_INVALID_ARG, "invalid or repeated All/Any");
         return r;
     }
     char *l = strdup(list), *i = strdup(item);
     if (!l || !i) {
         free(l); free(i);
-        toulmin__builder_fail(r->graph, TOULMIN_ERR_NOMEM, "out of memory");
+        tangine__builder_fail(r->graph, TANGINE_ERR_NOMEM, "out of memory");
         return r;
     }
     m->list = l;
@@ -104,39 +104,39 @@ static toulmin_rule *quantify(toulmin_rule *r, const char *list, const char *ite
     return refresh(r);
 }
 
-toulmin_rule *toulmin_rule_all(toulmin_rule *r, const char *list, const char *item) {
+tangine_rule *tangine_rule_all(tangine_rule *r, const char *list, const char *item) {
     return quantify(r, list, item, false);
 }
 
-toulmin_rule *toulmin_rule_any(toulmin_rule *r, const char *list, const char *item) {
+tangine_rule *tangine_rule_any(tangine_rule *r, const char *list, const char *item) {
     return quantify(r, list, item, true);
 }
 
 /* spec을 규칙에 부착하고 ID를 재계산한다. 오류는 지연 처리(self 반환). */
-toulmin_rule *toulmin_rule_with(toulmin_rule *r, toulmin_spec *spec) {
+tangine_rule *tangine_rule_with(tangine_rule *r, tangine_spec *spec) {
     if (!r) return r;
-    toulmin_graph *g = r->graph;
+    tangine_graph *g = r->graph;
     if (!spec) {
-        toulmin__builder_fail(g, TOULMIN_ERR_INVALID_ARG, "with: spec must not be NULL");
+        tangine__builder_fail(g, TANGINE_ERR_INVALID_ARG, "with: spec must not be NULL");
         return r;
     }
-    toulmin_status st = spec->validate(spec);
-    if (st != TOULMIN_OK) {
-        toulmin__builder_fail(g, st, "with: spec \"%s\" invalid", spec->name(spec));
+    tangine_status st = spec->validate(spec);
+    if (st != TANGINE_OK) {
+        tangine__builder_fail(g, st, "with: spec \"%s\" invalid", spec->name(spec));
         return r;
     }
 
-    toulmin_rule_meta *m = &g->rules[r->idx];
-    if (!toulmin__specs_append(g, m, spec)) return r;   /* NOMEM → builder_fail 내부 기록 */
+    tangine_rule_meta *m = &g->rules[r->idx];
+    if (!tangine__specs_append(g, m, spec)) return r;   /* NOMEM → builder_fail 내부 기록 */
 
     return refresh(r);
 }
 
 /* qualifier [0,1] 설정. NaN·범위 위반은 지연 처리(self 반환). */
-toulmin_rule *toulmin_rule_qualifier(toulmin_rule *r, double q) {
+tangine_rule *tangine_rule_qualifier(tangine_rule *r, double q) {
     if (!r) return r;
     if (isnan(q) || q < 0.0 || q > 1.0) {
-        toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG,
+        tangine__builder_fail(r->graph, TANGINE_ERR_INVALID_ARG,
                          "qualifier must be between 0.0 and 1.0, got %g", q);
         return r;
     }
@@ -145,13 +145,13 @@ toulmin_rule *toulmin_rule_qualifier(toulmin_rule *r, double q) {
 }
 
 /* 현재 규칙의 full ID를 조회한다. r이 NULL이면 NULL. */
-const char *toulmin_rule_id(const toulmin_rule *r) {
+const char *tangine_rule_id(const tangine_rule *r) {
     if (!r) return NULL;
     return r->graph->rules[r->idx].name;
 }
 
 /* Active 발화 핸들러를 등록한다(이벤트는 Active 하나만). 오류 없이 self 반환. */
-toulmin_rule *toulmin_rule_run_on(toulmin_rule *r, toulmin_node_handler h, void *user_data) {
+tangine_rule *tangine_rule_run_on(tangine_rule *r, tangine_node_handler h, void *user_data) {
     if (!r) return r;
     r->graph->rules[r->idx].run_on      = h;
     r->graph->rules[r->idx].run_on_data = user_data;
@@ -159,10 +159,10 @@ toulmin_rule *toulmin_rule_run_on(toulmin_rule *r, toulmin_node_handler h, void 
 }
 
 /* 실행 간선(하위 그래프)을 선언한다. sub는 차용. NULL이면 지연 빌더 오류(self 반환). */
-toulmin_rule *toulmin_rule_run(toulmin_rule *r, toulmin_graph *sub) {
+tangine_rule *tangine_rule_run(tangine_rule *r, tangine_graph *sub) {
     if (!r) return r;
     if (!sub) {
-        toulmin__builder_fail(r->graph, TOULMIN_ERR_INVALID_ARG,
+        tangine__builder_fail(r->graph, TANGINE_ERR_INVALID_ARG,
                          "run requires a non-NULL sub-graph");
         return r;
     }

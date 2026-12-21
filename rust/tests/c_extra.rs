@@ -7,7 +7,7 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::rc::Rc;
 
-use toulmin::{
+use tangine::{
     no_result, verdict_above, verdict_at_most, verdict_between, Context, ErrorKind, EvalOption,
     Graph, MapContext, Spec, Trace, TraceEntry,
 };
@@ -61,7 +61,7 @@ fn rb_fn(_: &dyn Context, _: &[Rc<dyn Spec>]) -> Out<bool> {
     Ok((true, None))
 }
 
-fn toulmin_fn(_: &dyn Context, _: &[Rc<dyn Spec>]) -> Out<bool> {
+fn tangine_fn(_: &dyn Context, _: &[Rc<dyn Spec>]) -> Out<bool> {
     Ok((true, None))
 }
 
@@ -184,7 +184,7 @@ fn attack_force_default_equals_explicit() {
 }
 
 // c/tests/test_verdict.c test_attack_force: NaN·-0.1·1.1 force는 InvalidArg.
-// C는 빌더 오류를 래치해 evaluate가 TOULMIN_ERR_BUILDER를 내지만, Rust에는 래치가 없고
+// C는 빌더 오류를 래치해 evaluate가 TANGINE_ERR_BUILDER를 내지만, Rust에는 래치가 없고
 // 간선만 추가되지 않는다. 그래서 c는 공격자가 아니라 warrant로 남고, evaluate는
 // 공격 없는 두 warrant(verdict 1)를 낸다.
 #[test]
@@ -464,7 +464,7 @@ fn map_context() {
     let b: Rc<dyn Any> = Rc::new(7i32);
     ctx.set("age", b.clone());
     assert!(Rc::ptr_eq(&ctx.get("age").unwrap(), &b));
-    let nm: Rc<dyn Any> = Rc::new("toulmin");
+    let nm: Rc<dyn Any> = Rc::new("tangine");
     ctx.set("name", nm.clone());
     assert!(Rc::ptr_eq(&ctx.get("name").unwrap(), &nm));
     assert!(Rc::ptr_eq(&ctx.get("age").unwrap(), &b));
@@ -484,7 +484,7 @@ fn run_on_active_only() {
     let (a, b) = (w_ran.clone(), w2_ran.clone());
     let w = g.rule(ra_fn).unwrap();
     let w2 = g.rule(rb_fn).unwrap();
-    let c = g.counter(toulmin_fn).unwrap();
+    let c = g.counter(tangine_fn).unwrap();
     c.attacks(&w2).unwrap();
     w2.attacks_with_force(&w, 0.0).unwrap();
     w.run_on(move |_: &TraceEntry, _: &Trace| {
@@ -507,7 +507,7 @@ fn run_trace_fields() {
     let g = Graph::new("g");
     let w = g.rule(ra_fn).unwrap();
     let w2 = g.rule(rb_fn).unwrap();
-    let c = g.counter(toulmin_fn).unwrap();
+    let c = g.counter(tangine_fn).unwrap();
     c.attacks(&w2).unwrap();
     w2.attacks_with_force(&w, 0.0).unwrap();
     let ctx = new_ctx();
@@ -528,7 +528,7 @@ fn run_trace_fields() {
     assert!(tr.get("no-such-node").is_none());
 }
 
-// c/tests/test_run.c test_run_handler_error: 실패 핸들러는 TOULMIN_ERR_HANDLER(= ErrorKind::Handler).
+// c/tests/test_run.c test_run_handler_error: 실패 핸들러는 TANGINE_ERR_HANDLER(= ErrorKind::Handler).
 #[test]
 fn run_handler_error() {
     let g = Graph::new("g");
@@ -608,10 +608,10 @@ fn expectations_on_graph_results() {
 
 // Verify that the trace and applicability snapshot describes the returned claim.
 fn recorded(
-    g: &toulmin::Graph,
-    ctx: &std::rc::Rc<dyn toulmin::Context>,
-    opt: Option<&toulmin::EvalOption>,
-) -> toulmin::EvalResult {
+    g: &tangine::Graph,
+    ctx: &std::rc::Rc<dyn tangine::Context>,
+    opt: Option<&tangine::EvalOption>,
+) -> tangine::EvalResult {
     type Map = std::collections::HashMap<String, std::rc::Rc<dyn std::any::Any>>;
     let (v, ev) = g.evaluate(ctx, opt).unwrap();
     let index = ctx.get("judgments").unwrap().downcast::<Map>().unwrap();
@@ -622,7 +622,7 @@ fn recorded(
         .downcast_ref::<Map>()
         .unwrap();
     let rows = record["results"]
-        .downcast_ref::<Vec<toulmin::EvalResult>>()
+        .downcast_ref::<Vec<tangine::EvalResult>>()
         .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].verdict, v);

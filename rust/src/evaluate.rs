@@ -94,7 +94,7 @@ fn prepare<'a>(
     {
         return Err(Error::new(
             ErrorKind::InvalidArg,
-            "toulmin: Alpha and N must be finite and positive or zero for defaults",
+            "tangine: Alpha and N must be finite and positive or zero for defaults",
         ));
     }
     let mut ids = std::collections::HashSet::new();
@@ -127,7 +127,7 @@ fn prepare<'a>(
             if c.is_some() && (s.strengths[v] == Strength::Defeater || s.roles[v] == "except") {
                 return Err(Error::new(
                     ErrorKind::Cycle,
-                    format!("toulmin: exception in defeat cycle at {:?}", s.names[v]),
+                    format!("tangine: exception in defeat cycle at {:?}", s.names[v]),
                 ));
             }
         }
@@ -138,7 +138,7 @@ fn prepare<'a>(
     if let Some(e) = detect_cycle(&sup_order, &sup_adj, &s.names) {
         return Err(Error::new(
             ErrorKind::Cycle,
-            format!("toulmin: supersede {e}"),
+            format!("tangine: supersede {e}"),
         ));
     }
     let (by_order, by_adj) = group(s.supersedes.iter().map(|d| (d.to, d.from)), n);
@@ -342,7 +342,7 @@ impl Engine<'_> {
         self.err = Some(Error::new(
             ErrorKind::Cycle,
             format!(
-                "toulmin: rebuttal cycle at {:?} did not converge in 4096 rounds",
+                "tangine: rebuttal cycle at {:?} did not converge in 4096 rounds",
                 self.s.names[id]
             ),
         ));

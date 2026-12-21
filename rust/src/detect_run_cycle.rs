@@ -36,7 +36,7 @@ pub(crate) fn detect_run_cycle(
                     let name = sub.inner.borrow().name.clone();
                     return Err(Error::new(
                         ErrorKind::RunCycle,
-                        format!("toulmin: run cycle detected at graph \"{name}\""),
+                        format!("tangine: run cycle detected at graph \"{name}\""),
                     ));
                 }
                 None => {

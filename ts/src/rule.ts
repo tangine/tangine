@@ -146,7 +146,7 @@ export class Rule {
 
   run(g: Graph): Rule {
     if (g == null) {
-      wiringErrors.set(this.graph, new Error("toulmin: run requires a non-null sub-graph"));
+      wiringErrors.set(this.graph, new Error("tangine: run requires a non-null sub-graph"));
       return this;
     }
     this.graph.rules[this.idx].runGraph = g;

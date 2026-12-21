@@ -1,7 +1,7 @@
 use std::fmt;
 
-/// 오류 종류. C 포트의 `toulmin_status` 오류 코드와 대응한다
-/// (`TOULMIN_ERR_BUILDER`·`TOULMIN_ERR_NOMEM`은 Rust에 해당 상황이 없어 뺐다).
+/// 오류 종류. C 포트의 `tangine_status` 오류 코드와 대응한다
+/// (`TANGINE_ERR_BUILDER`·`TANGINE_ERR_NOMEM`은 Rust에 해당 상황이 없어 뺐다).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ErrorKind {
     /// 범위 위반 인자(qualifier·force), 다른 그래프 규칙과의 간선, spec 검증 실패.
@@ -20,7 +20,7 @@ pub enum ErrorKind {
     RunDepth,
 }
 
-/// toulmin 오류. `Display`는 다른 포트와 같은 메시지, `source()`는 원인 사슬이다.
+/// tangine 오류. `Display`는 다른 포트와 같은 메시지, `source()`는 원인 사슬이다.
 #[derive(Debug)]
 pub struct Error {
     kind: ErrorKind,

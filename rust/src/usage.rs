@@ -11,7 +11,7 @@ use crate::go_type_expr::is_go_type_expr;
 pub const WILDCARD_NAME: &str = "*";
 
 /// usage 매개변수 하나: kebab-case 이름과 Go 형 이름(Go `Param`). 이름 `"*"`(`in:`에서만)는
-/// 아무 입력 이름이다. TANGO 문서가 언어를 바꿔도 그대로 돌도록 형 이름은 Go 것을 그대로 쓴다.
+/// 아무 입력 이름이다. TANGDOWN 문서가 언어를 바꿔도 그대로 돌도록 형 이름은 Go 것을 그대로 쓴다.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Param {
     pub name: String,

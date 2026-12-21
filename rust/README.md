@@ -1,8 +1,8 @@
-# toulmin (Rust 포트)
+# tangine (Rust 포트)
 
 Toulmin 논증 모델 기반 규칙 엔진의 Rust 포트. **규칙은 함수, 예외는 그래프 간선이다.**
-Go 코어([go/](https://github.com/toulminhq/toulmin/tree/main/go)의 `pkg/toulmin`), TypeScript([ts/](https://github.com/toulminhq/toulmin/tree/main/ts)), Python([py/](https://github.com/toulminhq/toulmin/tree/main/py)), C([c/](https://github.com/toulminhq/toulmin/tree/main/c)) 포트와 동작을 일치시킨다.
-모든 포트가 공유하는 개념과 다른 언어 포트 목록은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin/blob/main/README.ko.md)에 있다.
+Go 코어([go/](https://github.com/tangine/tangine/tree/main/go)의 `pkg/tangine`), TypeScript([ts/](https://github.com/tangine/tangine/tree/main/ts)), Python([py/](https://github.com/tangine/tangine/tree/main/py)), C([c/](https://github.com/tangine/tangine/tree/main/c)) 포트와 동작을 일치시킨다.
+모든 포트가 공유하는 개념과 다른 언어 포트 목록은 [tangine 저장소 README](https://github.com/tangine/tangine/blob/main/README.ko.md)에 있다.
 
 verdict는 shunting로 계산하는 연속값 `[-1, +1]`이다:
 
@@ -30,7 +30,7 @@ cargo fmt --check
 ```
 
 - Rust 2021 에디션, 외부 의존성 0개(표준 라이브러리만 쓴다).
-- 크레이트 이름은 다른 포트와 같은 `toulmin`이다.
+- 크레이트 이름은 다른 포트와 같은 `tangine`이다.
 
 ## 사용
 
@@ -38,7 +38,7 @@ crates.io에는 아직 올리지 않았다. git 의존성으로 쓴다:
 
 ```toml
 [dependencies]
-toulmin = { git = "https://github.com/toulminhq/toulmin" }
+tangine = { git = "https://github.com/tangine/tangine" }
 ```
 
 ## Quick start — access control
@@ -50,7 +50,7 @@ use std::any::Any;
 use std::error::Error;
 use std::rc::Rc;
 
-use toulmin::{Context, Graph, MapContext, Spec};
+use tangine::{Context, Graph, MapContext, Spec};
 
 type Out = Result<(bool, Option<Rc<dyn Any>>), Box<dyn Error>>;
 
@@ -69,7 +69,7 @@ fn is_internal_ip(ctx: &dyn Context, _: &[Rc<dyn Spec>]) -> Out {
     Ok((ip(ctx).is_some_and(|ip| ip.starts_with("10.")), None))
 }
 
-fn main() -> Result<(), toulmin::Error> {
+fn main() -> Result<(), tangine::Error> {
     let g = Graph::new("api:access");
     let auth = g.rule(is_authenticated)?;
     let blocked = g.counter(is_ip_blocked)?;
@@ -141,7 +141,7 @@ partial.attacks_with_force(&rule, 0.5)?;    // 적용도를 최대 절반만 깎
 ```
 
 `F ∈ [0, 1]`은 지지와 반박 항, 예외 게이트에 곱해진다. NaN이거나 범위 밖이면 간선을 추가하지
-않고 `ErrorKind::InvalidArg` 오류(`toulmin: force must be between 0.0 and 1.0`)를 돌려준다.
+않고 `ErrorKind::InvalidArg` 오류(`tangine: force must be between 0.0 and 1.0`)를 돌려준다.
 다른 그래프의 규칙을 공격해도 `ErrorKind::InvalidArg`다(C 포트와 같다).
 
 ### 순환 반박과 정규화
@@ -149,7 +149,7 @@ partial.attacks_with_force(&rule, 0.5)?;    // 적용도를 최대 절반만 깎
 기본 `EvalMethod::Matrix`는 순환을 거부한다. 아래 옵션을 `evaluate`, `evaluate_ref`, `run`에 전달하면 지지·반박 순환을 허용한다.
 
 ```rust
-use toulmin::{EvalMethod, EvalOption};
+use tangine::{EvalMethod, EvalOption};
 let opt = EvalOption {
     method: EvalMethod::Recursive,
     alpha: 1.5,
@@ -195,7 +195,7 @@ let opt = EvalOption {
 ### Qualifier
 
 `rule.qualifier(q)`는 `q ∈ [0, 1]`만 받고 NaN·범위 밖이면 `ErrorKind::InvalidArg`
-(`toulmin: qualifier must be between 0.0 and 1.0`)다.
+(`tangine: qualifier must be between 0.0 and 1.0`)다.
 
 ## 배제 — `supersedes`
 
@@ -211,14 +211,14 @@ vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 �
 - VIP 할인이 일반 할인을 배제할 때 "정지된 VIP" 예외가 VIP 할인을 완전히 막으면(a_eff 0)
   일반 할인은 배제되지 않는다. 예외 force가 0.5면(a_eff 0.5) 배제된다. 반박은 배제를 풀지 않는다.
 - 배제된 노드도 자기 배제권을 유지한다(x ⊐ y ⊐ z에서 y가 배제돼도 z는 배제된다).
-- supersede 간선 순환은 `ErrorKind::Cycle`(`toulmin: supersede cycle detected at …`).
+- supersede 간선 순환은 `ErrorKind::Cycle`(`tangine: supersede cycle detected at …`).
 - Run trace와 Evaluate trace(`EvalOption::trace`, 워런트별) 모두 `excluded`를 채운다.
 
 ## Rust 규약
 
 다른 포트에는 없는, Rust 포트를 쓰기 위한 규약이다.
 
-### 오류 처리 — `Result<_, toulmin::Error>`
+### 오류 처리 — `Result<_, tangine::Error>`
 
 - 등록(`g.rule/counter/except`), 간선(`attacks`, `attacks_with_force`, `supports`, `supports_with_force`, `supersedes`),
   검증이 있는 빌더(`with_spec`, `qualifier`), `evaluate`, `run`은 `Result`를 돌려준다.
@@ -234,7 +234,7 @@ vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 �
 - 함수 항목과 클로저 리터럴은 저마다 타입이 달라서 서로 다른 규칙이다.
 - 최종 규칙 ID가 중복되면 평가 전에 `ErrorKind::Duplicate`를 반환한다.
 - 한 팩토리 함수가 만든 클로저들은 타입이 같으므로 같은 함수로 본다. 다른 기준으로 재사용하려면
-  `with_spec(spec)`으로 구분한다(C의 `user_data`·`toulmin_rule_with`와 같은 역할).
+  `with_spec(spec)`으로 구분한다(C의 `user_data`·`tangine_rule_with`와 같은 역할).
 - `fn` 포인터(`fn(...) -> ...` 타입)로 바꿔 넘기면 모든 함수가 같은 타입이 되므로 쓰지 않는다.
 
 ### Spec
@@ -308,26 +308,26 @@ for c in &cases {
 
 | Go | TypeScript | Python | C | Rust |
 |---|---|---|---|---|
-| `toulmin.NewGraph("name")` | `new Graph("name")` | `Graph("name")` | `toulmin_graph_create("name")` | `Graph::new("name")` |
-| `g.Rule(fn)` | `g.rule(fn)` | `g.rule(fn)` | `toulmin_graph_rule(g, fn, ud)` | `g.rule(f)?` |
-| `g.Counter(fn)` | `g.counter(fn)` | `g.counter(fn)` | `toulmin_graph_counter(g, fn, ud)` | `g.counter(f)?` |
-| `g.Except(fn)` | `g.except(fn)` | `g.except_(fn)` | `toulmin_graph_except(g, fn, ud)` | `g.except(f)?` |
-| `r.Attacks(t)` | `r.attacks(t)` | `r.attacks(t)` | `toulmin_rule_attacks(r, t)` | `r.attacks(&t)?` |
-| `r.Attacks(t, f)` | `r.attacks(t, f)` | `r.attacks(t, force=f)` | `toulmin_rule_attacks_with_force(r, t, f)` | `r.attacks_with_force(&t, f)?` |
-| `r.Supersedes(t)` | `r.supersedes(t)` | `r.supersedes(t)` | `toulmin_rule_supersedes(r, t)` | `r.supersedes(&t)?` |
-| `r.With(spec)` | `r.with(spec)` | `r.with_spec(spec)` | `toulmin_rule_with(r, spec)` | `r.with_spec(spec)?` |
-| `r.Qualifier(q)` | `r.qualifier(q)` | `r.qualifier(q)` | `toulmin_rule_qualifier(r, q)` | `r.qualifier(q)?` |
-| `r.RunOn(h)` | `r.runOn(h)` | `r.run_on(h)` | `toulmin_rule_run_on(r, h, ud)` | `r.run_on(h)` |
-| `r.Run(sub)` | `r.run(sub)` | `r.run(sub)` | `toulmin_rule_run(r, sub)` | `r.run(&sub)` |
-| (없음) | `r.id` | `r.id` | `toulmin_rule_id(r)` | `r.id()` |
-| `g.Evaluate(ctx, opt)` | `g.evaluate(ctx, opt)` | `g.evaluate(ctx, opt)` | `toulmin_graph_evaluate(g, ctx, opt, &res)` | `g.evaluate(&ctx, opt)?` |
-| `g.Run(ctx, opt)` | `g.run(ctx, opt)` | `g.run(ctx, opt)` | `toulmin_graph_run(g, ctx, opt, &rr)` | `g.run(&ctx, opt)?` |
-| `toulmin.NewContext()` | `newContext()` | `MapContext()` | `toulmin_map_context_create()` | `MapContext::new()` |
-| `specs.Find(n)` | `findSpec(specs, n)` | `find_spec(specs, n)` | `toulmin_find_spec(specs, len, n)` | `find_spec(&specs, n)` |
-| `toulmin.VerdictAbove(v)` | `verdictAbove(v)` | `verdict_above(v)` | `toulmin_verdict_above(v)` | `verdict_above(v)` |
-| `toulmin.NoResult` | `noResult` | `no_result` | `toulmin_no_result()` | `no_result()` |
-| `toulmin.RunCases(t, g, cs)` | `TestCase` 타입만 | `TestCase` 타입만 | `toulmin_run_cases(g, cs, n, buf, len)` | `TestCase` 타입만 |
-| (GC) | (GC) | (GC) | `toulmin_*_destroy` 쌍 | (소유권, `Drop`) |
+| `tangine.NewGraph("name")` | `new Graph("name")` | `Graph("name")` | `tangine_graph_create("name")` | `Graph::new("name")` |
+| `g.Rule(fn)` | `g.rule(fn)` | `g.rule(fn)` | `tangine_graph_rule(g, fn, ud)` | `g.rule(f)?` |
+| `g.Counter(fn)` | `g.counter(fn)` | `g.counter(fn)` | `tangine_graph_counter(g, fn, ud)` | `g.counter(f)?` |
+| `g.Except(fn)` | `g.except(fn)` | `g.except_(fn)` | `tangine_graph_except(g, fn, ud)` | `g.except(f)?` |
+| `r.Attacks(t)` | `r.attacks(t)` | `r.attacks(t)` | `tangine_rule_attacks(r, t)` | `r.attacks(&t)?` |
+| `r.Attacks(t, f)` | `r.attacks(t, f)` | `r.attacks(t, force=f)` | `tangine_rule_attacks_with_force(r, t, f)` | `r.attacks_with_force(&t, f)?` |
+| `r.Supersedes(t)` | `r.supersedes(t)` | `r.supersedes(t)` | `tangine_rule_supersedes(r, t)` | `r.supersedes(&t)?` |
+| `r.With(spec)` | `r.with(spec)` | `r.with_spec(spec)` | `tangine_rule_with(r, spec)` | `r.with_spec(spec)?` |
+| `r.Qualifier(q)` | `r.qualifier(q)` | `r.qualifier(q)` | `tangine_rule_qualifier(r, q)` | `r.qualifier(q)?` |
+| `r.RunOn(h)` | `r.runOn(h)` | `r.run_on(h)` | `tangine_rule_run_on(r, h, ud)` | `r.run_on(h)` |
+| `r.Run(sub)` | `r.run(sub)` | `r.run(sub)` | `tangine_rule_run(r, sub)` | `r.run(&sub)` |
+| (없음) | `r.id` | `r.id` | `tangine_rule_id(r)` | `r.id()` |
+| `g.Evaluate(ctx, opt)` | `g.evaluate(ctx, opt)` | `g.evaluate(ctx, opt)` | `tangine_graph_evaluate(g, ctx, opt, &res)` | `g.evaluate(&ctx, opt)?` |
+| `g.Run(ctx, opt)` | `g.run(ctx, opt)` | `g.run(ctx, opt)` | `tangine_graph_run(g, ctx, opt, &rr)` | `g.run(&ctx, opt)?` |
+| `tangine.NewContext()` | `newContext()` | `MapContext()` | `tangine_map_context_create()` | `MapContext::new()` |
+| `specs.Find(n)` | `findSpec(specs, n)` | `find_spec(specs, n)` | `tangine_find_spec(specs, len, n)` | `find_spec(&specs, n)` |
+| `tangine.VerdictAbove(v)` | `verdictAbove(v)` | `verdict_above(v)` | `tangine_verdict_above(v)` | `verdict_above(v)` |
+| `tangine.NoResult` | `noResult` | `no_result` | `tangine_no_result()` | `no_result()` |
+| `tangine.RunCases(t, g, cs)` | `TestCase` 타입만 | `TestCase` 타입만 | `tangine_run_cases(g, cs, n, buf, len)` | `TestCase` 타입만 |
+| (GC) | (GC) | (GC) | `tangine_*_destroy` 쌍 | (소유권, `Drop`) |
 
 ## 5개 포트 동작 일치 검증표
 
@@ -339,8 +339,8 @@ for c in &cases {
 | 보상 체인, 예외 강도 0.5 | 1 | 1 | 1 | 1 | 1 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 | -1.0 |
 | 비활성 규칙 | −1 | −1 | −1 | −1 | −1 |
-| 허용되지 않은 defeats 순환 | error | throw | raise | `TOULMIN_ERR_CYCLE` | `ErrorKind::Cycle` |
-| run 순환 / 깊이 초과 | error | throw | raise | `TOULMIN_ERR_RUN_CYCLE` / `TOULMIN_ERR_RUN_DEPTH` | `ErrorKind::RunCycle` / `ErrorKind::RunDepth` |
+| 허용되지 않은 defeats 순환 | error | throw | raise | `TANGINE_ERR_CYCLE` | `ErrorKind::Cycle` |
+| run 순환 / 깊이 초과 | error | throw | raise | `TANGINE_ERR_RUN_CYCLE` / `TANGINE_ERR_RUN_DEPTH` | `ErrorKind::RunCycle` / `ErrorKind::RunDepth` |
 | Run: Active만 발화, 핸들러→하위그래프, verdict 격리 | 동일 | 동일 | 동일 | 동일 | 동일 |
 
 검증표의 값은 `tests/`의 시험(Python·TS·C 포트 시험을 옮긴 것)이 같은 허용 오차로 확인한다.
@@ -362,11 +362,11 @@ for c in &cases {
 | 함수 등록 | `Registry`(`validate`, `check`), `FuncEntry`, `Func`(`Rule`/`Do`), `RuleFn`, `DoFn`, `Usage`, `Param`, `parse_usage`, `WILDCARD_NAME` |
 | 기타 | `Fact`, `StringListSpec`, `StringLister` |
 
-입출력 spec·함수 등록 API는 Go `arg.go`·`in_spec.go`·`out_spec.go`·`registry.go`·`usage.go`를 옮긴 것으로, tangostd Rust 포트가 쓴다. Go `any` 값은 `Rc<dyn Any>`로 다루며 nil은 `()`, `map[string]any`는 `HashMap<String, Rc<dyn Any>>`, `[]any`는 `Vec<Rc<dyn Any>>`다. Go와 다른 점: `CtxRef` 경로 따라가기는 map만 지난다(구조체 필드 반사 없음). `Registry::check`는 함수 포인터에 이름이 없어 키를 snake_case로 바꿔 소스의 맨 위 `pub fn`과 대조한다.
+입출력 spec·함수 등록 API는 Go `arg.go`·`in_spec.go`·`out_spec.go`·`registry.go`·`usage.go`를 옮긴 것으로, tangstd Rust 포트가 쓴다. Go `any` 값은 `Rc<dyn Any>`로 다루며 nil은 `()`, `map[string]any`는 `HashMap<String, Rc<dyn Any>>`, `[]any`는 `Vec<Rc<dyn Any>>`다. Go와 다른 점: `CtxRef` 경로 따라가기는 map만 지난다(구조체 필드 반사 없음). `Registry::check`는 함수 포인터에 이름이 없어 키를 snake_case로 바꿔 소스의 맨 위 `pub fn`과 대조한다.
 
 ## 이름
 
-이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
+이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현한다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
 ## License
 

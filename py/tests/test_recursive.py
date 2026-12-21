@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from toulmin import EvalMethod, EvalOption, Graph, MapContext
+from tangine import EvalMethod, EvalOption, Graph, MapContext
 
 
 def test_asymmetric_go_parity():

@@ -1,4 +1,4 @@
-toulmin (Go)
+tangine (Go)
 Copyright (c) 2026 park-jun-woo
 
 This product is licensed under the MIT License. See the LICENSE file for the
@@ -9,7 +9,7 @@ This product includes software developed by third parties.
 ================================================================================
 
 --------------------------------------------------------------------------------
-Go (module: github.com/toulminhq/toulmin/go)
+Go (module: github.com/tangine/tangine/go)
 --------------------------------------------------------------------------------
 The following third-party packages are compiled into / linked with the Go
 binary and library:

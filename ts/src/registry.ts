@@ -30,7 +30,7 @@ export interface FuncEntry {
 }
 
 /**
- * Registry lists the rule and do functions a package exposes to TANGO, keyed
+ * Registry lists the rule and do functions a package exposes to TANGDOWN, keyed
  * by the function name. Every package exports exactly one, named Funcs.
  */
 export type Registry = Record<string, FuncEntry>;

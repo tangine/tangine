@@ -9,11 +9,11 @@
 
 /* 레지스트리에 (fn, user_data, id)를 추가한다. id 문자열은 strdup으로 복사해
    graph가 소유한다. 반환값은 저장된 id(graph 소유). 할당 실패 시 NULL. */
-static const char *toulmin__func_registry_add(toulmin_graph *g, toulmin__any_fn fn,
+static const char *tangine__func_registry_add(tangine_graph *g, tangine__any_fn fn,
                                          void *user_data, const char *id) {
     if (g->n_funcs == g->cap_funcs) {
         size_t new_cap = g->cap_funcs ? g->cap_funcs * 2 : 8;
-        toulmin__func_slot *grown = realloc(g->funcs, new_cap * sizeof *grown);
+        tangine__func_slot *grown = realloc(g->funcs, new_cap * sizeof *grown);
         if (!grown) return NULL;
         g->funcs = grown;
         g->cap_funcs = new_cap;
@@ -27,7 +27,7 @@ static const char *toulmin__func_registry_add(toulmin_graph *g, toulmin__any_fn 
     return copy;
 }
 
-const char *toulmin__func_id(toulmin_graph *g, toulmin__any_fn fn, void *user_data) {
+const char *tangine__func_id(tangine_graph *g, tangine__any_fn fn, void *user_data) {
     for (size_t i = 0; i < g->n_funcs; i++) {
         if (g->funcs[i].fn == fn && g->funcs[i].user_data == user_data)
             return g->funcs[i].id;
@@ -37,5 +37,5 @@ const char *toulmin__func_id(toulmin_graph *g, toulmin__any_fn fn, void *user_da
        카운터가 유일성을 보장(주소 재사용 걱정 불필요), 주소는 디버깅 가독성용. */
     snprintf(buf, sizeof buf, "fn_%zx_%u",
              (size_t)(uintptr_t)fn, ++g->func_counter);
-    return toulmin__func_registry_add(g, fn, user_data, buf);
+    return tangine__func_registry_add(g, fn, user_data, buf);
 }

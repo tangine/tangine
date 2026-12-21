@@ -1,4 +1,4 @@
-# toulmin — Manual for AI Agents
+# tangine — Manual for AI Agents
 
 Toulmin argumentation-based rule engine for Go. Rules are Go functions. Engine builds defeats graph and computes verdict via h-Categoriser.
 
@@ -6,17 +6,17 @@ Toulmin argumentation-based rule engine for Go. Rules are Go functions. Engine b
 
 | Package | Description | README |
 |---|---|---|
-| `pkg/toulmin` | Core engine (Graph, Rule, Evaluate, h-Categoriser) | `pkg/toulmin/README.md` |
-| `tangostd/policy` | Policy judgment (auth, IP, rate limit, net/http Guard) | tangostd `policy/README.md` |
-| `tangostd/state` | State transition (Machine, Mermaid diagram) | tangostd `state/README.md` |
-| `tangostd/approve` | Approval workflow (multi-step Flow) | tangostd `approve/README.md` |
-| `tangostd/price` | Price judgment (DiscountSpec, Pricer) | tangostd `price/README.md` |
-| `tangostd/feature` | Feature flags (Flags, rollout, net/http Require/Inject) | tangostd `feature/README.md` |
-| `tangostd/moderate` | Content moderation (Classifier, 3-level action) | tangostd `moderate/README.md` |
+| `pkg/tangine` | Core engine (Graph, Rule, Evaluate, h-Categoriser) | `pkg/tangine/README.md` |
+| `tangstd/policy` | Policy judgment (auth, IP, rate limit, net/http Guard) | tangstd `policy/README.md` |
+| `tangstd/state` | State transition (Machine, Mermaid diagram) | tangstd `state/README.md` |
+| `tangstd/approve` | Approval workflow (multi-step Flow) | tangstd `approve/README.md` |
+| `tangstd/price` | Price judgment (DiscountSpec, Pricer) | tangstd `price/README.md` |
+| `tangstd/feature` | Feature flags (Flags, rollout, net/http Require/Inject) | tangstd `feature/README.md` |
+| `tangstd/moderate` | Content moderation (Classifier, 3-level action) | tangstd `moderate/README.md` |
 
-Framework packages and TANGO runtime packages (rule/do function contract, `Funcs` registries) live in https://github.com/toulminhq/tangostd, imported as `github.com/toulminhq/tangostd/<package>`. Only the core `pkg/toulmin` stays here.
+Framework packages and TANGDOWN runtime packages (rule/do function contract, `Funcs` registries) live in https://github.com/tangine/tangstd, imported as `github.com/tangine/tangstd/<package>`. Only the core `pkg/tangine` stays here.
 
-TANGEUL (markdown policy language, `tango` CLI) lives in its own repository: https://github.com/toulminhq/tango.
+TANGEUL (markdown policy language, `tangdown` CLI) lives in its own repository: https://github.com/tangine/tangdown.
 
 ## How to Navigate
 
@@ -52,7 +52,7 @@ Structured string-list criteria additionally implement `StringLister`:
 type StringLister interface { StringList() []string }
 ```
 
-`toulmin.NewStringListSpec(name, items)` copies its input and returns a Spec whose `SpecName()` is the Definition name. TANGEUL `is in` uses exact, case- and whitespace-sensitive membership for this structured value; commas inside an item remain data. The legacy comma-separated literal right side remains supported.
+`tangine.NewStringListSpec(name, items)` copies its input and returns a Spec whose `SpecName()` is the Definition name. TANGEUL `is in` uses exact, case- and whitespace-sensitive membership for this structured value; commas inside an item remain data. The legacy comma-separated literal right side remains supported.
 
 ### Ground vs Spec
 
@@ -101,7 +101,7 @@ verdict(a) = 2 × raw(a) - 1                [-1, 1]
 ## Writing Rules
 
 ```go
-func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func CheckOneFileOneFunc(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     gf, _ := ctx.Get("file")
     f := gf.(*FileGround)
     if len(f.Funcs) > 1 {
@@ -118,16 +118,16 @@ func CheckOneFileOneFunc(ctx toulmin.Context, backing toulmin.Backing) (float64,
 Rule/Counter/Except return `*Rule` reference with builder pattern. Attacks is a method on `*Rule`.
 
 ```go
-g := toulmin.NewGraph("voting")
+g := tangine.NewGraph("voting")
 w := g.Rule(IsAdult)                           // spec/qualifier optional via builder
 r := g.Counter(HasCriminalRecord)
 r.Attacks(w)
 
-ctx := toulmin.NewContext()
+ctx := tangine.NewContext()
 verdict, evidence, err := g.Evaluate(ctx)                                                          // default (matrix)
-verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Method: toulmin.Recursive})             // opt-in cycle solver
-verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})                           // with trace
-verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                        // with duration (trace auto-enabled)
+verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Method: tangine.Recursive})             // opt-in cycle solver
+verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Trace: true})                           // with trace
+verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Duration: true})                        // with duration (trace auto-enabled)
 ```
 
 Each acyclic graph evaluates one claim. All attack paths must end at the same general rule. Empty graphs and multiple sinks fail before any rule executes. Supersedes is a reporting relation and does not connect separate claims.
@@ -146,9 +146,9 @@ reins-style aggregation orthogonal to the `[-1, 1]` verdict.
 
 ```go
 r := g.Counter(IsOverdrawn)
-r.Level(toulmin.Fail)               // report Fail (already the counter default; explicit here)
+r.Level(tangine.Fail)               // report Fail (already the counter default; explicit here)
 r.Supersedes(pending)               // while IsOverdrawn has a_eff > 0, pending is excluded, not merely attacked
-g.Except(IsPending).Level(toulmin.Review)
+g.Except(IsPending).Level(tangine.Review)
 ```
 
 **Effective Level** — the value written to `TraceEntry.Level` on both the `Run` and
@@ -217,10 +217,10 @@ A `TraceEntry` records, per node, *what* was judged and *on what basis*:
 evidence a rule function returns as its second value:
 
 ```go
-func CheckBalance(ctx toulmin.Context, backing toulmin.Backing) (float64, any) {
+func CheckBalance(ctx tangine.Context, backing tangine.Backing) (float64, any) {
     bal, _ := ctx.Get("balance")
     if bal.(int) < 0 {
-        return 1, toulmin.Fact{Where: "account.balance", Expected: ">= 0", Actual: bal}
+        return 1, tangine.Fact{Where: "account.balance", Expected: ">= 0", Actual: bal}
     }
     return -1, nil
 }
@@ -233,12 +233,12 @@ to recover a located, quantified violation. Recovery **per rule ID** needs no ne
 (per warrant) already provide it. Determinism of `(verdict, root-cause rule ID, Fact)`
 holds as long as each rule function is itself pure/deterministic.
 
-TANGEUL judgment expressions (`tango:Rules`) **auto-generate** these witness Facts rather
+TANGEUL judgment expressions (`tangdown:Rules`) **auto-generate** these witness Facts rather
 than have the author hand-build them: the rule compiles to a `(float64, any)` function (±1) whose
 evidence is the located/quantified Fact of the leaf where short-circuit evaluation stopped
 (the witness), flowing through the same `TraceEntry.Evidence` channel as a hand-written
-Fact. The reference evaluator and the code generator (both in the tango repository,
-https://github.com/toulminhq/tango) produce it identically, so the engine sees no difference between an authored and an
+Fact. The reference evaluator and the code generator (both in the tangdown repository,
+https://github.com/tangine/tangdown) produce it identically, so the engine sees no difference between an authored and an
 auto-generated Fact.
 
 ### Node Handler (Run)
@@ -254,7 +254,7 @@ no Defeated/Inactive events — to inspect any other node's outcome, filter the 
 
 ```go
 g.Rule(Authenticate).
-    RunOn(func(self toulmin.TraceEntry, t toulmin.Trace) error {
+    RunOn(func(self tangine.TraceEntry, t tangine.Trace) error {
         return audit(self)               // self = this handler's own node, handed in directly
     })
 
@@ -301,7 +301,7 @@ verdict isolated.
 ```go
 notify := buildNotifyGraph()
 g.Rule(OrderPlaced).
-    RunOn(func(self toulmin.TraceEntry, t toulmin.Trace) error { return log(self) }).
+    RunOn(func(self tangine.TraceEntry, t tangine.Trace) error { return log(self) }).
     Run(notify)   // when OrderPlaced is Active, Run notify
 ```
 
@@ -317,7 +317,7 @@ The `RunOn` handler + `Run(g)` execution composition above is available in the G
 ### Same Function, Different Spec
 
 ```go
-g := toulmin.NewGraph("limits")
+g := tangine.NewGraph("limits")
 w1 := g.Rule(CheckThreshold).With(&ThresholdSpec{Max: 100})
 w2 := g.Rule(CheckThreshold).With(&ThresholdSpec{Max: 200}).Qualifier(0.8)
 r := g.Counter(HasExemption).With(&ExemptionSpec{Type: "vip"})
@@ -333,10 +333,10 @@ r.Attacks(w1)
 ```go
 func TestAccessPolicy(t *testing.T) {
     g := buildAccessGraph()
-    toulmin.RunCases(t, g, []toulmin.TestCase{
-        {Name: "admin allowed",  Context: adminCtx,  Expect: toulmin.VerdictAbove(0)},
-        {Name: "blocked IP",     Context: blockedCtx,  Expect: toulmin.VerdictAtMost(0)},
-        {Name: "unauthenticated", Context: unauthCtx,     Expect: toulmin.NoResult},
+    tangine.RunCases(t, g, []tangine.TestCase{
+        {Name: "admin allowed",  Context: adminCtx,  Expect: tangine.VerdictAbove(0)},
+        {Name: "blocked IP",     Context: blockedCtx,  Expect: tangine.VerdictAtMost(0)},
+        {Name: "unauthenticated", Context: unauthCtx,     Expect: tangine.NoResult},
     })
 }
 ```
@@ -371,14 +371,14 @@ Detected at evaluation time via DFS.
 
 ## TANGEUL — Markdown Policy Language
 
-TANGEUL (document shape, Evaluate/Run duality, effect summary, `.geul` stream, `tango` CLI) is maintained in its own repository: https://github.com/toulminhq/tango.
+TANGEUL (document shape, Evaluate/Run duality, effect summary, `.geul` stream, `tangdown` CLI) is maintained in its own repository: https://github.com/tangine/tangdown.
 
 ---
 
 ## Commands
 
 ```bash
-toulmin evaluate                              # run example
+tangine evaluate                              # run example
 ```
 
 ---
@@ -414,7 +414,7 @@ toulmin evaluate                              # run example
 Same function + different spec values — no closure factories needed. `ruleID` distinguishes them.
 
 ```go
-g := toulmin.NewGraph("example")
+g := tangine.NewGraph("example")
 r1 := g.Counter(HasRole).With(&RoleSpec{Role: "admin"})   // ruleID = "HasRole#admin"
 r2 := g.Counter(HasRole).With(&RoleSpec{Role: "editor"})  // ruleID = "HasRole#editor"
 r1.Attacks(someRule)

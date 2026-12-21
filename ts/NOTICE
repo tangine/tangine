@@ -1,4 +1,4 @@
-toulmin (TypeScript)
+tangine (TypeScript)
 Copyright (c) 2026 park-jun-woo
 
 This product is licensed under the MIT License. See the LICENSE file for the
@@ -9,7 +9,7 @@ This product includes software developed by third parties.
 ================================================================================
 
 --------------------------------------------------------------------------------
-TypeScript (npm package: toulmin)
+TypeScript (npm package: tangine)
 --------------------------------------------------------------------------------
 No runtime (production) dependencies. The published package ("files": ["dist"])
 contains only first-party compiled code. All devDependencies (typescript,

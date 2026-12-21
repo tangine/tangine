@@ -110,9 +110,9 @@ describe("registry", () => {
   });
 
   it("registryCheck: matching registry passes; missing, extra, invalid, wrong kind, and scan errors fail", () => {
-    const dir = mkdtempSync(join(tmpdir(), "toulmin-reg-"));
+    const dir = mkdtempSync(join(tmpdir(), "tangine-reg-"));
     writeFileSync(join(dir, "a.ts"),
-      "import type { Context, Specs } from \"toulmin\";\n" +
+      "import type { Context, Specs } from \"tangine\";\n" +
       "export function RegRule(ctx: Context, specs: Specs): [number, unknown] { return [1, null]; }\n" +
       "export function RegDo(ctx: Context, specs: Specs): void {}\n" +
       "function hidden(ctx: Context, specs: Specs): void {}\n");

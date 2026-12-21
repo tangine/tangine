@@ -1,13 +1,13 @@
-# toulmin — Python
+# tangine — Python
 
-[toulmin](https://github.com/toulminhq/toulmin)(Toulmin 논증 모델 기반 규칙 엔진)의 Python 포트다. 패키지 이름은 `toulmin`이다. 규칙은 함수다. 예외는 그래프 엣지다.
+[tangine](https://github.com/tangine/tangine)(Toulmin 논증 모델 기반 규칙 엔진)의 Python 포트다. 패키지 이름은 `tangine`이다. 규칙은 함수다. 예외는 그래프 엣지다.
 
-모든 포트가 공유하는 개념(defeats graph, verdict, 등급 규칙, 공격 강도, Run)은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin)에 있다. 이 README는 Python API를 다룬다.
+모든 포트가 공유하는 개념(defeats graph, verdict, 등급 규칙, 공격 강도, Run)은 [tangine 저장소 README](https://github.com/tangine/tangine)에 있다. 이 README는 Python API를 다룬다.
 
 ## 설치
 
 ```bash
-pip install toulmin          # planned
+pip install .
 ```
 
 ## 빠른 시작
@@ -49,7 +49,7 @@ def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 | 잘못된 force·qualifier | `ValueError` |
 | 잘못된 규칙 verdict | `RuntimeError` |
 
-`supersedes(target)`가 크리스프 배제다. 의미론은 [toulmin 색인](https://github.com/toulminhq/toulmin#graded-rules-exceptions-and-attack-force)에 있다.
+`supersedes(target)`가 크리스프 배제다. 의미론은 [tangine 색인](https://github.com/tangine/tangine#graded-rules-exceptions-and-attack-force)에 있다.
 
 ## API
 
@@ -76,7 +76,7 @@ def fn(ctx: Context, specs: list[Spec]) -> tuple[float | bool, Any]: ...
 순환하는 강연결요소 내부에서만 강도 0부터 동시에 갱신한다. 최대 판정 변화가 1e-12 이하이면 종료하고 4096회 이내에 수렴하지 않으면 RuntimeError를 발생시킨다. 모든 순환은 순환 밖에 있는 단 하나의 일반 결론으로 이어져야 한다.
 
 ```python
-from toulmin import EvalMethod, EvalOption
+from tangine import EvalMethod, EvalOption
 
 opt = EvalOption(method=EvalMethod.RECURSIVE, alpha=1.5, n=2, trace=True)
 verdict, evidence, trace = g.evaluate_trace(MapContext(), opt)
@@ -87,10 +87,10 @@ verdict, evidence, trace = g.evaluate_trace(MapContext(), opt)
 
 ## 텐서 평가 (선택)
 
-`evaluate_tensor`는 같은 판정을 PyTorch로 그래프 전체에 한꺼번에 계산한다(`pip install toulmin[torch]`. `import toulmin`에는 torch가 필요 없다). 노드는 위상 순서로 놓고, `f_counter[..., i, j]`와 `f_except[..., i, j]`에 공격자 `j < i`가 대상 `i`를 공격하는 세기를 넣는다(대각선과 그 위는 오류). 앞쪽 배치 차원은 브로드캐스트되고 결과는 미분 가능하다.
+`evaluate_tensor`는 같은 판정을 PyTorch로 그래프 전체에 한꺼번에 계산한다(`pip install .[torch]`. `import tangine`에는 torch가 필요 없다). 노드는 위상 순서로 놓고, `f_counter[..., i, j]`와 `f_except[..., i, j]`에 공격자 `j < i`가 대상 `i`를 공격하는 세기를 넣는다(대각선과 그 위는 오류). 앞쪽 배치 차원은 브로드캐스트되고 결과는 미분 가능하다.
 
 ```python
-from toulmin import evaluate_tensor
+from tangine import evaluate_tensor
 verdict, applicability = evaluate_tensor(v, q, f_counter, f_except)  # v [..., N], q [N], f_* [..., N, N]
 ```
 
@@ -98,7 +98,7 @@ verdict, applicability = evaluate_tensor(v, q, f_counter, f_except)  # v [..., N
 
 ## 이름
 
-이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
+이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현한다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
 ## 라이선스
 

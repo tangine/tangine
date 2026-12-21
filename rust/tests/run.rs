@@ -6,7 +6,7 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::rc::Rc;
 
-use toulmin::{Context, ErrorKind, Graph, MapContext, Rule, Spec, Trace, TraceEntry};
+use tangine::{Context, ErrorKind, Graph, MapContext, Rule, Spec, Trace, TraceEntry};
 
 type RuleOut = Result<(bool, Option<Rc<dyn Any>>), Box<dyn StdError>>;
 

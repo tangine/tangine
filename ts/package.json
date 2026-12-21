@@ -1,7 +1,7 @@
 {
-  "name": "toulmin",
+  "name": "tangine",
   "version": "1.0.0",
-  "description": "Toulmin argumentation-based rule engine for TypeScript",
+  "description": "Tangine argumentation-based rule engine for TypeScript",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

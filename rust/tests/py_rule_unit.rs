@@ -1,4 +1,4 @@
-//! Port of py `src/toulmin/test_rule.py`, `test_attack_force.py`,
+//! Port of py `src/tangine/test_rule.py`, `test_attack_force.py`,
 //! `test_to_verdict.py`, `test_detect_run_cycle.py`, `test_format_float.py`.
 //!
 //! `attack_force`, `to_verdict`, `format_float` and `detect_run_cycle` are private in
@@ -10,7 +10,7 @@ use std::cell::RefCell;
 use std::error::Error as StdError;
 use std::rc::Rc;
 
-use toulmin::{Context, Error, ErrorKind, Graph, MapContext, Spec, Trace, TraceEntry};
+use tangine::{Context, Error, ErrorKind, Graph, MapContext, Spec, Trace, TraceEntry};
 
 type BoxError = Box<dyn StdError>;
 type Out<V> = Result<(V, Option<Rc<dyn Any>>), BoxError>;
@@ -175,7 +175,7 @@ fn test_attack_force_invalid() {
         assert_eq!(err.kind(), ErrorKind::InvalidArg);
         assert_eq!(
             err.to_string(),
-            "toulmin: force must be between 0.0 and 1.0",
+            "tangine: force must be between 0.0 and 1.0",
             "f={f}"
         );
     }

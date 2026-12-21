@@ -32,7 +32,7 @@ pub struct FuncEntry {
     pub usage: &'static str,
 }
 
-/// 패키지가 TANGO에 내놓는 rule·do 함수 목록(Go `Registry`). 키는 TANGO가 부르는 이름
+/// 패키지가 TANGDOWN에 내놓는 rule·do 함수 목록(Go `Registry`). 키는 TANGDOWN가 부르는 이름
 /// (Go 함수 이름과 같은 PascalCase)이다. 패키지마다 `FUNCS` 하나를 둔다.
 ///
 /// ```
@@ -40,7 +40,7 @@ pub struct FuncEntry {
 /// use std::collections::BTreeMap;
 /// use std::error::Error;
 /// use std::rc::Rc;
-/// use toulmin::{Context, Func, FuncEntry, Registry, Spec};
+/// use tangine::{Context, Func, FuncEntry, Registry, Spec};
 ///
 /// fn sum(_: &dyn Context, _: &[Rc<dyn Spec>]) -> Result<(), Box<dyn Error>> { Ok(()) }
 ///
@@ -113,7 +113,7 @@ impl Registry {
     }
 }
 
-/// TANGO 이름(PascalCase, 약어 포함)을 Rust 함수 이름으로 바꾼다: `IsCEOOverride` →
+/// TANGDOWN 이름(PascalCase, 약어 포함)을 Rust 함수 이름으로 바꾼다: `IsCEOOverride` →
 /// `is_ceo_override`, `JSONStatus` → `json_status`.
 pub(crate) fn snake_case(s: &str) -> String {
     let cs: Vec<char> = s.chars().collect();
@@ -207,10 +207,10 @@ fn signature_text(s: &str) -> Option<String> {
 
 /// 정규화한 시그니처가 `(&dyn Context, &[Rc<dyn Spec>])`를 받고 `Result<(), Box<dyn Error>>`
 /// (do) 또는 `Result<(f64|bool, Option<Rc<dyn Any>>), Box<dyn Error>>`(rule)를 돌려주는지
-/// (Go `isRuleDoSignature`). `std::…::`·`toulmin::` 한정은 떼고 본다.
+/// (Go `isRuleDoSignature`). `std::…::`·`tangine::` 한정은 떼고 본다.
 pub(crate) fn is_rule_do_signature(sig: &str) -> bool {
     let mut n: String = sig.chars().filter(|c| !c.is_whitespace()).collect();
-    for q in ["std::rc::", "std::any::", "std::error::", "toulmin::"] {
+    for q in ["std::rc::", "std::any::", "std::error::", "tangine::"] {
         n = n.replace(q, "");
     }
     let Some(open) = n.find('(') else {
@@ -298,7 +298,7 @@ mod tests {
 
     fn tempdir(tag: &str) -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "toulmin-registry-{tag}-{}-{:?}",
+            "tangine-registry-{tag}-{}-{:?}",
             std::process::id(),
             std::thread::current().id()
         ));
@@ -307,7 +307,7 @@ mod tests {
     }
 
     const RULE_SRC: &str = "pub fn reg_rule(ctx: &dyn Context, specs: &[Rc<dyn Spec>]) -> Result<(f64, Option<Rc<dyn Any>>), Box<dyn Error>> { Ok((1.0, None)) }\n";
-    const DO_SRC: &str = "pub fn reg_do(\n    ctx: &dyn toulmin::Context,\n    specs: &[std::rc::Rc<dyn toulmin::Spec>],\n) -> Result<(), Box<dyn std::error::Error>> {\n    Ok(())\n}\n";
+    const DO_SRC: &str = "pub fn reg_do(\n    ctx: &dyn tangine::Context,\n    specs: &[std::rc::Rc<dyn tangine::Spec>],\n) -> Result<(), Box<dyn std::error::Error>> {\n    Ok(())\n}\n";
 
     // registry_check_test.go
     #[test]

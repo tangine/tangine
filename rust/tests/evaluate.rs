@@ -6,7 +6,7 @@ use std::any::Any;
 use std::error::Error as StdError;
 use std::rc::Rc;
 
-use toulmin::{Context, ErrorKind, Graph, MapContext, Spec};
+use tangine::{Context, ErrorKind, Graph, MapContext, Spec};
 
 fn ctx() -> Rc<dyn Context> {
     Rc::new(MapContext::new())
@@ -149,7 +149,7 @@ fn test_evaluate_idempotent() {
     assert_eq!(r1.0, r2.0);
 }
 
-use toulmin::{EvalMethod, EvalOption};
+use tangine::{EvalMethod, EvalOption};
 
 fn recursive() -> EvalOption {
     EvalOption {

@@ -1,5 +1,5 @@
 import pytest
-from toulmin import Graph, MapContext, Rule
+from tangine import Graph, MapContext, Rule
 
 
 class TestSpec:

@@ -1,6 +1,6 @@
 //! usage 형 이름이 Go 형 표현인지 보는 작은 파서(Go `parser.ParseExpr` + `isTypeExpr` 대응).
 //!
-//! usage 형 이름은 언어와 상관없이 Go 형 이름이다(TANGO 문서가 언어를 바꿔도 그대로 돌게).
+//! usage 형 이름은 언어와 상관없이 Go 형 이름이다(TANGDOWN 문서가 언어를 바꿔도 그대로 돌게).
 //! Go 표현식 문법 전체가 아니라 형 모양만 받는다: 이름, 한정 이름(`a.B`), `*T`, `[]T`, `[N]T`,
 //! `map[K]V`, `chan T`, `func(...) ...`, `interface{...}`, `struct{...}`, 제네릭(`G[A, B]`).
 //! 괄호식(`(T)`)은 Go `isTypeExpr`처럼 맨 위에서 형이 아니다.

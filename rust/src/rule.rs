@@ -24,7 +24,7 @@ impl Rule {
         }
         Err(Error::new(
             ErrorKind::InvalidArg,
-            format!("toulmin: {what} target belongs to a different graph"),
+            format!("tangine: {what} target belongs to a different graph"),
         ))
     }
 
@@ -53,7 +53,7 @@ impl Rule {
         if force.is_nan() || !(0.0..=1.0).contains(&force) {
             return Err(Error::new(
                 ErrorKind::InvalidArg,
-                "toulmin: force must be between 0.0 and 1.0",
+                "tangine: force must be between 0.0 and 1.0",
             ));
         }
         self.graph.inner.borrow_mut().defeats.push(Edge {
@@ -102,7 +102,7 @@ impl Rule {
         if q.is_nan() || !(0.0..=1.0).contains(&q) {
             return Err(Error::new(
                 ErrorKind::InvalidArg,
-                "toulmin: qualifier must be between 0.0 and 1.0",
+                "tangine: qualifier must be between 0.0 and 1.0",
             ));
         }
         self.graph.inner.borrow_mut().rules[self.idx].qualifier = q;

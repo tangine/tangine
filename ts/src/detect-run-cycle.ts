@@ -14,7 +14,7 @@ export function detectRunCycle(root: Graph): Error | null {
       const sub = r.runGraph;
       if (!sub) continue;
       const c = color.get(sub) ?? WHITE;
-      if (c === GRAY) return new Error(`toulmin: run cycle detected at graph "${sub.name}"`);
+      if (c === GRAY) return new Error(`tangine: run cycle detected at graph "${sub.name}"`);
       if (c === WHITE) { const err = dfs(sub); if (err) return err; }
     }
     color.set(g, BLACK);

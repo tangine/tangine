@@ -189,7 +189,7 @@ impl Graph {
             return Err(Error::new(
                 ErrorKind::RunDepth,
                 format!(
-                    "toulmin: run depth exceeded {RUN_MAX_DEPTH} (possible runaway composition)"
+                    "tangine: run depth exceeded {RUN_MAX_DEPTH} (possible runaway composition)"
                 ),
             ));
         }

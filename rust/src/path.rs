@@ -80,7 +80,7 @@ pub(crate) fn write_path(
             Some(m) => m.clone(),
             None => {
                 return Err(format!(
-                    "toulmin: cannot write {}[{:?}]: ctx[{:?}] is {}, not map[string]any",
+                    "tangine: cannot write {}[{:?}]: ctx[{:?}] is {}, not map[string]any",
                     path[0],
                     path[1],
                     path[0],

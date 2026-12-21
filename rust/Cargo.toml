@@ -1,10 +1,10 @@
 [package]
-name = "toulmin"
+name = "tangine"
 version = "1.0.0"
 edition = "2021"
-description = "Toulmin argumentation-based rule engine for Rust"
+description = "Tangine argumentation-based rule engine for Rust"
 license = "MIT"
-repository = "https://github.com/toulminhq/toulmin"
+repository = "https://github.com/tangine/tangine"
 readme = "README.md"
 
 [dependencies]

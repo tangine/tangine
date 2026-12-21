@@ -6,7 +6,7 @@ use std::error::Error as StdError;
 use std::fmt;
 use std::rc::Rc;
 
-use toulmin::{Context, Error, ErrorKind, Graph, MapContext, Spec, Trace, TraceEntry};
+use tangine::{Context, Error, ErrorKind, Graph, MapContext, Spec, Trace, TraceEntry};
 
 type RuleOut = Result<(bool, Option<Rc<dyn Any>>), Box<dyn StdError>>;
 
@@ -27,7 +27,7 @@ fn set_sub_ran(_: &TraceEntry, t: &Trace) -> Result<(), Box<dyn StdError>> {
     Ok(())
 }
 
-fn expect_err(r: Result<toulmin::RunResult, Error>) -> Error {
+fn expect_err(r: Result<tangine::RunResult, Error>) -> Error {
     match r {
         Ok(_) => panic!("expected an error"),
         Err(e) => e,
@@ -217,7 +217,7 @@ fn run_cycle_raises() {
     assert!(err.to_string().contains("run cycle"));
     assert_eq!(
         err.to_string(),
-        "toulmin: run cycle detected at graph \"A\""
+        "tangine: run cycle detected at graph \"A\""
     );
 }
 
@@ -226,7 +226,7 @@ fn run_cycle_raises() {
 // test_run_compose.py::test_depth_guard_raises_on_long_chain
 #[test]
 fn depth_guard_raises_on_long_chain() {
-    // Python toulmin.graph.run_max_depth; the Rust constant is private (64).
+    // Python tangine.graph.run_max_depth; the Rust constant is private (64).
     const RUN_MAX_DEPTH: usize = 64;
     fn chain_rule(_: &dyn Context, _: &[Rc<dyn Spec>]) -> RuleOut {
         Ok((true, ev("chain")))
@@ -253,7 +253,7 @@ fn depth_guard_raises_on_long_chain() {
     }
     assert_eq!(
         inner.to_string(),
-        "toulmin: run depth exceeded 64 (possible runaway composition)"
+        "tangine: run depth exceeded 64 (possible runaway composition)"
     );
 }
 
@@ -356,7 +356,7 @@ fn sub_handler_error_wrapped_and_propagated() {
     assert_eq!(err.kind(), ErrorKind::Handler);
     // outer wraps the sub's handler-wrap, which wraps the original cause
     let inner = err.source().expect("inner cause");
-    let inner_err = inner.downcast_ref::<Error>().expect("toulmin::Error");
+    let inner_err = inner.downcast_ref::<Error>().expect("tangine::Error");
     assert_eq!(inner_err.kind(), ErrorKind::Handler);
     let root = inner.source().expect("root cause");
     assert!(root.downcast_ref::<Boom>().is_some());

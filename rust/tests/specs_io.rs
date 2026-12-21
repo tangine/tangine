@@ -5,7 +5,7 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use toulmin::{
+use tangine::{
     arg, opt_arg, specs_get, specs_set, Context, CtxRef, InSpec, MapContext, OutSpec, Spec,
 };
 
@@ -285,7 +285,7 @@ fn test_in_out_spec_name_and_validate() {
 #[test]
 fn test_in_spec_as_graph_spec() {
     // InSpec은 Spec이라 규칙에 붙일 수 있고, 규칙 함수가 specs_get으로 읽는다.
-    let g = toulmin::Graph::new("t");
+    let g = tangine::Graph::new("t");
     type Verdict = Result<(f64, Option<Rc<dyn Any>>), Box<dyn std::error::Error>>;
     let f = |ctx: &dyn Context, specs: &[Rc<dyn Spec>]| -> Verdict {
         let v: i64 = arg(ctx, specs, "n")?;
