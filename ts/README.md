@@ -1,16 +1,16 @@
 # toulmin — TypeScript
 
-TypeScript port of [toulmin](https://github.com/toulminhq/toulmin), the Toulmin argumentation-based rule engine. Published on npm as `toulmin`. Rules are functions. Exceptions are graph edges.
+[toulmin](https://github.com/toulminhq/toulmin)(Toulmin 논증 모델 기반 규칙 엔진)의 TypeScript 포트다. npm에는 `toulmin`으로 배포한다. 규칙은 함수다. 예외는 그래프 엣지다.
 
-Concepts shared by every port (defeats graph, verdict, graded rules, attack force, Run) are described in the [toulmin repository README](https://github.com/toulminhq/toulmin). This README covers the TypeScript API.
+모든 포트가 공유하는 개념(defeats graph, verdict, 등급 규칙, 공격 강도, Run)은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin)에 있다. 이 README는 TypeScript API를 다룬다.
 
-## Install
+## 설치
 
 ```bash
 npm install toulmin
 ```
 
-## Quick start
+## 빠른 시작
 
 ```typescript
 const isAuthenticated = (ctx, specs) => [ctx.get("user") != null, null]
@@ -38,22 +38,22 @@ const [verdict, evidence] = g.evaluate(newContext())
 // verdict > 0: allow
 ```
 
-## Judgment records
+## 판정 기록
 
-Each graph represents one claim. `evaluate(ctx, opt)` returns `[verdict, evidence]` and `evaluateTrace(ctx, opt)` adds the trace as a third tuple item. An inactive claim returns -1 and its evidence. Each success publishes `{ verdict, results }` under the graph name in `ctx.get("judgments")`. The single detail row in `results` includes the trace when requested. Errors throw and leave the previous record intact. `run` has a separate execution API.
+그래프 하나는 논증 하나다. `evaluate(ctx, opt)`는 `[verdict, evidence]`를 반환하고 `evaluateTrace(ctx, opt)`는 세 번째 항목에 이번 호출의 추적을 반환한다. 비활성 결론도 -1과 근거를 돌려준다. 성공하면 `ctx.get("judgments")`의 그래프 이름 아래에 `{ verdict, results }`를 기록한다. `results`에는 최종 주장 하나의 상세 정보와 요청한 추적이 들어간다. 오류가 발생하면 예외를 던지며 앞선 기록을 유지한다. `run`은 별도 실행 API다.
 
-`MapContext` ignores direct writes to `judgments` and output specs reject that path. Records and result arrays are read-only. Evidence objects and specs retain their original references. Custom contexts must accept the engine’s `set("judgments", records)` call.
+`MapContext`는 `judgments`에 대한 직접 쓰기를 무시하고 출력 명세는 해당 경로를 거부한다. 기록과 결과 배열은 읽기 전용이다. 호스트가 반환한 근거 객체와 명세는 참조를 공유한다. 사용자 정의 맥락은 엔진의 `set("judgments", records)` 호출을 저장해야 한다.
 
-## Rule functions
+## 규칙 함수
 
 ```typescript
 // number v in [-1, +1], or boolean (true → +1, false → -1)
 const fn: RuleFunc = (ctx, specs) => [number | boolean, unknown]
 ```
 
-- `ctx` = context with get/set for per-request facts (user, IP, context)
-- `specs` = fixed criteria at graph declaration via `.with()` (threshold, role name, config)
-- Returns `[judgment, evidence]`. Evidence is any domain-specific type.
+- `ctx` = get/set 기반의 요청별 컨텍스트 (사용자, IP, 컨텍스트)
+- `specs` = 그래프 선언 시 `.with()`로 설정되는 판정 기준
+- 반환 = `[판정 결과, 증거]`. 증거는 도메인별 자유 타입.
 
 ```typescript
 const isInRole: RuleFunc = (ctx, specs) => {
@@ -64,58 +64,58 @@ const isInRole: RuleFunc = (ctx, specs) => {
 }
 ```
 
-A return value that is neither a number nor a boolean (`undefined`) is an error, not "false".
+수도 boolean도 아닌 반환값(`undefined`)은 "거짓"이 아니라 오류다.
 
-## Graded rules, exceptions, and attack force
+## 등급 규칙, 예외, 공격 강도
 
 | | TypeScript |
 |---|---|
-| graded rule | `[number, unknown]` |
-| attack force | `attacks(t, f)` |
-| applicability | `EvalResult.applicability` |
-| rule's own v | `TraceEntry.ruleVerdict` |
-| invalid force / qualifier | throws |
-| invalid rule verdict | error |
+| 등급 규칙 | `[number, unknown]` |
+| 공격 강도 | `attacks(t, f)` |
+| 적용도 | `EvalResult.applicability` |
+| 규칙 자체의 v | `TraceEntry.ruleVerdict` |
+| 잘못된 force·qualifier | 예외 |
+| 잘못된 규칙 verdict | 오류 |
 
-`supersedes(target)` is the crisp override. The semantics are in the [toulmin index](https://github.com/toulminhq/toulmin#graded-rules-exceptions-and-attack-force).
+`supersedes(target)`가 크리스프 배제다. 의미론은 [toulmin 색인](https://github.com/toulminhq/toulmin#graded-rules-exceptions-and-attack-force)에 있다.
 
 ## API
 
 | | TypeScript |
 |---|---|
-| graph | `new Graph("name")` |
+| 그래프 | `new Graph("name")` |
 | rule / counter / except | `g.rule(fn)`, `g.counter(fn)`, `g.except(fn)` |
-| attack | `r.attacks(t)`, `r.attacks(t, f)` |
-| crisp override | `r.supersedes(t)` |
+| 공격 | `r.attacks(t)`, `r.attacks(t, f)` |
+| 크리스프 배제 | `r.supersedes(t)` |
 | spec / qualifier | `r.with(spec)`, `r.qualifier(q)` |
-| node handler / execution composition | `r.runOn(h)`, `r.run(sub)` |
-| evaluate / run | `g.evaluate(ctx, opt)`, `g.run(ctx, opt)` |
-| context | `newContext()` |
-| expectations | `verdictAbove(v)`, `verdictAtMost(v)`, `verdictBetween(lo, hi)`, `noResult` |
+| 노드 핸들러 / 실행 합성 | `r.runOn(h)`, `r.run(sub)` |
+| 평가 / Run | `g.evaluate(ctx, opt)`, `g.run(ctx, opt)` |
+| 컨텍스트 | `newContext()` |
+| 기대값 | `verdictAbove(v)`, `verdictAtMost(v)`, `verdictBetween(lo, hi)`, `noResult` |
 
-`EvalOption` takes `method`, `alpha`, `n`, `trace` and `duration`. A `NodeHandler` is `(self: TraceEntry, t: Trace) => void`; `t` exposes `all()`, `get(name)` and `ctx()`.
+`EvalOption`은 `method`, `alpha`, `n`, `trace`, `duration`을 받는다. `NodeHandler`는 `(self: TraceEntry, t: Trace) => void`이고 `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
 
-### Rebuttal cycles
+### 순환 반박
 
-The default `EvalMethod.Matrix` requires a DAG. Pass `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }` to `evaluate` or `run` to allow self-attacks and mutual rebuttals. All nodes must reach one terminal general rule outside every cycle through attack edges.
+기본 `EvalMethod.Matrix`는 DAG만 허용한다. `evaluate`와 `run`에서 `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }`를 전달하면 자기 반박과 상호 반박을 평가할 수 있다. 모든 규칙은 공격 경로를 따라 순환 밖의 단 하나의 일반 규칙에 도달해야 한다.
 
-Both modes compute the rebuttal sum as `Σ(force × ((verdict + 1) / 2)^n) / alpha`. Each option defaults to 1 when omitted or zero. Negative and nonfinite values are invalid. Exception gates are unaffected.
+두 모드에서 반박 합은 `Σ(force × ((verdict + 1) / 2)^n) / alpha`다. 두 옵션은 생략하거나 0이면 1로 처리한다. 음수와 비유한 값은 오류다. 두 옵션은 예외의 곱셈에 영향을 주지 않는다.
 
-Internal attack scores start at zero. Each cyclic component updates synchronously until the maximum absolute verdict change reaches 1e-12 or less. Failure to converge within 4,096 rounds throws before that graph dispatches handlers. Cycles involving exceptions, supersede cycles and execution cycles remain invalid.
+순환 안에서는 내부 반박 강도를 0으로 시작하고 직전 회차의 값으로 동시에 갱신한다. 최대 판정값 변화가 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 오류가 나며 해당 그래프의 핸들러를 실행하지 않는다. 예외가 참여한 반박 순환, 우선권 순환, 실행 순환은 허용하지 않는다.
 
-There is no table-driven test runner: `TestCase` and the expectation helpers are exported, and the loop over the cases is yours to write.
+테이블 주도 러너는 없다. `TestCase` 타입과 기대값 헬퍼만 내보내며, 케이스를 도는 루프는 직접 작성한다.
 
-## Build and test
+## 빌드와 테스트
 
 ```bash
 npm run build   # tsc
 npm test        # vitest run
 ```
 
-## Name
+## 이름
 
-This project implements the argumentation model of the philosopher Stephen Toulmin (1922–2009) and takes its name from that model. It is an independent project. It is not affiliated with, endorsed by, or sponsored by Stephen Toulmin, his estate, or any institution associated with him.
+이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
-## License
+## 라이선스
 
-MIT — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+MIT — [`LICENSE`](LICENSE)와 [`NOTICE`](NOTICE) 참조.

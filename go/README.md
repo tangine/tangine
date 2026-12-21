@@ -1,19 +1,19 @@
 # toulmin — Go
 
-Go port of [toulmin](https://github.com/toulminhq/toulmin), the Toulmin argumentation-based rule engine, and its reference implementation. Rules are Go functions. Exceptions are graph edges.
+[toulmin](https://github.com/toulminhq/toulmin)(Toulmin 논증 모델 기반 규칙 엔진)의 Go 포트이자 참조 구현이다. 규칙은 Go 함수다. 예외는 그래프 엣지다.
 
-Concepts shared by every port (defeats graph, verdict, graded rules, attack force, Level, Run) are described in the [toulmin repository README](https://github.com/toulminhq/toulmin). This README covers the Go API.
+모든 포트가 공유하는 개념(defeats graph, verdict, 등급 규칙, 공격 강도, Level, Run)은 [toulmin 저장소 README](https://github.com/toulminhq/toulmin)에 있다. 이 README는 Go API를 다룬다.
 
-- [`MANUAL.md`](MANUAL.md) — manual for AI agents
-- [`pkg/README.md`](pkg/README.md), [`pkg/toulmin/README.md`](pkg/toulmin/README.md) — package reference
+- [`MANUAL.md`](MANUAL.md) — AI 에이전트용 매뉴얼(영어)
+- [`pkg/README.md`](pkg/README.md), [`pkg/toulmin/README.md`](pkg/toulmin/README.md) — 패키지 참조
 
-## Install
+## 설치
 
 ```bash
 go get github.com/toulminhq/toulmin/go/pkg/toulmin
 ```
 
-## Quick start
+## 빠른 시작
 
 ```go
 g := toulmin.NewGraph("api:access")
@@ -26,17 +26,17 @@ exempt.Attacks(blocked)
 verdict, evidence, err := g.Evaluate(ctx)
 ```
 
-Each acyclic graph evaluates one claim. All attack paths must end at the same general rule. Empty graphs and multiple sinks fail before any rule executes. Supersedes is a reporting relation and does not connect separate claims.
+비순환 그래프 하나는 하나의 주장만 평가한다. `Attacks`와 `Supports`를 따라가면 모든 경로가 같은 일반규칙에서 끝나야 한다. 빈 그래프, 서로 독립된 주장, 종점이 여러 개인 그래프는 규칙을 실행하기 전에 오류를 반환한다. `Supersedes`는 보고용 관계이므로 독립된 주장을 연결하지 않는다.
 
-`Evaluate` returns the continuous claim verdict (`float64`), the claim rule's own evidence (`any`), and an `error`. `EvaluateTrace` also returns the current call's `[]TraceEntry` before the error. Evaluate independent claims in separate graphs. A subsequent graph can use `ctx["judgments"][name]["verdict"]` as ground for a new claim.
+`Evaluate`는 결론의 연속 판정값(`float64`), 결론 규칙이 반환한 근거(`any`), 실행 오류(`error`)를 돌려준다. `EvaluateTrace`는 오류 앞에 이번 호출의 `[]TraceEntry`를 추가한다. 여러 판단은 별도 그래프로 평가한다. 이 판정들로 새로운 결론을 내려면 후속 그래프가 `ctx["judgments"][사안명]["verdict"]`를 근거로 읽어 판단한다.
 
-A rule function:
+규칙 함수:
 
 ```go
 func fn(ctx Context, backing Backing) (float64, any) // v in [-1, +1]; the (bool, any) form is deprecated, removed in the next cleanup
 ```
 
-## Evaluation Options
+## 평가 옵션
 
 ```go
 ctx := toulmin.NewContext()
@@ -46,9 +46,9 @@ verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Trace: true})       
 verdict, evidence, err = g.Evaluate(ctx, toulmin.EvalOption{Duration: true})                       // with duration (trace auto-enabled)
 ```
 
-### Support, attack and shunting dynamics
+### 지지와 반박의 계산
 
-The default Matrix method requires a DAG. Select Recursive in Evaluate or Run to allow mutual rebuttals and self-attacks. Trace collects rule entries. Duration also enables Trace.
+기본값 `Matrix`는 DAG만 허용한다. `Evaluate`와 `Run`에서 `Recursive`를 선택하면 자기 반박과 상호 반박을 허용한다. `Trace`는 평가 기록을 남기며 `Duration`은 기록과 실행 시간 측정을 함께 켠다.
 
 ```go
 opt := toulmin.EvalOption{Method: toulmin.Recursive, Alpha: 2, N: 1}
@@ -66,11 +66,11 @@ V = q · G · (1 + V*) − 1
 V_next = V + (V_prev − V) · exp(−R)
 ```
 
-Use `source.Supports(target, force)` for support and `source.Attacks(target, force)` for opposition. Force defaults to 1 in [0,1]. Attacks from exceptions only affect G. Strict ignores incoming edges. V0 is the rule verdict and q is its qualifier.
+`source.Supports(target, force)`는 지지, `source.Attacks(target, force)`는 반박을 전달한다. force는 0부터 1까지이며 생략하면 1이다. 예외의 Attacks는 G에만 반영한다. Strict는 모든 입력을 무시한다. q는 Qualifier이며 V0는 규칙 자체의 판정이다.
 
-Alpha and N default to 1 when omitted or zero. Negative and nonfinite values are invalid. A DAG uses V directly. Cyclic components start at V0 and update synchronously using V_next with unit time step relative to the time constant. Every node must reach the unique claim outside the cycles.
+Alpha와 N은 생략하거나 0이면 1을 사용한다. 음수와 비유한 값은 오류다. 비순환은 V를 바로 쓴다. 순환은 V0에서 시작해 직전 회차의 값으로 V_next를 동시에 계산한다. 시간 간격과 시정수의 비는 1이다. 모든 규칙은 순환 밖의 유일한 주장에 도달해야 한다.
 
-Use `Attacks` for mutual rebuttals. B and C run once each. Only their numeric scores iterate. A supplies the final verdict and evidence. Each component has a limit of 4,096 rounds. Nonconvergence returns an error and leaves the previous judgment intact.
+상호 반박도 기존 `Attacks`로 연결한다. 아래에서 B와 C는 한 번씩 실행되고, 두 판정의 수치만 반복 갱신한다. 최종 판정과 근거는 A에 속한다. 각 순환 묶음은 최대 4,096회까지 갱신한다. 수렴하지 않으면 오류를 반환하며 기존 판정 기록을 덮어쓰지 않는다.
 
 ```go
 g := toulmin.NewGraph("advance")
@@ -83,11 +83,11 @@ b.Attacks(c)
 verdict, evidence, trace, err := g.EvaluateTrace(ctx, toulmin.EvalOption{Method: toulmin.Recursive})
 ```
 
-The solver stops when the maximum absolute equilibrium residual is at most 1e-12. Failure to converge within 4,096 rounds returns an error. N above 1 can cause oscillation. Defeat cycles involving exceptions, supersede cycles and execution cycles remain invalid. External exceptions may gate cyclic nodes.
+현재 판정과 평형값 사이의 최대 오차가 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 해당 그래프는 오류를 반환한다. 특히 N이 1보다 크면 진동할 수 있다. 순환에 포함된 Except, Supersedes 간 순환, Run 하위 그래프의 실행 순환은 계속 금지한다. 순환 밖에서 들어오는 예외는 허용한다.
 
 ## Spec
 
-Spec values must implement the `Spec` interface:
+spec 값은 `Spec` 인터페이스를 구현해야 한다:
 
 ```go
 type Spec interface {
@@ -96,7 +96,7 @@ type Spec interface {
 }
 ```
 
-Same function + different spec = different rule. Reuse without closure factories:
+같은 함수 + 다른 spec = 다른 규칙. 클로저 팩토리 없이 규칙을 재사용한다:
 
 ```go
 g := toulmin.NewGraph("access")
@@ -104,11 +104,11 @@ admin  := g.Rule(isInRole).With(&RoleSpec{Role: "admin"})
 editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 ```
 
-`nil` backing means the rule needs no judgment criteria. Func fields in Spec structs are forbidden — `Validate()` rejects them.
+spec이 `nil`이면 규칙에 판정 기준이 필요 없다는 뜻이다. Spec 구조체에 func 필드는 금지된다 — `Validate()`가 이를 거부한다.
 
 ## Trace
 
-`EvalOption{Trace: true}` tracks each rule's judgment basis:
+`EvalOption{Trace: true}`로 각 규칙의 판정 근거를 추적한다:
 
 ```go
 ctx := toulmin.NewContext()
@@ -119,17 +119,17 @@ for _, t := range trace {
 }
 ```
 
-`Excluded` marks a node crisply superseded out of the tally; `Level` is its crisp reporting level (above). `Evidence` is the rule function's second return value — return a `Fact{Where, Expected, Actual}` for a located, quantified violation and recover it downstream via `t.Evidence.(toulmin.Fact)`.
+`Excluded`는 크리스프하게 배제(superseded)된 노드를 표시하고, `Level`은 그 크리스프 리포팅 레벨이다(위 참조). `Evidence`는 규칙 함수의 두 번째 반환값이다 — 위치·수량이 명시된 위반을 담으려면 `Fact{Where, Expected, Actual}`를 반환하고 하류에서 `t.Evidence.(toulmin.Fact)`로 회수한다.
 
-Moderation logs, audit trails, debugging — built into the engine, no extra logging.
+모더레이션 로그, 감사 추적, 디버깅 — 별도 로깅 없이 엔진이 제공한다.
 
 ## Run
 
-`Evaluate` judges and returns — pure and idempotent. `Run` judges first, **then acts**: it
-does a full pass, then fires one handler per **Active** node. A node is Active when its rule
-applied **and** prevailed (`activated && verdict > 0`) — that is the only event. To inspect
-any other node's outcome, read the returned `trace`: `verdict > 0` prevailed, `verdict <= 0`
-defeated, `activated == false` did not apply.
+`Evaluate`는 판정하고 반환만 한다 — 순수하고 멱등하다. `Run`은 먼저 판정한 뒤 **행동한다**:
+전체 패스를 수행하고, **Active** 노드마다 핸들러를 하나 발화한다. 노드는 규칙이 적용되고
+**우세**할 때(`activated && verdict > 0`) Active이며, 이벤트는 이 하나뿐이다. 다른 노드의
+결과가 궁금하면 반환된 `trace`를 읽는다: `verdict > 0` 우세, `verdict <= 0` 패배,
+`activated == false` 미적용.
 
 ```go
 g.Rule(isAuthenticated).
@@ -140,35 +140,33 @@ g.Rule(isAuthenticated).
 results, trace, err := g.Run(ctx)  // []EvalResult, Trace, error
 ```
 
-Handlers fire in registration order; the first handler error stops `Run`. The handler gets its
-own node's entry as `self` plus a read-only `Trace` `t` — the same value `Run` returns — with
-exactly three methods: `t.All()` (every node's `TraceEntry`, registration order), `t.Get(name)`
-(one node by short name), and `t.Ctx()` (this Run's context). `self` is the first argument,
-handed in by the engine, so a handler never has to look up its own row by name (which was
-fragile when an entry's name carried a dynamic suffix). Each `TraceEntry` exposes **Claim** (`Name`), **Ground** (`Ground` = the `ctx`
-as-is), **Backing** (`Backing`), and **Verdict** — enough to audit, explain, or apply gradient
-thresholds without any separate view. There is no direct attacker lookup; reason from
-`t.All()[i].Verdict`. `ctx` is mutable (side effects propagate); the trace is the judgment
-record. If you serialise the trace as JSON, keep `ctx` to serialisable values (`Ground = ctx`).
+핸들러는 등록 순서로 발화하며, 첫 핸들러 에러에서 `Run`이 멈춘다. 핸들러는 자기 노드의 entry인
+`self`와 읽기 전용 `Trace` `t`를 받는다 — `t`는 `Run`이 반환하는 값과 동일하다 — `Trace` 메서드는
+정확히 셋이다: `t.All()`(전 노드의 `TraceEntry`, 등록 순서), `t.Get(name)`(짧은 이름으로 한 노드
+조회), `t.Ctx()`(이 Run의 컨텍스트). `self`는 첫 인자로 엔진이 직접 건넨다 — 자기 줄을 이름으로
+다시 찾을 필요가 없다(entry 이름에 동적 접미사가 붙으면 `t.Get("X")` 자기-조회가 취약했다). 각 `TraceEntry`는 **Claim**(`Name`), **Ground**(`Ground` = ctx
+그대로), **Backing**(`Backing`), **Verdict**를 노출하므로 별도 뷰 없이 감사·설명·gradient 임계값
+판정이 가능하다. 공격자 직접 조회 API는 없다 — `t.All()[i].Verdict`로 추론한다. `ctx`는
+가변(부수효과 전파)이고, trace가 판정 기록이다. trace를 JSON으로 내보낸다면 `ctx`(= `Ground`)에
+직렬화 가능한 값만 담아야 한다.
 
-### Execution composition
+### 실행 합성 (execution composition)
 
-`rule.Run(g)` declares that when a node is **Active**, its sub-graph `g` is Run with the same
-ctx — a graph of graphs. Judgment composes *upward* through `Attacks` (verdict flows up);
-execution composes *downward* through `Run` (the sub-graph's verdict stays isolated, only
-errors propagate). Execution composition must be a DAG — cycles are rejected up front, depth
-is capped at 64.
+`rule.Run(g)`는 노드가 **Active**일 때 같은 ctx로 하위 그래프 `g`를 Run하도록 선언한다 —
+그래프의 그래프. 판정은 `Attacks`와 `Supports`를 따라 *위로* 합성되고(verdict가 위로 흐른다), 실행은
+`Run`을 따라 *아래로* 합성된다(하위 그래프의 verdict는 격리되고 에러만 전파된다). 실행 합성은
+DAG여야 한다 — 사이클은 사전에 거부되고, 깊이는 64로 제한된다.
 
 ```go
 order := g.Rule(orderPlaced)
 order.RunOn(logOrder).Run(notifyGraph)   // Active order → Run the notify graph
 ```
 
-The `RunOn` handler + `Run(g)` execution composition is available across the Go, TypeScript, Python, and C ports.
+`RunOn` 핸들러 + `Run(g)` 실행 합성은 Go, TypeScript, Python 포트 모두에서 제공된다.
 
-## Testing
+## 테스트
 
-`RunCases` runs table-driven policy tests with zero boilerplate:
+`RunCases`로 테이블 드리븐 정책 테스트를 보일러플레이트 없이 작성한다:
 
 ```go
 func TestAccessPolicy(t *testing.T) {
@@ -182,12 +180,12 @@ func TestAccessPolicy(t *testing.T) {
 }
 ```
 
-| Expectation | Condition |
+| Expectation | 조건 |
 |---|---|
 | `VerdictAbove(v)` | verdict > v |
 | `VerdictAtMost(v)` | verdict <= v |
 | `VerdictBetween(lo, hi)` | lo < verdict <= hi |
-| `NoResult` | no active warrants |
+| `NoResult` | 활성 warrant 없음 |
 
 ## CLI
 
@@ -195,32 +193,32 @@ func TestAccessPolicy(t *testing.T) {
 toulmin evaluate    # run example
 ```
 
-## Framework Packages
+## 프레임워크 패키지
 
-Domain-specific frameworks built on the core. Pre-built rule functions and wrappers.
+코어 위에 도메인별 프레임워크를 제공한다. 규칙 함수와 래퍼가 미리 구현되어 있다.
 
-| Package | Domain | Key API |
+| 패키지 | 도메인 | 핵심 API |
 |---|---|---|
-| `pkg/toulmin` | Core engine | `Graph`, `EvalOption` |
-| `tangostd/policy` | Access control (auth, IP, rate limit) | `Guard` (net/http middleware) |
-| `tangostd/state` | State transitions (FSM) | `Machine.Can`, `Mermaid()` |
-| `tangostd/approve` | Multi-step approval workflow | `Flow.Evaluate` |
-| `tangostd/price` | Price judgment (coupons, membership) | `Pricer.Evaluate` |
-| `tangostd/feature` | Feature flags (rollout, toggle) | `Flags.IsEnabled` |
-| `tangostd/moderate` | Content moderation (hate speech, spam) | `Moderator.Review` |
+| `pkg/toulmin` | 코어 엔진 | `Graph`, `EvalOption` |
+| `tangostd/policy` | 접근 제어 (인증, 인가, IP, Rate limit) | `Guard` (net/http 미들웨어) |
+| `tangostd/state` | 상태 전이 (FSM) | `Machine.Can`, `Mermaid()` |
+| `tangostd/approve` | 다단계 결재 | `Flow.Evaluate` |
+| `tangostd/price` | 할인 판정 (쿠폰, 멤버십) | `Pricer.Evaluate` |
+| `tangostd/feature` | 피처 플래그 (롤아웃, 토글) | `Flags.IsEnabled` |
+| `tangostd/moderate` | 콘텐츠 모더레이션 (혐오, 스팸) | `Moderator.Review` |
 
-The framework packages and the TANGO runtime packages (auth, cache, response, queue, …) live in their own repository, [github.com/toulminhq/tangostd](https://github.com/toulminhq/tangostd), imported as `github.com/toulminhq/tangostd/<package>`. This repository keeps only the core `pkg/toulmin`.
+프레임워크 패키지와 TANGO 런타임 패키지(auth, cache, response, queue 등)는 별도 저장소 [github.com/toulminhq/tangostd](https://github.com/toulminhq/tangostd)에 있고 `github.com/toulminhq/tangostd/<패키지>`로 import한다. 이 저장소에는 코어 `pkg/toulmin`만 남아 있다.
 
-You can use the core without any framework. Writing your own rule functions — like the killer example in the [toulmin index](https://github.com/toulminhq/toulmin) — is the most flexible approach.
+프레임워크 없이 코어만 써도 된다. [toulmin 색인](https://github.com/toulminhq/toulmin)의 킬러 예제처럼 직접 규칙 함수를 작성하는 게 가장 유연하다.
 
 ## TANGEUL
 
-TANGEUL, the markdown policy language that compiles onto this engine (parser, validator, codegen, effect analysis, saga runtime and the `tango` CLI), lives in its own repository: [github.com/toulminhq/tango](https://github.com/toulminhq/tango).
+이 엔진 위에 컴파일되는 마크다운 정책 언어 TANGEUL(파서·검증기·코드 생성·effect 분석·saga 런타임·`tango` CLI)은 별도 저장소에 있다: [github.com/toulminhq/tango](https://github.com/toulminhq/tango).
 
-## Name
+## 이름
 
-This project implements the argumentation model of the philosopher Stephen Toulmin (1922–2009) and takes its name from that model. It is an independent project. It is not affiliated with, endorsed by, or sponsored by Stephen Toulmin, his estate, or any institution associated with him.
+이 프로젝트는 철학자 스티븐 툴민(Stephen Toulmin, 1922–2009)의 논증 모델을 구현하며, 이름도 그 모델에서 따왔다. 툴민 본인, 유족, 관련 기관과 관계가 없고 그들의 승인이나 후원을 받지 않은 독립 프로젝트다.
 
-## License
+## 라이선스
 
-MIT — see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+MIT — [`LICENSE`](LICENSE)와 [`NOTICE`](NOTICE) 참조.

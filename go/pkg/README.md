@@ -1,10 +1,10 @@
 # pkg/
 
-## Core
+## 핵심 엔진
 
-| Package | Description | Key API |
+| 패키지 | 설명 | 주요 API |
 |---|---|---|
-| `toulmin` | Core engine. Defeats graph + h-Categoriser verdict | `NewGraph`, `Evaluate`, `RunCases` |
+| `toulmin` | 반박 그래프와 h-Categoriser 판정을 제공하는 핵심 엔진 | `NewGraph`, `Evaluate`, `RunCases` |
 
 ## 표준 함수 패키지 (tangostd)
 
