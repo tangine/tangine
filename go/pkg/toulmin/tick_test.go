@@ -1,6 +1,9 @@
 package toulmin
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestTick(t *testing.T) {
 	read := func(c Context, k string) float64 {
@@ -42,6 +45,48 @@ func TestTickFailure(t *testing.T) {
 		}
 		if _, ok := c.Get("leak"); ok {
 			t.Fatal("leaked writes")
+		}
+	}
+}
+
+func TestTickWithAction(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		ctx := NewContext()
+		g, stop := NewGraph("move"), NewGraph("done")
+		g.Rule(func(Context, Backing) (float64, any) { return .75, nil })
+		calls := 0
+		stop.Rule(func(c Context, _ Backing) (float64, any) {
+			calls++
+			ack, _ := c.Get("ack")
+			if ack == true {
+				return 1, nil
+			}
+			return -1, nil
+		})
+		errAction := errors.New("action failed")
+		result, err := TickWithAction(ctx, []*Graph{g}, []*Graph{stop}, nil, func(c Context) error {
+			v, _ := readRef(c, []string{"judgments", "move", "verdict"})
+			if v != .75 {
+				t.Fatal(v)
+			}
+			if _, ok := ctx.Get("judgments"); ok {
+				t.Fatal("published before stop")
+			}
+			c.Set("ack", true)
+			if fail {
+				return errAction
+			}
+			return nil
+		})
+		if fail {
+			if err != errAction || calls != 0 {
+				t.Fatal(err, calls)
+			}
+			if _, ok := ctx.Get("judgments"); ok {
+				t.Fatal("published failed tick")
+			}
+		} else if err != nil || calls != 1 || result["done"].Verdict != 1 {
+			t.Fatal(err, result, calls)
 		}
 	}
 }

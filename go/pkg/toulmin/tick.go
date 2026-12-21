@@ -14,6 +14,14 @@ import (
 // by graph name. The caller decides how to combine the returned stop claims.
 // Use one writer per context. Rule inputs and evidence must be immutable.
 func Tick(ctx Context, graphs, stops []*Graph, options map[string]EvalOption) (map[string]EvalResult, error) {
+	return TickWithAction(ctx, graphs, stops, options, nil)
+}
+
+// TickWithAction runs action once after the participants and before the stop
+// graphs. The supplied context exposes this tick's participant judgments and
+// forwards ordinary writes to ctx. An error aborts the tick without publishing
+// judgments. External effects and ordinary context writes are not rolled back.
+func TickWithAction(ctx Context, graphs, stops []*Graph, options map[string]EvalOption, action func(Context) error) (map[string]EvalResult, error) {
 	if ctx == nil || len(graphs) == 0 || len(stops) == 0 {
 		return nil, fmt.Errorf("toulmin: tick requires context, claims and stop graphs")
 	}
@@ -45,6 +53,15 @@ func Tick(ctx Context, graphs, stops []*Graph, options map[string]EvalOption) (m
 		return nil, err
 	}
 	maps.Copy(snapshot, pending)
+	if action != nil {
+		local := tickContext{GoContext(ctx), ctx, map[string]any{"judgments": snapshot}}
+		if err := local.Err(); err != nil {
+			return nil, err
+		}
+		if err := action(&tickActionContext{&local}); err != nil {
+			return nil, err
+		}
+	}
 	result, err := tickPhase(ctx, stops, options, snapshot, pending)
 	if err != nil {
 		return nil, err
@@ -56,4 +73,12 @@ func Tick(ctx Context, graphs, stops []*Graph, options map[string]EvalOption) (m
 		ctx.Set("judgments", snapshot)
 	}
 	return result, nil
+}
+
+type tickActionContext struct{ *tickContext }
+
+func (c *tickActionContext) Set(key string, value any) {
+	if key != "judgments" {
+		c.ground.Set(key, value)
+	}
 }
