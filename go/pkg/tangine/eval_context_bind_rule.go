@@ -8,6 +8,9 @@ func (ec *evalContext) bindRule(id string, ctx Context, opt EvalOption) error {
 	if ec.ran[id] || ec.fnMap[id] == nil {
 		return nil
 	}
+	if err := GoContext(ctx).Err(); err != nil {
+		return err
+	}
 	if opt.Trace {
 		ec.recordTrace(id, ctx, opt.Duration)
 		return ec.err

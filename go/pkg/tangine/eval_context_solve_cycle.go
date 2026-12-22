@@ -54,7 +54,12 @@ func (ec *evalContext) solveCycle(c *rebuttalComponent, id string, ctx Context, 
 		ec.verdictCache[v] = prev[v] + (-math.Expm1(-rate))*(target-prev[v])
 		return target
 	}
+	parent := GoContext(ctx)
 	for round := 0; round < maxRounds; round++ {
+		if err := parent.Err(); err != nil {
+			ec.err = err
+			return -1
+		}
 		delta := 0.0
 		for _, v := range c.ids {
 			next := update(v)

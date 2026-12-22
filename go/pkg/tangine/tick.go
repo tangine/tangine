@@ -66,6 +66,9 @@ func TickWithAction(ctx Context, graphs, stops []*Graph, options map[string]Eval
 	if err != nil {
 		return nil, err
 	}
+	if err := GoContext(ctx).Err(); err != nil {
+		return nil, err
+	}
 	if c, ok := ctx.(interface{ storeTick(map[string]any) }); ok {
 		c.storeTick(pending)
 	} else {

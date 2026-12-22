@@ -55,6 +55,7 @@ func quantifyItems(ctx Context, b Backing, mode, list, item string, fn func(Cont
 		}
 		return nil
 	}
+
 	if streaming {
 		if stream == nil {
 			panic(fmt.Sprintf("%s: nil stream", list))
@@ -70,6 +71,9 @@ func quantifyItems(ctx Context, b Backing, mode, list, item string, fn func(Cont
 		}
 		return v, results
 	}
+	if err := parent.Err(); err != nil {
+		panic(err)
+	}
 	xs := reflect.ValueOf(raw)
 	if xs.Kind() != reflect.Slice && xs.Kind() != reflect.Array {
 		panic(fmt.Sprintf("%s: %q must be a slice or array or stream", mode, list))
@@ -78,6 +82,9 @@ func quantifyItems(ctx Context, b Backing, mode, list, item string, fn func(Cont
 		if err := visit(xs.Index(i).Interface()); err != nil {
 			panic(err)
 		}
+	}
+	if err := parent.Err(); err != nil {
+		panic(err)
 	}
 	return v, results
 }

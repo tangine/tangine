@@ -25,7 +25,11 @@ func (g *Graph) runDepth(ctx Context, opt EvalOption, depth int) ([]EvalResult, 
 	excluded := ec.resolveSupersedes(ctx)
 	entries := g.buildTraceEntries(ec, ctx, excluded)
 	tr := Trace{nodes: entries, ctx: ctx}
+	parent := GoContext(ctx)
 	for i := range g.rules {
+		if err := parent.Err(); err != nil {
+			return results, tr, err
+		}
 		self := entries[i]
 		if !(self.Activated && self.Verdict > 0) {
 			continue
@@ -34,5 +38,5 @@ func (g *Graph) runDepth(ctx Context, opt EvalOption, depth int) ([]EvalResult, 
 			return results, tr, rerr
 		}
 	}
-	return results, tr, nil
+	return results, tr, parent.Err()
 }

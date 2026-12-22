@@ -6,6 +6,9 @@ package tangine
 // When full is true, every node is calc'd so inactive nodes also have their state filled.
 // Unsupported cycles, failed convergence and rule panics return errors.
 func (g *Graph) evaluate(ctx Context, opt EvalOption, full bool) ([]EvalResult, *evalContext, error) {
+	if err := GoContext(ctx).Err(); err != nil {
+		return nil, nil, err
+	}
 	p := g.planFor(opt.Method)
 	ec, err := p.context()
 	if err != nil {
@@ -34,5 +37,5 @@ func (g *Graph) evaluate(ctx Context, opt EvalOption, full bool) ([]EvalResult, 
 			return nil, ec, ec.err
 		}
 	}
-	return results, ec, nil
+	return results, ec, GoContext(ctx).Err()
 }

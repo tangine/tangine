@@ -21,6 +21,9 @@ func (g *Graph) Run(ctx Context, opts ...EvalOption) ([]EvalResult, Trace, error
 	if err != nil {
 		return nil, Trace{}, err
 	}
+	if err := GoContext(ctx).Err(); err != nil {
+		return nil, Trace{}, err
+	}
 	if err := detectRunCycle(g, opt.Method); err != nil {
 		return nil, Trace{}, err
 	}
