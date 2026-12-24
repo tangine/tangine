@@ -48,7 +48,7 @@ verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Duration: true})    
 
 ### 지지와 반박의 계산
 
-기본값 `Matrix`는 DAG만 허용한다. `Evaluate`와 `Run`에서 `Recursive`를 선택하면 자기 반박과 상호 반박을 허용한다. `Trace`는 평가 기록을 남기며 `Duration`은 기록과 실행 시간 측정을 함께 켠다.
+기본값 `Matrix`는 DAG만 허용한다. `Evaluate`와 `Run`에서 `Recursive`를 선택하면 자기 반박과 상호 반박, 서로 지지하는 되먹임을 허용한다. `Trace`는 평가 기록을 남기며 `Duration`은 기록과 실행 시간 측정을 함께 켠다.
 
 ```go
 opt := tangine.EvalOption{Method: tangine.Recursive, Alpha: 2, N: 1}
@@ -99,12 +99,14 @@ type Spec interface {
 같은 함수 + 다른 spec = 다른 규칙. 클로저 팩토리 없이 규칙을 재사용한다:
 
 ```go
-g := tangine.NewGraph("access")
-admin  := g.Rule(isInRole).With(&RoleSpec{Role: "admin"})
-editor := g.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
+admin := tangine.NewGraph("access:admin")
+admin.Rule(isInRole).With(&RoleSpec{Role: "admin"})
+
+editor := tangine.NewGraph("access:editor")
+editor.Rule(isInRole).With(&RoleSpec{Role: "editor"}).Qualifier(0.8)
 ```
 
-spec이 `nil`이면 규칙에 판정 기준이 필요 없다는 뜻이다. Spec 구조체에 func 필드는 금지된다 — `Validate()`가 이를 거부한다.
+판정 기준이 필요 없는 규칙은 `With()`를 생략한다. Spec 구조체에 func 필드는 금지된다 — `With()`가 이를 거부한다.
 
 ## Trace
 
@@ -125,7 +127,7 @@ for _, t := range trace {
 
 ## Run
 
-`Evaluate`는 판정하고 반환만 한다 — 순수하고 멱등하다. `Run`은 먼저 판정한 뒤 **행동한다**:
+`Evaluate`는 판정해서 반환하고 맥락의 `judgments`에 기록할 뿐 핸들러를 부르지 않는다. `Run`은 먼저 판정한 뒤 **행동한다**:
 전체 패스를 수행하고, **Active** 노드마다 핸들러를 하나 발화한다. 노드는 규칙이 적용되고
 **우세**할 때(`activated && verdict > 0`) Active이며, 이벤트는 이 하나뿐이다. 다른 노드의
 결과가 궁금하면 반환된 `trace`를 읽는다: `verdict > 0` 우세, `verdict <= 0` 패배,

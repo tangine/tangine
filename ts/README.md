@@ -71,13 +71,14 @@ const isInRole: RuleFunc = (ctx, specs) => {
 | | TypeScript |
 |---|---|
 | 등급 규칙 | `[number, unknown]` |
-| 공격 강도 | `attacks(t, f)` |
+| 공격·지지 강도 | `attacks(t, f)`, `supports(t, f)` |
 | 적용도 | `EvalResult.applicability` |
 | 규칙 자체의 v | `TraceEntry.ruleVerdict` |
-| 잘못된 force·qualifier | 예외 |
+| 잘못된 force | `evaluate`·`run` 때 예외 |
+| 잘못된 qualifier | 선언 때 예외 |
 | 잘못된 규칙 verdict | 오류 |
 
-`supersedes(target)`가 크리스프 배제다. 의미론은 [tangine 색인](https://github.com/tangine/tangine#graded-rules-exceptions-and-attack-force)에 있다.
+`supersedes(target)`가 크리스프 배제다. 의미론은 [tangine 색인](https://github.com/tangine/tangine#등급-규칙-예외-공격-강도)에 있다.
 
 ## API
 
@@ -86,6 +87,7 @@ const isInRole: RuleFunc = (ctx, specs) => {
 | 그래프 | `new Graph("name")` |
 | rule / counter / except | `g.rule(fn)`, `g.counter(fn)`, `g.except(fn)` |
 | 공격 | `r.attacks(t)`, `r.attacks(t, f)` |
+| 지지 | `r.supports(t)`, `r.supports(t, f)` |
 | 크리스프 배제 | `r.supersedes(t)` |
 | spec / qualifier | `r.with(spec)`, `r.qualifier(q)` |
 | 노드 핸들러 / 실행 합성 | `r.runOn(h)`, `r.run(sub)` |
@@ -95,13 +97,26 @@ const isInRole: RuleFunc = (ctx, specs) => {
 
 `EvalOption`은 `method`, `alpha`, `n`, `trace`, `duration`을 받는다. `NodeHandler`는 `(self: TraceEntry, t: Trace) => void`이고 `t`는 `all()`, `get(name)`, `ctx()`를 제공한다.
 
-### 순환 반박
+### 순환 반박과 정규화
 
-기본 `EvalMethod.Matrix`는 DAG만 허용한다. `evaluate`와 `run`에서 `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }`를 전달하면 자기 반박과 상호 반박을 평가할 수 있다. 모든 규칙은 공격 경로를 따라 순환 밖의 단 하나의 일반 규칙에 도달해야 한다.
+기본 `EvalMethod.Matrix`는 DAG만 허용한다. `evaluate`와 `run`에서 `{ method: EvalMethod.Recursive, alpha: 1.5, n: 2 }`를 전달하면 지지·반박 순환(자기 반박과 상호 반박 포함)을 평가할 수 있다. 모든 규칙은 지지·공격 간선을 따라 순환 밖의 단 하나의 일반 규칙에 도달해야 한다.
 
-두 모드에서 반박 합은 `Σ(force × ((verdict + 1) / 2)^n) / alpha`다. 두 옵션은 생략하거나 0이면 1로 처리한다. 음수와 비유한 값은 오류다. 두 옵션은 예외의 곱셈에 영향을 주지 않는다.
+두 모드 모두 판정을 션팅(shunting) 평형식으로 계산한다.
 
-순환 안에서는 내부 반박 강도를 0으로 시작하고 직전 회차의 값으로 동시에 갱신한다. 최대 판정값 변화가 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 오류가 나며 해당 그래프의 핸들러를 실행하지 않는다. 예외가 참여한 반박 순환, 우선권 순환, 실행 순환은 허용하지 않는다.
+```
+z       = max(0, 출발 노드의 verdict)
+S       = Σ_지지 F · zⁿ
+A       = Σ_반박 F · zⁿ
+G       = Π_예외 (1 − F · z)
+verdict = q · G · (1 + (alpha · v + S − A) / (alpha + S + A)) − 1
+a_eff   = G · (alpha · (1 + v) / 2 + S) / (alpha + S)
+```
+
+`v`는 규칙 자체의 판정, `F`는 간선 강도, `q`는 qualifier, `a_eff`는 적용도다. verdict는 `[-1, +1]`로 자른다. 양의 판정만 신호로 전달된다. strict 노드는 들어오는 간선을 모두 무시하고 qualifier만 적용한다.
+
+`alpha`와 `n`은 생략하거나 0이면 1로 처리한다. 음수와 비유한 값은 오류다. 두 옵션은 예외의 곱셈에 영향을 주지 않는다.
+
+순환 안에서는 규칙 자체의 판정에서 시작해 직전 회차의 값으로 동시에 갱신한다. 매 회차 평형값까지 남은 차이의 `1 − exp(−(alpha + S + A))`만큼 이동한다. 이 차이가 최대 1e-12 이하이면 종료한다. 4,096회 안에 수렴하지 않으면 오류가 나며 해당 그래프의 핸들러를 실행하지 않는다. 예외가 참여한 순환, 우선권 순환, 실행 순환은 허용하지 않는다.
 
 테이블 주도 러너는 없다. `TestCase` 타입과 기대값 헬퍼만 내보내며, 케이스를 도는 루프는 직접 작성한다.
 

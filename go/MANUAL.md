@@ -1,12 +1,12 @@
 # tangine — Manual for AI Agents
 
-Toulmin argumentation-based rule engine for Go. Rules are Go functions. Engine builds defeats graph and computes verdict via h-Categoriser.
+Toulmin argumentation-based rule engine for Go. Rules are Go functions. Engine builds defeats graph and computes the verdict with signed divisive normalization (called *shunting* in the code comments).
 
 ## Framework Packages
 
 | Package | Description | README |
 |---|---|---|
-| `pkg/tangine` | Core engine (Graph, Rule, Evaluate, h-Categoriser) | `pkg/tangine/README.md` |
+| `pkg/tangine` | Core engine (Graph, Rule, Evaluate, Run, Tick) | `pkg/tangine/README.md` |
 | `tangstd/policy` | Policy judgment (auth, IP, rate limit, net/http Guard) | tangstd `policy/README.md` |
 | `tangstd/state` | State transition (Machine, Mermaid diagram) | tangstd `state/README.md` |
 | `tangstd/approve` | Approval workflow (multi-step Flow) | tangstd `approve/README.md` |
@@ -44,7 +44,7 @@ type Spec interface {
 }
 ```
 
-Spec structs must implement `SpecName()` (returns identifier for ruleID) and `Validate()` (validates fields at registration time). `nil` backing is allowed for rules that don't need criteria. Func fields in Spec structs are forbidden — `With()` rejects them via internal validation.
+Spec structs must implement `SpecName()` (returns identifier for ruleID) and `Validate()` (validates fields at registration time). Rules that don't need criteria omit `.With()` and receive an empty `backing`. Func fields in Spec structs are forbidden — `With()` rejects them via internal validation.
 
 Structured string-list criteria additionally implement `StringLister`:
 
@@ -67,34 +67,47 @@ type StringLister interface { StringList() []string }
 
 | Strength | Effect |
 |---|---|
-| Strict | Rejects all incoming attack edges |
-| Defeasible | Accepts incoming attack edges |
+| Strict | Ignores every incoming edge (support, rebuttal, exception); only the qualifier applies |
+| Defeasible | Accepts incoming edges |
 | Defeater | Outgoing attack edges only, no own verdict |
 
 ### Defeats Graph
 
 - **Rule**: node that can be attacked
-- **Counter**: node that attacks a rule (has own conclusion)
-- **Except**: node that attacks without own conclusion
+- **Counter**: node that attacks a rule (has own conclusion); enters the target's rebuttal sum `A`
+- **Except**: node that attacks without own conclusion; multiplies the target's gate `G`
+- **Support**: `source.Supports(target, force)` adds to the target's support sum `S`
 
 Distinction is in **graph position** (defeat edges), not function signature.
 
 ### Verdict
 
 ```
-raw(a) = w(a) / (1 + Σ raw(attackers))     [0, 1]
-verdict(a) = 2 × raw(a) - 1                [-1, 1]
+z(j) = max(0, v(j))                        signal of source j
+S    = Σ Supports  F · z(j)^N
+A    = Σ Attacks   F · z(j)^N              (Except edges excluded)
+G    = Π Except    (1 − F · z(j))          (no exponent)
+D    = Alpha + S + A
+u    = (Alpha · v0 + S − A) / D
+v    = q · G · (1 + u) − 1                 clamped to [-1, 1]
+a_eff = G · (Alpha · (1 + v0)/2 + S) / (Alpha + S)
 ```
+
+`v0` is the rule function's own verdict, `F` the edge force in `[0, 1]` (default 1), `q` the qualifier. `Alpha` and `N` come from `EvalOption` and default to 1. A source with a verdict of 0 or below sends no signal. `a_eff` is the effective applicability: Counter rebuttals do not enter it.
+
+Example with defaults: a `+1` rule attacked by one `+1` Counter has `S = 0`, `A = 1`, `D = 2`, `u = 0`, so `v = 0`. With three such Counters, `D = 4`, `u = -0.5`, `v = -0.5`.
+
+The equation has the same form as divisive normalization. It does not claim to reproduce a biological implementation or time course.
 
 `+1.0` confirmed, `0.0` undecided, `-1.0` fully rebutted. `> 0` warrant prevails, `< 0` rebuttal prevails.
 
 ### Qualifier
 
-`0.0–1.0` float. Initial weight per rule. Default `1.0`.
+`0.0–1.0` float. Default `1.0`. Scales the node's result after the exception gate: `v = q · G · (1 + u) − 1`.
 
 ### Rule Identity
 
-`ruleID = funcID + "#" + spec` (non-nil spec). `ruleID = funcID` (nil spec). Same function + different spec = different rule.
+`ruleID = funcID + "#" + specs` when specs are attached, where each spec contributes `SpecName()` followed by its JSON value (sorted, joined with `+`). `ruleID = funcID` without specs. Same function + different spec = different rule.
 
 ---
 
@@ -125,12 +138,12 @@ r.Attacks(w)
 
 ctx := tangine.NewContext()
 verdict, evidence, err := g.Evaluate(ctx)                                                          // default (matrix)
-verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Method: tangine.Recursive})             // opt-in cycle solver
+verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Method: tangine.Recursive})             // allows cycles
 verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Trace: true})                           // with trace
 verdict, evidence, err = g.Evaluate(ctx, tangine.EvalOption{Duration: true})                        // with duration (trace auto-enabled)
 ```
 
-Each acyclic graph evaluates one claim. All attack paths must end at the same general rule. Empty graphs and multiple sinks fail before any rule executes. Supersedes is a reporting relation and does not connect separate claims.
+Each graph evaluates one claim. All `Attacks` and `Supports` paths must end at the same general rule, which must lie outside any cycle. Empty graphs and multiple sinks fail before any rule executes. Supersedes is a reporting relation and does not connect separate claims.
 
 `Evaluate` returns the continuous claim verdict (`float64`), the claim rule's own evidence (`any`), and an `error`. `EvaluateTrace` also returns the current call's `[]TraceEntry` before the error. Evaluate independent claims in separate graphs. A subsequent graph can use `ctx["judgments"][name]["verdict"]` as ground for a new claim.
 
@@ -141,7 +154,7 @@ reins-style aggregation orthogonal to the `[-1, 1]` verdict.
 
 | Method | File | Effect |
 |---|---|---|
-| `rule.Supersedes(target)` | rule_supersedes.go | When this rule's applicability **`a_eff > 0`** (`(v+1)/2` after Except gates; Counter rebuttals do not count; Strict keeps `(v+1)/2`), `target` is crisply **excluded** from the tally: `target`'s `TraceEntry.Excluded` is set and it never enters the h-Categoriser traversal (distinct from `Attacks`, which contributes a gradual defeat weight). |
+| `rule.Supersedes(target)` | rule_supersedes.go | When this rule's applicability **`a_eff > 0`** (own verdict and support after Except gates, see [Verdict](#verdict); Counter rebuttals do not count; Strict keeps `(v0+1)/2`), `target` is crisply **excluded** from the tally: `target`'s `TraceEntry.Excluded` is set. The supersede edge never enters the verdict computation: `target`'s verdict and its own `Attacks`/`Supports` stay in effect (distinct from `Attacks`, which contributes a gradual rebuttal). |
 | `rule.Level(l)` | rule_level.go | Set the crisp reporting `Level` (`Unset`/`Fail`/`Review`). The explicit value — including `Level(Unset)` — overrides the role-based default. Chains. |
 
 ```go
@@ -161,6 +174,8 @@ g.Except(IsPending).Level(tangine.Review)
 ```go
 type EvalOption struct {
     Method   EvalMethod // Matrix (default) | Recursive
+    Alpha    float64    // weight of the rule's own verdict; 0 selects 1
+    N        float64    // exponent on support and rebuttal signals; 0 selects 1
     Trace    bool       // collect TraceEntry per warrant
     Duration bool       // measure per-rule execution time (auto-enables Trace)
 }
@@ -168,8 +183,10 @@ type EvalOption struct {
 
 | Method | Description |
 |---|---|
-| `Matrix` (default) | lazy recursive h-Categoriser (default) |
-| `Recursive` | Not yet implemented — returns error |
+| `Matrix` (default) | Lazy evaluation of an acyclic graph; a cycle is an error |
+| `Recursive` | Same computation, and cyclic components are solved by synchronous fixed-point iteration (see [Cycles](#cycles)) |
+
+Negative or non-finite `Alpha`/`N` and unknown methods return an error.
 
 ### EvalResult / TraceEntry
 
@@ -178,6 +195,7 @@ type EvalResult struct {
     Name     string       `json:"name"`
     Verdict  float64      `json:"verdict"`
     Evidence any          `json:"evidence,omitempty"`
+    Applicability float64 `json:"applicability"` // a_eff in [0, 1]
     Trace    []TraceEntry `json:"trace"`
 }
 
@@ -185,6 +203,7 @@ type TraceEntry struct {
     Name      string        `json:"name"`             // = Claim
     Role      string        `json:"role"`
     Activated bool          `json:"activated"`
+    RuleVerdict float64     `json:"rule_verdict"`     // the rule function's own v0, before incoming edges
     Qualifier float64       `json:"qualifier"`
     Verdict   float64       `json:"verdict"`
     Evidence  any           `json:"evidence,omitempty"`
@@ -204,8 +223,9 @@ A `TraceEntry` records, per node, *what* was judged and *on what basis*:
 | `Ground` | **Ground** | the `ctx` the rule saw (facts), stored as-is |
 | `Backing` | **Backing** | the fixed Backing attached at declaration |
 | `Verdict` | — | node verdict `[-1, 1]` (`> 0` prevailed, `<= 0` defeated) |
-| `Activated` | — | whether the rule function returned `true` |
-| `Excluded` | — | crisply superseded out of the tally by a `Supersedes(this)` rule with `a_eff > 0` (never entered the h-Categoriser) |
+| `RuleVerdict` | — | the rule function's own verdict `v0`, before incoming edges |
+| `Activated` | — | `RuleVerdict > -1`; a non-Strict node at `-1` also becomes active when it receives support (`S > 0`) |
+| `Excluded` | — | crisply superseded out of the tally by a `Supersedes(this)` rule with `a_eff > 0` (reporting only; the verdict is unaffected) |
 | `Level` | — | crisp reporting level (`Unset`/`Fail`/`Review`); serialised without `omitempty` since `Unset` (0) means "no level to report", not absent |
 
 > ⚠️ `Ground = ctx` is stored verbatim. If you `json.Marshal` a trace, make sure `ctx`
@@ -317,12 +337,16 @@ The `RunOn` handler + `Run(g)` execution composition above is available in the G
 ### Same Function, Different Spec
 
 ```go
-g := tangine.NewGraph("limits")
-w1 := g.Rule(CheckThreshold).With(&ThresholdSpec{Max: 100})
-w2 := g.Rule(CheckThreshold).With(&ThresholdSpec{Max: 200}).Qualifier(0.8)
-r := g.Counter(HasExemption).With(&ExemptionSpec{Type: "vip"})
+g1 := tangine.NewGraph("limit-100")
+w1 := g1.Rule(CheckThreshold).With(&ThresholdSpec{Max: 100})
+r := g1.Counter(HasExemption).With(&ExemptionSpec{Type: "vip"})
 r.Attacks(w1)
+
+g2 := tangine.NewGraph("limit-200")
+g2.Rule(CheckThreshold).With(&ThresholdSpec{Max: 200}).Qualifier(0.8)
 ```
+
+The two limits are separate claims, so each has its own graph.
 
 ---
 
@@ -363,9 +387,33 @@ type TestCase struct {
 
 ---
 
-## Cycle Detection
+## Cycles
 
-Detected at evaluation time via DFS.
+Cycles are checked at evaluation time, before any rule executes.
+
+- `Matrix` (default): any cycle of `Attacks`/`Supports` edges is an error (DFS).
+- `Recursive`: such cycles are allowed, including self-attack. Each cyclic component starts from the rules' own verdicts and updates all its nodes at once from the previous round: `v_next = v_prev + (1 − exp(−D)) · (v − v_prev)`, where `v` and `D` are the [Verdict](#verdict) values computed from the previous round. It stops when the largest `|v − v_prev|` is at most `1e-12`. If that does not happen within 4,096 rounds, evaluation returns an error and the previous judgment record is kept. Convergence is not guaranteed; a large `N` can prevent it.
+- Each rule function in a cycle still runs once; only the numbers iterate.
+
+Always rejected, also with `Recursive`: an Except inside a cycle, a cycle that is itself the terminal component (the claim must be outside), a cycle of `Supersedes` edges, and an execution cycle of `Run(g)` sub-graphs.
+
+---
+
+## Tick — Rounds Across Graphs
+
+```go
+func Tick(ctx Context, graphs, stops []*Graph, options map[string]EvalOption) (map[string]EvalResult, error)
+func TickWithAction(ctx Context, graphs, stops []*Graph, options map[string]EvalOption, action func(Context) error) (map[string]EvalResult, error)
+```
+
+`Tick` advances one round over independent claims that read each other through `ctx["judgments"]`.
+
+1. Every graph in `graphs` reads the same snapshot of the previous tick, so their order does not matter. A participant without a record starts at verdict `0` with no evidence.
+2. `TickWithAction` then calls `action` once. Its context exposes this tick's `graphs` judgments and forwards ordinary writes to `ctx`.
+3. Every graph in `stops` reads all of this tick's `graphs` judgments and the previous tick's `stops` judgments.
+4. Judgments are published to `ctx` only after both phases succeed. On an error nothing is published, but external effects and context writes made by `action` are not rolled back.
+
+The result maps each stop graph's name to its `EvalResult`; the caller decides how to combine them. Both lists must be non-empty and all graph names distinct and non-empty. `options` is keyed by graph name; an unknown name is an error.
 
 ---
 
@@ -386,13 +434,16 @@ tangine evaluate                              # run example
 ## Evaluation Flow
 
 ```
-0. Cycle detection (DFS) → error if cycle found
-1. Each rule node → run func(ctx, backing) → false? skip
-2. If true → traverse attackers recursively
-3. Each attacker: func → false? contributes 0 → true? recurse deeper
-4. h-Categoriser: raw(a) = w(a) / (1 + Σ raw(attackers)), verdict = 2*raw - 1
-5. Cache per ruleID — each rule runs at most once
-6. Only reachable rules executed. Backing passed as 2nd arg.
+0. Validate edges, cycles and the single claim → error before any rule runs
+   (Matrix rejects every cycle; Recursive accepts cycles outside the claim)
+1. Start at the claim → run func(ctx, backing) → v0
+2. v0 = -1 and no support edge (or Strict) → verdict -1, incoming edges skipped
+3. Otherwise evaluate the sources recursively; each sends max(0, v)
+4. Combine: u = (Alpha·v0 + S − A) / (Alpha + S + A), v = q·G·(1 + u) − 1
+   (Strict: v = q·(1 + v0) − 1; its sources are not evaluated)
+5. Cyclic component (Recursive) → iterate step 4 to a fixed point
+6. Cache per ruleID — each rule runs at most once per evaluation
+7. Evaluate runs only the rules it reaches (with Trace, also superseding rules); Run evaluates every node
 ```
 
 ---
@@ -406,7 +457,7 @@ tangine evaluate                              # run example
 | Attacks without registration | Must Rule/Counter/Except first to get `*Rule` |
 | Verdict 0.0 as allow/deny | 0.0 = undecided — threshold is framework's decision |
 | Confusing context and spec | ctx = per-request facts via Get/Set, spec = fixed criteria at declaration |
-| Forgetting spec | Use `nil` when no spec needed |
+| Passing `nil` as a spec | Omit `.With()` when no spec is needed |
 | Func field in Spec struct | `With()` rejects func fields via internal validation — use plain data fields only |
 
 ### Spec Replaces Closures
@@ -415,9 +466,10 @@ Same function + different spec values — no closure factories needed. `ruleID` 
 
 ```go
 g := tangine.NewGraph("example")
-r1 := g.Counter(HasRole).With(&RoleSpec{Role: "admin"})   // ruleID = "HasRole#admin"
-r2 := g.Counter(HasRole).With(&RoleSpec{Role: "editor"})  // ruleID = "HasRole#editor"
+r1 := g.Counter(HasRole).With(&RoleSpec{Role: "admin"})   // distinct ruleID: Role "admin"
+r2 := g.Counter(HasRole).With(&RoleSpec{Role: "editor"})  // distinct ruleID: Role "editor"
 r1.Attacks(someRule)
+r2.Attacks(someRule)
 ```
 
 ### Verdict 0.0 Threshold

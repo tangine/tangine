@@ -23,7 +23,7 @@ verdict = q · G · (1 + (alpha · v + S − A)/(alpha + S + A)) − 1
 
 한 그래프는 최종 일반 규칙 하나로 귀결되어야 한다. Run은 상위 규칙이나 핸들러를 호출하기 전에 연결된 모든 하위 그래프의 배선을 검사한다. tangine_graph_evaluate는 성공 시 단일 결론을 반환하고 tangine_graph_evaluate_trace는 해당 평가의 추적도 제공한다. 두 함수 모두 호출자가 tangine_eval_result_destroy로 결과를 해제한다.
 
-기본값은 DAG 전용 `TANGINE_MATRIX`다. 자기 반박과 상호 반박은 다음과 같이 선택한다.
+기본값은 DAG 전용 `TANGINE_MATRIX`다. 지지·반박 순환(자기 반박과 상호 반박 포함)은 다음과 같이 허용한다.
 
 ```c
 tangine_eval_option opt = {
@@ -35,7 +35,7 @@ tangine_status status = tangine_graph_evaluate(g, ctx, &opt, &results);
 
 - 두 평가 방식에서 `alpha`와 `n`은 각각 유한한 양수이며 생략하거나 0으로 지정하면 1이다. 예외 게이트에는 적용하지 않는다. 그 밖의 값은 `TANGINE_ERR_INVALID_ARG`다.
 - 순환 묶음 안에서만 규칙 자체의 판정값에서 시작해 직전 회차의 값으로 동시에 갱신한다. 매 회차 평형값까지 남은 차이의 `1 − exp(−(alpha + S + A))`만큼 이동한다. 최종 일반 규칙으로 이어지지 않는 순환은 거부한다. 상위 주장을 공격하는 묶음은 내부 근거로 사용한다.
-- 판정값 최대 변화가 1e-12 이하면 종료한다. 4,096회 안에 수렴하지 않거나 예외가 순환에 포함되면 `TANGINE_ERR_CYCLE`을 반환한다. 외부 예외는 허용한다. 배제 및 실행 순환 금지는 유지한다.
+- 평형값과 직전 값의 차이가 최대 1e-12 이하면 종료한다. 4,096회 안에 수렴하지 않거나 예외가 순환에 포함되면 `TANGINE_ERR_CYCLE`을 반환한다. 외부 예외는 허용한다. 배제 및 실행 순환 금지는 유지한다.
 - `tangine_graph_run`에도 같은 옵션을 전달할 수 있다. 반복 중에는 규칙을 다시 호출하지 않으며 실행 핸들러는 수렴 후에만 호출한다.
 - 옵션 구조체 크기가 변경되므로 라이브러리와 호출자를 함께 다시 빌드한다. 지정 초기화 또는 `{0}`으로 모든 필드를 초기화한다.
 
@@ -170,34 +170,35 @@ tangine_rule *tangine_graph_except_verdict (tangine_graph *g, tangine_verdict_fu
 | `-1` | 해당 없음 (bool 규칙의 `false`) |
 
 **해당 없음은 0이 아니라 −1이다. 0은 '반쯤 해당'이다.** bool 습관대로 "아니오"를
-`*out_verdict = 0.0`으로 쓰면 규칙이 꺼지지 않는다. 적용도 0.5로 Active인 채 남고, 공격자도
-평가되고, 그래프에 계속 반영된다. 판정이 조용히 틀어진다. **엔진은 이 실수를 검출하지 못한다 —
+`*out_verdict = 0.0`으로 쓰면 규칙이 꺼지지 않는다. 적용도 0.5로 `activated`인 채 남고, 들어오는
+간선도 평가되고, 결론이면 verdict가 -1이 아니라 0에서 출발하고, 배제자면 대상을 배제한다.
+(받는 지지가 없으면 지지·반박·예외로 내보내는 신호는 0과 -1이 똑같이 0이다.) **엔진은 이 실수를 검출하지 못한다 —
 0은 합법적인 값이므로 사용자가 알아서 조심해야 한다.** 해당하지 않으면 `-1.0`을 낸다.
 
 - `v`는 `[-1, +1]` 안이어야 한다. NaN이나 범위 밖 값(±inf 포함)이면 평가가 멈추고
   `TANGINE_ERR_RULE`을 반환하며, `tangine_graph_last_error`는
   `rule "<id>": rule verdict <v> out of range [-1, 1]`이다(규칙 함수가 실패를 반환한 경우와
   같은 코드). 그 규칙이 낸 evidence는 dtor가 등록돼 있으면 회수된다.
-- `v == -1`이고 지지 간선이 없으면 공격자 평가를 건너뛴다. 양의 지지 강도는 비활성 규칙도 활성화한다.
+- `v == -1`이고 강도가 0보다 큰 지지 간선이 없으면 공격자 평가를 건너뛴다. 유효한 지지(`S > 0`)는 비활성 규칙도 활성화한다.
 - `tangine_trace_entry.rule_verdict`에 규칙 자신의 `v`가 남는다(실행되지 않은 노드는 `-1`).
-  `activated`는 `rule_verdict > -1`과 같다.
+  `activated`는 `rule_verdict > -1`이거나 유효한 지지 `S > 0`이 들어왔다는 뜻이다.
 - `tangine_eval_result.applicability`는 warrant의 `a_eff`(아래)다.
 - verdict 규칙과 bool 규칙은 한 그래프에 섞어 쓸 수 있다. 정체성 키는 여전히 `(fn, user_data)`다.
 
 ### bool 규칙 호환 — `tangine_rule_func`
 
 기존 `tangine_graph_rule/counter/except`와 `tangine_rule_func`(`bool *out_activated`)는 그대로다.
-`true` → `+1`, `false` → `-1`로 바뀌며, bool 그래프의 판정값은 이전과 비트 단위로 같다
-(**`Except`가 공격하는 경우만 다르다** — 아래).
+`true` → `+1`, `false` → `-1`로 바뀌며, 같은 그래프를 ±1을 내는 verdict 규칙으로 만든 것과
+판정값이 비트 단위로 같다.
 
-### 반박(Counter)과 예외(Except)
+### 지지, 반박(Counter), 예외(Except)
 
 - **반박**(`tangine_graph_counter*`, 그리고 예외가 아닌 모든 공격자)은 결론에 맞서는 주장이다.
   양의 판정값만 반박 강도 `A`에 기여한다.
-- **지지**는 `tangine_rule_supports(source, target)` 또는 `tangine_rule_supports_with_force(source, target, force)`로 연결한다. 같은 방향의 두 간선은 종류가 달라도 중복이다.
+- **지지**는 `tangine_rule_supports(source, target)` 또는 `tangine_rule_supports_with_force(source, target, force)`로 연결한다. 양의 판정값만 지지 강도 `S`에 기여한다. 같은 방향의 두 간선은 종류가 달라도 중복이다.
 - **예외**(`tangine_graph_except*`, `TANGINE_DEFEATER`)는 "이 경우엔 규칙이 적용되지 않는다"는 말이다.
   분모에 더하지 않고 대상의 적용도를 곱셈으로 깎는다. 완전히 해당하는 예외 하나면 대상은
-  `-1`이 된다. 반쯤 해당하는 예외 셋이면 적용도가 `(1 − 0.5)³ = 0.125`만 남는다.
+  `-1`이 된다. 판정이 0.5인 예외 셋이면 적용도가 `(1 − 0.5)³ = 0.125`만 남는다.
   (0.1.0에서는 예외 셋이 붙어도 `-0.5`까지만 내려갔다.)
 - `TANGINE_STRICT` 노드는 지지와 반박, 예외를 모두 무시한다.
 
@@ -209,11 +210,12 @@ tangine_rule_attacks_with_force(hint, auth, 0.3);        /* 약한 반박 */
 tangine_rule_attacks_with_force(partial, rule, 0.5);     /* 적용도를 최대 절반만 깎는 예외 */
 ```
 
-`F ∈ [0, 1]`은 반박 항과 예외 게이트 양쪽에 곱해진다. NaN이거나 범위 밖이면 간선을 추가하지
+`F ∈ [0, 1]`은 지지와 반박 항, 예외 게이트에 곱해진다(지지는 `tangine_rule_supports_with_force`). NaN이거나 범위 밖이면 간선을 추가하지
 않고 `TANGINE_ERR_INVALID_ARG`를 반환하며, **빌더 오류도 래치**해 이후 `tangine_graph_evaluate` /
-`tangine_graph_run`이 `TANGINE_ERR_BUILDER`로 실패한다(Qualifier와 같은 관례. Go는 선언 시 panic).
+`tangine_graph_run`이 `TANGINE_ERR_BUILDER`로 실패한다(Qualifier와 같은 관례).
 반환값을 무시해도 간선이 빠진 그래프가 조용히 평가되지 않게 하기 위함이다.
-NULL 인자·다른 graph 규칙은 `tangine_rule_attacks`와 같이 래치 없이 `TANGINE_ERR_INVALID_ARG`만 반환한다.
+NULL 인자나 다른 graph의 규칙도 `TANGINE_ERR_INVALID_ARG`를 반환하고 래치한다(둘 다 NULL이면 래치할 graph가 없어 반환만 한다).
+`tangine_rule_attacks`, `tangine_rule_supports*`, `tangine_rule_supersedes`도 같다.
 
 ### Qualifier
 
@@ -227,7 +229,7 @@ tangine_rule_supersedes(vip, general);   /* vip의 a_eff > 0이면 general을 �
 
 `Attacks`와 달리 평형식에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
 `a_eff`가 0보다 크면 대상의 `tangine_trace_entry.excluded`가
-`true`가 된다(보고 전용, 대상 verdict는 그대로). 예외 게이트는 반영하고 반박은 반영하지 않으며,
+`true`가 된다(보고 전용, 대상 verdict는 그대로). 지지와 예외 게이트는 반영하고 반박은 반영하지 않으며,
 `TANGINE_STRICT` 배제자는 `a_eff = (v+1)/2`다. a_eff가 일부만 남아도 전부 배제한다.
 
 - VIP 할인이 일반 할인을 배제할 때 "정지된 VIP" 예외가 VIP 할인을 완전히 막으면(a_eff 0)
@@ -259,7 +261,7 @@ tangine_rule_supersedes(vip, general);   /* vip의 a_eff > 0이면 general을 �
 - 대부분의 함수는 `tangine_status`를 반환한다 (`TANGINE_OK`, `TANGINE_ERR_CYCLE`, `TANGINE_ERR_RUN_CYCLE`,
   `TANGINE_ERR_RUN_DEPTH`, `TANGINE_ERR_INVALID_ARG` 등).
 - 등록 함수(`tangine_graph_rule/counter/except`, `..._verdict`)는 실패 시 `NULL`을 반환한다.
-- `tangine_rule_attacks_with_force`는 강도 검증 실패 시 상태 코드를 반환하고 빌더 오류도 래치한다.
+- 간선 함수(`tangine_rule_attacks*`, `tangine_rule_supports*`, `tangine_rule_supersedes`)는 인자 검증 실패 시 상태 코드를 반환하고 빌더 오류도 래치한다.
 - 빌더 체인(`tangine_rule_with`, `tangine_rule_qualifier`, `tangine_rule_run_on`, `tangine_rule_run`)은
   체이닝을 위해 `self`를 반환하고, **오류를 래치(지연 기록)** 한다 — 실제 보고는
   `tangine_graph_evaluate` / `tangine_graph_run` 진입 시 `TANGINE_ERR_BUILDER`로 이뤄진다.
@@ -343,10 +345,10 @@ if (rr) tangine_run_result_destroy(rr);              /* NULL이 아니면 항상
 
 ```c
 tangine_test_case cases[] = {
-    { .name = "authed normal",   .ctx = NULL, .opt = NULL, .expect = tangine_verdict_above(0.0)       },
-    { .name = "blocked ip",      .ctx = NULL, .opt = NULL, .expect = tangine_verdict_at_most(0.0)     },
-    { .name = "internal rescue", .ctx = NULL, .opt = NULL, .expect = tangine_verdict_above(0.5)       },
-    { .name = "anonymous",       .ctx = NULL, .opt = NULL, .expect = tangine_no_result()              },
+    { .name = "authed normal",   .ctx = authed,   .opt = NULL, .expect = tangine_verdict_above(0.0)    },
+    { .name = "blocked ip",      .ctx = blocked,  .opt = NULL, .expect = tangine_verdict_at_most(0.0)  },
+    { .name = "internal rescue", .ctx = internal, .opt = NULL, .expect = tangine_verdict_above(0.5)    },
+    { .name = "anonymous",       .ctx = NULL,     .opt = NULL, .expect = tangine_verdict_at_most(-1.0) },
 };
 char why[256];
 tangine_status st = tangine_run_cases(g, cases, 4, why, sizeof why);   /* 첫 실패에서 중단, why에 "[케이스명] 사유" */
@@ -360,7 +362,10 @@ tangine_status st = tangine_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | `tangine_verdict_above(v)` | verdict > v |
 | `tangine_verdict_at_most(v)` | verdict ≤ v |
 | `tangine_verdict_between(lo, hi)` | lo < verdict ≤ hi |
-| `tangine_no_result()` | 결과 0건 |
+| `tangine_no_result()` | 결과 0건(`results`가 NULL) |
+
+`tangine_run_cases`는 `tangine_graph_evaluate`로 판정하므로 비활성 결론도 결과 한 건(verdict −1)이다.
+거기에 `tangine_no_result()`를 쓰면 실패한다.
 
 ## 4개 포트 API 대응표
 
@@ -370,11 +375,14 @@ tangine_status st = tangine_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | `g.Rule(fn)` | `g.rule(fn)` | `g.rule(fn)` | `tangine_graph_rule(g, fn, ud)` |
 | `g.Counter(fn)` | `g.counter(fn)` | `g.counter(fn)` | `tangine_graph_counter(g, fn, ud)` |
 | `g.Except(fn)` | `g.except(fn)` | `g.except_(fn)` | `tangine_graph_except(g, fn, ud)` |
-| `g.Rule(fn)` (`(float64, any)` 반환) | | | `tangine_graph_rule_verdict(g, fn, ud)` (`counter`/`except`도 같다) |
+| `g.Rule(fn)` (`(float64, any)` 반환) | `g.rule(fn)` (`[number, unknown]` 반환) | `g.rule(fn)` (`(float, Any)` 반환) | `tangine_graph_rule_verdict(g, fn, ud)` (`counter`/`except`도 같다) |
 | `r.Attacks(t)` | `r.attacks(t)` | `r.attacks(t)` | `tangine_rule_attacks(r, t)` |
-| `r.Attacks(t, f)` | | | `tangine_rule_attacks_with_force(r, t, f)` |
-| `EvalResult.Applicability` | | | `tangine_eval_result.applicability` |
-| `TraceEntry.RuleVerdict` | | | `tangine_trace_entry.rule_verdict` |
+| `r.Attacks(t, f)` | `r.attacks(t, f)` | `r.attacks(t, force=f)` | `tangine_rule_attacks_with_force(r, t, f)` |
+| `r.Supports(t)` | `r.supports(t)` | `r.supports(t)` | `tangine_rule_supports(r, t)` |
+| `r.Supports(t, f)` | `r.supports(t, f)` | `r.supports(t, force=f)` | `tangine_rule_supports_with_force(r, t, f)` |
+| `r.Supersedes(t)` | `r.supersedes(t)` | `r.supersedes(t)` | `tangine_rule_supersedes(r, t)` |
+| `EvalResult.Applicability` | `EvalResult.applicability` | `EvalResult.applicability` | `tangine_eval_result.applicability` |
+| `TraceEntry.RuleVerdict` | `TraceEntry.ruleVerdict` | `TraceEntry.rule_verdict` | `tangine_trace_entry.rule_verdict` |
 | `r.With(spec)` | `r.with(spec)` | `r.with_spec(spec)` | `tangine_rule_with(r, spec)` |
 | `r.Qualifier(q)` | `r.qualifier(q)` | `r.qualifier(q)` | `tangine_rule_qualifier(r, q)` |
 | `r.RunOn(h)` | `r.runOn(h)` | `r.run_on(h)` | `tangine_rule_run_on(r, h, ud)` |
@@ -419,7 +427,7 @@ tangine_status st = tangine_run_cases(g, cases, 4, why, sizeof why);   /* 첫 �
 | 타입 | `tangine_strength`, `tangine_eval_method`, `tangine_eval_option`, `tangine_trace_entry`, `tangine_eval_result` |
 | Graph | `tangine_graph_create/destroy`, `tangine_graph_rule/counter/except`, `tangine_graph_rule/counter/except_verdict`, `tangine_graph_set_evidence_destructor` |
 | 규칙 함수 | `tangine_rule_func`(bool), `tangine_verdict_func`(verdict) |
-| Rule 빌더 | `tangine_rule_attacks`, `tangine_rule_attacks_with_force`, `tangine_rule_with`, `tangine_rule_qualifier`, `tangine_rule_run_on`, `tangine_rule_run`, `tangine_rule_id` |
+| Rule 빌더 | `tangine_rule_attacks`, `tangine_rule_attacks_with_force`, `tangine_rule_supports`, `tangine_rule_supports_with_force`, `tangine_rule_supersedes`, `tangine_rule_all`, `tangine_rule_any`, `tangine_rule_with`, `tangine_rule_qualifier`, `tangine_rule_run_on`, `tangine_rule_run`, `tangine_rule_id` |
 | 평가 | `tangine_graph_evaluate`, `tangine_graph_evaluate_trace`, `tangine_eval_result_destroy` |
 | Run | `tangine_graph_run`, `tangine_run_result_results/trace/destroy`, `tangine_trace_all/get/ctx`, `tangine_node_handler` |
 | 테스트 | `tangine_expectation`, `tangine_verdict_above/at_most/between`, `tangine_no_result`, `tangine_expect_check`, `tangine_test_case`, `tangine_run_cases` |

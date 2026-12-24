@@ -2,6 +2,8 @@
 
 © 2026 PARK JUN WOO(mail@parkjunwoo.com). 이 논문은 크리에이티브 커먼즈 저작자표시 4.0 국제 라이선스(CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.ko)를 따른다. 이 저장소의 소프트웨어는 따로 MIT 라이선스를 따른다.
 
+> 주(현행 엔진과 다른 점): 이 논문은 v0.9.0 당시의 기록이며 본문은 고치지 않는다. v1.0.0부터 다음이 달라졌다. (1) 판정값은 h-Categoriser가 아니라 지지와 반박을 한 분모로 나누는 분할 정규화식으로 계산한다. 공격자가 보내는 힘도 `(v+1)/2`가 아니라 `max(0, v)`다. (2) 지지 간선(`Supports`)이 생겼다. (3) 순환은 기본 모드에서만 거부하고, `Recursive`를 선택하면 고정점 반복으로 푼다. (4) 한 그래프의 결론은 하나이며, 여러 그래프는 틱(`Tick`, Go)으로 함께 진행한다. (5) 이름 풀이의 A는 Amgoud가 아니라 Argument다(Tangine: Toulmin Argument Nute Graph Intelligence Neuro Engine, TANGEUL: Toulmin Argument Nute Graph - General Encoding Unified Language). 현행 설명은 [README](README.ko.md)에 있다.
+
 ## 초록
 
 소프트웨어 규칙 엔진(Rego/OPA, Drools, Semgrep, JSON Schema 등)은 대개 검증 대상 데이터를 "fact(사실)"로 다룬다. 본 논문은 검증 대상이 fact가 아니라 **claim(주장)**이며, 툴민의 논증 모델(1958)이 규칙 엔진 설계에서 거의 쓰이지 않았지만 그 설계 기초로 알맞다고 논증한다.

@@ -2,6 +2,8 @@
 
 © 2026 PARK JUN WOO(mail@parkjunwoo.com). This paper is licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/. The software in this repository is licensed separately under the MIT License.
 
+> Note (differences from the current engine): this paper records v0.9.0 and its body is left unchanged. Since v1.0.0: (1) verdicts are computed not by the h-Categoriser but by a divisive-normalization formula that divides support and rebuttal by one denominator, and an attacker passes on `max(0, v)` rather than `(v+1)/2`; (2) support edges (`Supports`) exist; (3) cycles are rejected only in the default mode, and selecting `Recursive` solves them by fixed-point iteration; (4) a graph has exactly one claim, and several graphs advance together by ticks (`Tick`, Go); (5) the A in the names stands for Argument, not Amgoud (Tangine: Toulmin Argument Nute Graph Intelligence Neuro Engine; TANGEUL: Toulmin Argument Nute Graph - General Encoding Unified Language). The current description is in the [README](README.md).
+
 ## Abstract
 
 Software rule engines (Rego/OPA, Drools, Semgrep, JSON Schema, and others) typically treat the data being validated as "facts." This paper argues that validation targets are not facts but **claims**, and that Toulmin's argumentation model (1958), although rarely used in rule engine design, is a suitable design foundation for it.

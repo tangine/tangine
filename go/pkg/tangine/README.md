@@ -1,10 +1,10 @@
 # pkg/tangine
 
-툴민 논증 모델 기반 규칙 엔진의 핵심입니다. 반박 그래프와 분로 억제(shunting)를 이용해 판정합니다.
+툴민 논증 모델 기반 규칙 엔진의 핵심입니다. 반박 그래프와 부호 있는 분할 정규화(코드 주석의 shunting, 분로 평형)를 이용해 판정합니다.
 
 ## 그래프 연결
 
-`Evaluate`, `EvaluateTrace`와 `Run`은 규칙 실행 전에 연결을 검사합니다. backing과 수량 조건을 적용한 최종 규칙 식별자는 고유해야 합니다. 같은 방향의 간선은 종류별로 한 번만 만들 수 있고 양 끝이 같은 그래프에 속해야 합니다. nil이나 지원하지 않는 규칙 함수, 잘못된 반박 강도, nil 하위 그래프도 평가 오류입니다.
+`Evaluate`, `EvaluateTrace`와 `Run`은 규칙 실행 전에 연결을 검사합니다. backing과 수량 조건을 적용한 최종 규칙 식별자는 고유해야 합니다. 같은 출발·도착 쌍의 간선은 `Attacks`와 `Supports`를 합쳐 한 번, `Supersedes`로 한 번만 만들 수 있고 양 끝이 같은 그래프에 속해야 합니다. nil이나 지원하지 않는 규칙 함수, 잘못된 반박 강도, nil 하위 그래프도 평가 오류입니다.
 
 ## 규칙 함수 시그니처
 
@@ -41,8 +41,10 @@ func(ctx Context, backing Backing) (float64, any)
 | `g.Evaluate(ctx, opt ...EvalOption)` | graph_evaluate.go | 판정 하나와 근거, 오류 반환 |
 | `g.EvaluateTrace(ctx, opt ...EvalOption)` | graph_evaluate_trace.go | 오류 앞에 추적 결과도 반환 |
 | `g.Run(ctx, opt ...EvalOption)` | graph_run.go | 전체를 먼저 평가한 뒤 활성 노드별로 그래프 전체의 `Trace`를 전달해 `RunOn` 처리기와 하위 그래프 실행. `([]EvalResult, Trace, error)` 반환 |
-| `rule.RunOn(h)` | rule_run_on.go | 규칙 `v > -1`이고 최종 판정이 양수일 때 실행할 처리기 등록 |
+| `rule.RunOn(h)` | rule_run_on.go | 노드가 활성(`Activated`)이고 최종 판정이 양수일 때 실행할 처리기 등록 |
 | `rule.Run(g)` | rule_run.go | 활성 시 하위 그래프 `g`를 실행하는 간선 선언. nil이면 평가 실패 |
+| `Tick(ctx, graphs, stops, options)` | tick.go | 일반 그래프와 종료 그래프를 한 틱 평가하고 종료 판정을 이름별로 반환 |
+| `TickWithAction(ctx, graphs, stops, options, action)` | tick.go | 두 단계 사이에 `action`을 한 번 실행하는 `Tick` |
 | `NewContext()` | new_context.go | Context 인터페이스를 구현하는 `*MapContext` 생성 |
 
 `Run`은 Trace와 Duration 옵션을 끄고 전체를 평가합니다. 적용되어 승리한 **활성** 노드(`Activated && Verdict > 0`)의 `RunOn`만 규칙 등록 순서대로 실행합니다. 패배·비활성 처리기는 없습니다. 처리기 오류나 패닉이 발생하면 즉시 중단하고 실행 전에 구성한 추적과 함께 반환합니다. `Evaluate`는 처리기를 호출하지 않아 멱등성을 유지합니다.
@@ -86,15 +88,15 @@ func(ctx Context, backing Backing) (float64, any)
 |---|---|---|
 | `Spec` | spec.go | `SpecName() string`, `Validate() error` 인터페이스 |
 | `Backing` | backing.go | `Find`로 검색하는 Spec 모음(`[]Spec`) |
-| `EvalOption` | eval_option.go | 평가 옵션(Method, Trace, Duration) |
-| `EvalMethod` | eval_method.go | 판정 계산 방식(Matrix) |
+| `EvalOption` | eval_option.go | 평가 옵션(Method, Alpha, N, Trace, Duration) |
+| `EvalMethod` | eval_method.go | 판정 계산 방식. `Matrix`(기본)는 비순환만, `Recursive`는 순환도 허용 |
 | `Graph` | graph.go | 그래프 빌더 |
 | `Rule` | rule.go | 규칙 참조 |
-| `RuleMeta` | rule_meta.go | 규칙 메타데이터(Name, Qualifier, Strength, Defeats, Backing, Fn, RunOn, RunGraph) |
+| `RuleMeta` | rule_meta.go | 규칙 메타데이터(Name, Qualifier, Strength, Defeats, Backing, Grounds, Fn, Level, LevelSet, RunOn, RunGraph) |
 | `NodeHandler` | node_handler.go | 처리기 시그니처 `func(self TraceEntry, t Trace) error` |
 | `Trace` | trace.go | 한 번의 Run에 대한 읽기 전용 노드와 맥락(`All()`, `Get(name)`, `Ctx()`) |
 | `EvalResult` | eval_result.go | 판정, 근거, `Applicability`(`a_eff`), 추적 |
-| `TraceEntry` | trace_entry.go | 규칙별 평가 기록. Name은 주장, Ground는 ctx, Backing은 근거 자료, Verdict는 판정. `RuleVerdict`는 자체 `v`, `Activated`는 `v > -1`, `Excluded`는 집계 제외 여부, `Level`은 보고 등급 |
+| `TraceEntry` | trace_entry.go | 규칙별 평가 기록. Name은 주장, Ground는 ctx, Backing은 근거 자료, Verdict는 판정. `RuleVerdict`는 자체 `v`, `Activated`는 `v > -1` 또는 지지를 받은 상태(`S > 0`, Strict 제외), `Excluded`는 집계 제외 여부, `Level`은 보고 등급 |
 | `Strength` | strength.go | Defeasible / Strict / Defeater |
 | `Level` | level.go | 보고 등급 `Unset` / `Fail` / `Review` |
 | `Fact` | fact.go | 선택적인 구조화 근거 관례 `{Where, Expected, Actual any}` |
@@ -121,7 +123,7 @@ V = q · G · (1 + V*) − 1
 V_next = V + (V_prev − V) · exp(−R)
 ```
 
-비순환 노드는 V를 사용합니다. 되먹임은 V0에서 시작해 V_next로 동시에 갱신합니다. Strict는 입력 신호를 무시합니다. 적용도는 반박과 무관하게 `G · (Alpha · (1 + V0)/2 + S)/(Alpha + S)`이며 양수일 때만 Supersedes가 대상을 배제합니다.
+비순환 노드는 V를 사용합니다. `Recursive`의 순환 노드는 V0에서 시작해 직전 회차 값으로 V_next를 동시에 갱신합니다. 평형값과의 최대 오차가 1e-12 이하이면 끝나고, 4,096회 안에 수렴하지 않으면 오류입니다. Strict는 입력 신호를 무시하고 q만 적용합니다. 적용도는 반박과 무관하게 `G · (Alpha · (1 + V0)/2 + S)/(Alpha + S)`이며 양수일 때만 Supersedes가 대상을 배제합니다.
 
 ## Level — 보고 등급
 
@@ -146,16 +148,19 @@ V_next = V + (V_prev − V) · exp(−R)
 | validate_spec_fields.go | Spec 구조체의 함수 필드 거부 |
 | eval_context.go | 지연 평가 공유 상태 |
 | eval_context_calc.go | 분로 방식의 재귀 판정 |
-| eval_context_combine.go | 반박 분모와 예외 게이트, 강도를 반영한 노드 판정 |
-| eval_context_settle.go | `raw = q·a_eff/(1+S)`, 적용도 기록과 판정 캐시 |
+| eval_context_combine.go | `equilibrium`을 호출해 노드 판정만 반환 |
+| eval_context_equilibrium.go | 지지·반박 합과 예외 게이트로 평형값과 이완 속도 계산 |
+| eval_context_settle.go | `V = q·G·(1+V*) − 1`을 `[-1, 1]`로 자르고 적용도와 판정을 기록 |
+| eval_context_solve_cycle.go | 순환 성분의 동기 고정점 반복 |
+| eval_context_index_cycles.go | 순환 성분을 찾고 예외가 낀 순환과 종점 순환을 거부 |
 | eval_context_set_outcome.go | 규칙의 `v`, 활성 여부와 근거 저장 |
-| eval_context_edge_force.go | 반박 간선 강도(기본 1) |
+| eval_context_edge_force.go | 반박·지지 간선 강도(기본 1) |
 | eval_context_is_except_attacker.go | 반박자가 예외로 작용하는지 확인 |
 | eval_context_calc_trace.go | 추적과 선택적 시간 측정을 포함한 분로 계산 |
 | eval_context_eval_rule.go | 규칙 함수 하나 평가 |
 | eval_context_record_trace.go | 선택적 시간 측정과 추적 기록 |
 | eval_context_reset.go | 보증 사이 상태 초기화 |
-| eval_method.go | EvalMethod 타입(Matrix) |
+| eval_method.go | EvalMethod 타입(Matrix, Recursive) |
 | resolve_option.go | 가변 인자에서 EvalOption 해석 |
 | new_eval_context.go | 그래프로 평가 맥락 구성 |
 | build_attacker_set.go | 모든 반박자 노드의 집합 구성 |
@@ -177,13 +182,16 @@ V_next = V + (V_prev − V) · exp(−R)
 | graph_evaluate_internal.go | Evaluate의 지연 평가와 Run의 전체 평가가 공유하는 로직 |
 | eval_context_fill_all.go | 미실행 노드 계산으로 비활성 상태까지 채움 |
 | graph_run_depth.go | Run 재귀 실행, 추적 구성, 활성 노드의 RunOn과 하위 그래프 실행, 깊이 제한(runMaxDepth) |
+| tick_phase.go | 공통 스냅샷으로 한 단계의 그래프들을 평가 |
 | detect_run_cycle.go | RunGraph 간선을 3색 DFS로 검사하고 실행 순환 거부 |
 | backing_find.go | Backing에서 타입으로 Spec 검색 |
 
 ## 목록 판정
 
-`g.Rule(check).All("files", "file")`은 항목 판정의 최솟값을 취합니다. `g.Except(blocked).Any("files", "file").Attacks(valid)`는 최댓값을 예외로 적용합니다. 빈 슬라이스는 All에 +1, Any에 −1을 줍니다. 키가 없거나 목록이 아니면 실패합니다. 항목은 각자 메모와 쓰기 공간을 갖고 부모 값을 읽습니다. `[]EvalResult` 근거를 순서대로 보존하며 결과가 정해진 뒤에도 잘못된 판정은 거부합니다. −1인 보증은 비활성입니다.
+`g.Rule(check).All("files", "file")`은 슬라이스·배열·스트림 항목 판정의 최솟값을 취합니다. `g.Except(blocked).Any("files", "file").Attacks(valid)`는 최댓값을 예외로 적용합니다. 빈 슬라이스는 All에 +1, Any에 −1을 줍니다. `func(context.Context, func(any) error) error` 꼴의 스트림도 받습니다. 키가 없거나 셋 중 어느 것도 아니면 실패합니다. 항목은 각자 메모와 쓰기 공간을 갖고 부모 값을 읽습니다. `[]EvalResult` 근거를 순서대로 보존하며 결과가 정해진 뒤에도 잘못된 판정은 거부합니다. −1인 보증은 비활성입니다.
 
 ## 판정 기록
 
 그래프 평가에 성공하면 맥락의 `judgments[그래프 이름]`에 최신 결과를 기록합니다. 읽기 전용 기록에는 `verdict`와 근거 및 요청한 추적을 담은 `results`가 있습니다. 실패하면 직전 성공 기록이 유지됩니다. `Run` 실행은 별개입니다. 근거는 호스트 소유로 불변으로 다뤄야 합니다.
+
+`Tick`의 일반 그래프들은 직전 틱의 공통 스냅샷만 읽습니다. 종료 그래프들은 이번 일반 판정 전체와 직전 종료 판정을 읽습니다. 두 단계가 모두 성공해야 판정을 공개합니다. 기록이 없는 참가 그래프는 판정 0, 근거 없음에서 시작합니다.

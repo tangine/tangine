@@ -4,7 +4,7 @@
 
 | 패키지 | 설명 | 주요 API |
 |---|---|---|
-| `tangine` | 반박 그래프와 h-Categoriser 판정을 제공하는 핵심 엔진 | `NewGraph`, `Evaluate`, `RunCases` |
+| `tangine` | 반박 그래프와 분할 정규화 판정을 제공하는 핵심 엔진 | `NewGraph`, `Evaluate`, `Run`, `Tick`, `RunCases` |
 
 ## 표준 함수 패키지 (tangstd)
 

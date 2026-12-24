@@ -4,7 +4,7 @@ Toulmin 논증 모델 기반 규칙 엔진의 Rust 포트. **규칙은 함수, �
 Go 코어([go/](https://github.com/tangine/tangine/tree/main/go)의 `pkg/tangine`), TypeScript([ts/](https://github.com/tangine/tangine/tree/main/ts)), Python([py/](https://github.com/tangine/tangine/tree/main/py)), C([c/](https://github.com/tangine/tangine/tree/main/c)) 포트와 동작을 일치시킨다.
 모든 포트가 공유하는 개념과 다른 언어 포트 목록은 [tangine 저장소 README](https://github.com/tangine/tangine/blob/main/README.ko.md)에 있다.
 
-verdict는 shunting로 계산하는 연속값 `[-1, +1]`이다:
+verdict는 션팅(shunting) 평형식으로 계산하는 연속값 `[-1, +1]`이다:
 
 ```
 p_j = max(0, v_j)
@@ -29,7 +29,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt --check
 ```
 
-- Rust 2021 에디션, 외부 의존성 0개(표준 라이브러리만 쓴다).
+- Rust 2021 에디션, 외부 의존성은 `yaml-rust2` 하나다(`parse_usage`의 YAML 읽기).
 - 크레이트 이름은 다른 포트와 같은 `tangine`이다.
 
 ## 사용
@@ -109,8 +109,9 @@ Fn(&dyn Context, &[Rc<dyn Spec>]) -> Result<(V, Option<Rc<dyn Any>>), Box<dyn Er
 | `-1.0` | 해당 없음 (bool 규칙의 `false`) |
 
 **해당 없음은 0이 아니라 −1이다. 0은 '반쯤 해당'이다.** bool 습관대로 "아니오"를
-`0.0`으로 내면 규칙이 꺼지지 않는다. 적용도 0.5로 Active인 채 남고, 공격자도
-평가되고, 그래프에 계속 반영된다. 판정이 조용히 틀어진다. **엔진은 이 실수를 검출하지 못한다 —
+`0.0`으로 내면 규칙이 꺼지지 않는다. 적용도 0.5로 `activated`인 채 남고, 들어오는
+간선도 평가되고, 결론이면 verdict가 -1이 아니라 0에서 출발하고, 배제자면 대상을 배제한다.
+(받는 지지가 없으면 지지·반박·예외로 내보내는 신호는 0과 -1이 똑같이 0이다.) **엔진은 이 실수를 검출하지 못한다 —
 0은 합법적인 값이므로 사용자가 알아서 조심해야 한다.** 해당하지 않으면 `-1.0`을 낸다.
 
 - `v`는 `[-1, +1]` 안이어야 한다. NaN이나 범위 밖 값(±inf 포함)이면 평가가 멈추고
@@ -124,9 +125,9 @@ Fn(&dyn Context, &[Rc<dyn Spec>]) -> Result<(V, Option<Rc<dyn Any>>), Box<dyn Er
 ### 지지와 반박, 예외
 
 - 지지는 `source.supports(&target)?` 또는 `source.supports_with_force(&target, f)?`로 연결한다.
-
+  양의 판정만 지지 합 `S`에 들어간다.
 - **반박**(`g.counter`, 그리고 예외가 아닌 모든 공격자)은 결론에 맞서는 주장이다.
-  반박 합 `A`에 들어간다.
+  양의 판정만 반박 합 `A`에 들어간다.
 - **예외**(`g.except`, `Strength::Defeater`)는 "이 경우엔 규칙이 적용되지 않는다"는 말이다.
   분모에 더하지 않고 대상의 적용도를 곱셈으로 깎는다. 완전히 해당하는 예외 하나면 대상은
   `-1`이 된다. 판정이 0.5인 예외 셋이면 적용도가 0.5³ = 0.125만 남는다.
@@ -203,9 +204,9 @@ let opt = EvalOption {
 vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 배제
 ```
 
-`attacks`와 달리 shunting에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
+`attacks`와 달리 평형식에 들어가지 않는 크리스프 우선권이다. 배제자의 적용도
 `a_eff`가 0보다 크면 대상의 `TraceEntry::excluded`가
-`true`가 된다(보고 전용, 대상 verdict는 그대로). 예외 게이트는 반영하고 반박은 반영하지 않으며,
+`true`가 된다(보고 전용, 대상 verdict는 그대로). 지지와 예외 게이트는 반영하고 반박은 반영하지 않으며,
 `Strength::Strict` 배제자는 `a_eff = (v+1)/2`다. a_eff가 일부만 남아도 전부 배제한다.
 
 - VIP 할인이 일반 할인을 배제할 때 "정지된 VIP" 예외가 VIP 할인을 완전히 막으면(a_eff 0)
@@ -253,7 +254,7 @@ vip.supersedes(&general)?;   // vip의 a_eff > 0이면 general을 집계에서 �
 
 `g.evaluate`는 판단만 하고 반환한다(순수·멱등). `g.run`은 먼저 full pass로
 판단한 뒤, **Active** 노드마다 핸들러를 발화한다. 노드는 `activated && verdict > 0`일 때만
-Active다 — 그것이 유일한 이벤트다. `activated`는 규칙 자신의 `v > -1`이다.
+Active다 — 그것이 유일한 이벤트다. `activated`는 규칙 자신의 `v > -1` 또는 유효한 지지 `S > 0`을 뜻한다.
 
 ```rust,ignore
 let r = g
@@ -314,6 +315,8 @@ for c in &cases {
 | `g.Except(fn)` | `g.except(fn)` | `g.except_(fn)` | `tangine_graph_except(g, fn, ud)` | `g.except(f)?` |
 | `r.Attacks(t)` | `r.attacks(t)` | `r.attacks(t)` | `tangine_rule_attacks(r, t)` | `r.attacks(&t)?` |
 | `r.Attacks(t, f)` | `r.attacks(t, f)` | `r.attacks(t, force=f)` | `tangine_rule_attacks_with_force(r, t, f)` | `r.attacks_with_force(&t, f)?` |
+| `r.Supports(t)` | `r.supports(t)` | `r.supports(t)` | `tangine_rule_supports(r, t)` | `r.supports(&t)?` |
+| `r.Supports(t, f)` | `r.supports(t, f)` | `r.supports(t, force=f)` | `tangine_rule_supports_with_force(r, t, f)` | `r.supports_with_force(&t, f)?` |
 | `r.Supersedes(t)` | `r.supersedes(t)` | `r.supersedes(t)` | `tangine_rule_supersedes(r, t)` | `r.supersedes(&t)?` |
 | `r.With(spec)` | `r.with(spec)` | `r.with_spec(spec)` | `tangine_rule_with(r, spec)` | `r.with_spec(spec)?` |
 | `r.Qualifier(q)` | `r.qualifier(q)` | `r.qualifier(q)` | `tangine_rule_qualifier(r, q)` | `r.qualifier(q)?` |
@@ -339,7 +342,7 @@ for c in &cases {
 | 보상 체인, 예외 강도 0.5 | 1 | 1 | 1 | 1 | 1 |
 | qualifier 0.0 | -1.0 | -1.0 | -1.0 | -1.0 | -1.0 |
 | 비활성 규칙 | −1 | −1 | −1 | −1 | −1 |
-| 허용되지 않은 defeats 순환 | error | throw | raise | `TANGINE_ERR_CYCLE` | `ErrorKind::Cycle` |
+| 기본 모드의 defeats 순환 | error | throw | raise | `TANGINE_ERR_CYCLE` | `ErrorKind::Cycle` |
 | run 순환 / 깊이 초과 | error | throw | raise | `TANGINE_ERR_RUN_CYCLE` / `TANGINE_ERR_RUN_DEPTH` | `ErrorKind::RunCycle` / `ErrorKind::RunDepth` |
 | Run: Active만 발화, 핸들러→하위그래프, verdict 격리 | 동일 | 동일 | 동일 | 동일 | 동일 |
 
@@ -353,9 +356,9 @@ for c in &cases {
 | Context | `Context`(트레이트), `MapContext` |
 | Spec | `Spec`(트레이트), `find_spec` |
 | 타입 | `Strength`, `EvalMethod`, `EvalOption`, `EvalResult`, `TraceEntry` |
-| Graph | `Graph::new`, `rule`, `counter`, `except`, `evaluate`, `run` |
+| Graph | `Graph::new`, `rule`, `counter`, `except`, `evaluate`, `evaluate_ref`, `evaluate_trace`, `run` |
 | 규칙 함수 | `RuleFunc<V>`, `IntoVerdict`(`f64`, `bool`) |
-| Rule 빌더 | `attacks`, `attacks_with_force`, `supports`, `supports_with_force`, `supersedes`, `with_spec`, `qualifier`, `run_on`, `run`, `id` |
+| Rule 빌더 | `attacks`, `attacks_with_force`, `supports`, `supports_with_force`, `supersedes`, `all`, `any`, `with_spec`, `qualifier`, `run_on`, `run`, `id` |
 | Run | `RunResult`, `Trace`(`all`/`get`/`ctx`), `NodeHandler` |
 | 테스트 | `Expectation`, `verdict_above/at_most/between`, `no_result`, `TestCase` |
 | 입출력 spec | `InSpec`, `OutSpec`, `CtxRef`, `arg`, `opt_arg`, `specs_get`, `specs_set` |
