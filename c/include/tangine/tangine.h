@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 /* 라이브러리 버전 (SemVer 문자열) */
-#define TANGINE_VERSION "1.0.0"
+#define TANGINE_VERSION "1.0.2"
 
 #ifdef __cplusplus
 extern "C" {
