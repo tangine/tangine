@@ -209,7 +209,7 @@ tangine evaluate    # 예시 실행
 | `tangstd/feature` | 피처 플래그 (롤아웃, 토글) | `Flags.IsEnabled` |
 | `tangstd/moderate` | 콘텐츠 모더레이션 (혐오, 스팸) | `Moderator.Review` |
 
-프레임워크 패키지와 TANGDOWN 런타임 패키지(auth, cache, response, queue 등)는 별도 저장소 [github.com/tangine/tangstd](https://github.com/tangine/tangstd)에 있고 `github.com/tangine/tangstd/<패키지>`로 import한다. 이 저장소에는 코어 `pkg/tangine`만 남아 있다.
+프레임워크 패키지와 TANGDOWN 런타임 패키지(auth, cache, response, queue 등)는 별도 저장소에 있다. `tangstd/<패키지>`는 TANGDOWN 문서에서 쓰는 논리 경로이고, Go에서는 `github.com/tangine/<모듈>/go/pkg/<패키지>`로 import한다. 예를 들어 `tangstd/policy`는 `github.com/tangine/tangbiz/go/pkg/policy`다. 패키지별 모듈은 [tangstd README](https://github.com/tangine/tangstd)의 표에 있다. 이 저장소에는 코어 `pkg/tangine`만 남아 있다.
 
 프레임워크 없이 코어만 써도 된다. [tangine 색인](https://github.com/tangine/tangine/blob/main/README.ko.md)의 킬러 예제처럼 직접 규칙 함수를 작성하는 게 가장 유연하다.
 

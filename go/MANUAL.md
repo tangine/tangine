@@ -7,14 +7,14 @@ Toulmin argumentation-based rule engine for Go. Rules are Go functions. Engine b
 | Package | Description | README |
 |---|---|---|
 | `pkg/tangine` | Core engine (Graph, Rule, Evaluate, Run, Tick) | `pkg/tangine/README.md` |
-| `tangstd/policy` | Policy judgment (auth, IP, rate limit, net/http Guard) | tangstd `policy/README.md` |
-| `tangstd/state` | State transition (Machine, Mermaid diagram) | tangstd `state/README.md` |
-| `tangstd/approve` | Approval workflow (multi-step Flow) | tangstd `approve/README.md` |
-| `tangstd/price` | Price judgment (DiscountSpec, Pricer) | tangstd `price/README.md` |
-| `tangstd/feature` | Feature flags (Flags, rollout, net/http Require/Inject) | tangstd `feature/README.md` |
-| `tangstd/moderate` | Content moderation (Classifier, 3-level action) | tangstd `moderate/README.md` |
+| `tangstd/policy` | Policy judgment (auth, IP, rate limit, net/http Guard) | tangbiz `go/pkg/policy/README.md` |
+| `tangstd/state` | State transition (Machine, Mermaid diagram) | tangbiz `go/pkg/state/README.md` |
+| `tangstd/approve` | Approval workflow (multi-step Flow) | tangbiz `go/pkg/approve/README.md` |
+| `tangstd/price` | Price judgment (DiscountSpec, Pricer) | tangbiz `go/pkg/price/README.md` |
+| `tangstd/feature` | Feature flags (Flags, rollout, net/http Require/Inject) | tangbiz `go/pkg/feature/README.md` |
+| `tangstd/moderate` | Content moderation (Classifier, 3-level action) | tangbiz `go/pkg/moderate/README.md` |
 
-Framework packages and TANGDOWN runtime packages (rule/do function contract, `Funcs` registries) live in https://github.com/tangine/tangstd, imported as `github.com/tangine/tangstd/<package>`. Only the core `pkg/tangine` stays here.
+Framework packages and TANGDOWN runtime packages (rule/do function contract, `Funcs` registries) live in separate repositories. `tangstd/<package>` is the logical path used in TANGDOWN documents; the Go import path is `github.com/tangine/<module>/go/pkg/<package>`, e.g. `tangstd/policy` is `github.com/tangine/tangbiz/go/pkg/policy`. The table in the [tangstd README](https://github.com/tangine/tangstd) lists the module of each package. Only the core `pkg/tangine` stays here.
 
 TANGEUL (markdown policy language, `tangdown` CLI) lives in its own repository: https://github.com/tangine/tangdown.
 
