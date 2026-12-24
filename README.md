@@ -1,8 +1,5 @@
 # Tangine · 천신(天神)
 
-<p align="center">
-  <img src="images/toulmin.webp" alt="tangine" width="100%">
-</p>
 
 [![version](https://img.shields.io/badge/version-v1.0.2-blue)](https://github.com/tangine/tangine/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow)](https://opensource.org/licenses/MIT)
